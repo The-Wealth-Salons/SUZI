@@ -35,6 +35,10 @@ export function SiteFooter({ onOpenSettings }: { onOpenSettings: () => void }) {
       <div className="flex gap-5">
         <Link to="/privacy">Privacy</Link>
         <button type="button" onClick={onOpenSettings} className="underline-offset-4 hover:underline">Analytics settings</button>
+        <a href="https://e2b.dev" target="_blank" rel="noopener noreferrer" aria-label="E2B — AI Agent Cloud" className="inline-flex items-center gap-2">
+          <span>Supported by</span>
+          <img src="https://e2b.dev/brand/e2b-logotype-black-m.svg" alt="E2B" className="h-5 w-auto" />
+        </a>
       </div>
     </footer>
   );
