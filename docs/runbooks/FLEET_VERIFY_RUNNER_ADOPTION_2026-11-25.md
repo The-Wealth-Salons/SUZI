@@ -119,3 +119,16 @@ visible, blocking, never dressed as a pass.
 - The Actions workflow file itself is **not** edited: if Actions is ever
   re-enabled org-wide, the workflow would resume producing the same context
   and this adoption should be revisited.
+
+## 6. CEL-38 / SUZI Connect M1 — real npm gate (2026-11-30)
+
+The command manifest now enrolls `scripts/verify.sh`: `npm ci`, `npm test`,
+`npm run typecheck`, and `npm run --silent example`, followed by a self-check
+that asserts the explicit `scripts/verify-canary.sh` failure path exits 1.
+An unexpectedly green canary fails the gate; no failing test is added to the
+normal test suite. Run `./scripts/verify.sh --full` to additionally run local
+lint and build. This supersedes the smoke-only scope described above, not
+the historical adoption evidence. The workflow file and its blob pin remain
+unchanged. Ymir must re-pin the final manifest SHA-256 supplied in the PR and
+run the paired verification before the publisher can post `ci`; local success
+is not a posted merge check.
