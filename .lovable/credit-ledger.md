@@ -11,3 +11,4 @@
 | 2026-11-17 | Remove homepage relationship paragraph | build | 0 | 1 | single deletion | not published |
 | 2026-11-17 | Fix entities alias build error | build | 0 | 1 | one config edit + build | caused by prior email setup alias |
 | 2026-11-17 | Add tools section anchor | build | 0 | 1 | one-line edit | none |
+| 2026-11-26 | Add E2B footer badge | build | 0 | 2 | one-file edit, tests + 2 viewport checks | badge verified rendered, no overflow |
