@@ -19,8 +19,7 @@
   "lastReviewed": "2026-10-30",
   "files": {
     ".github/PULL_REQUEST_TEMPLATE.md": "d60c77829ad8e61cc95ff944f4391cb20f814d232bc9876aa1573e869eb8ba66",
-    ".github/workflows/publication-gate.yml": "2aeb239e877834434de82be985866158882a462e8510596c6c77ac276a58421a",
-    "README.md": "b8f9d1df2d4fc1669267b272037079b27324a4219393881cdda4d6fbdc578d81",
+    "README.md": "129ef37f059ff1d09d2b517ee4a58a123405bdb19af2c71cf2a39deca3265489",
     "brand/README.md": "2a78d3a2bafe399f8896a0ffbc9c04ca5aad97ad5848d9725ca761437be388cb",
     "brand/logo/suzi-horizontal-primary.svg": "f63a16dc2fbde44f88898d6e8cffc943408439f5e648c6564bf11f8ca7804f76",
     "brand/logo/suzi-stacked-primary.svg": "08ee104404c8b577c032345b2ca027cf07e833423ee5023830c6aa53c5c0b5ab",
@@ -35,6 +34,6 @@
     "site/assets/suzi-symbol-color.svg": "931170fbdbe64d8deef401ceb3e6e067e098e0c8467522741e539618e858e9d1",
     "site/index.html": "8fe0bd7c54aa9e7aa101d096ad734cd5fda408e51fd246675b5ab64c1228ad84",
     "site/styles.css": "7ce19b94afbab09455d0c453d41f429351bef76b66e18ff0c7500dc9d951af52",
-    "LICENSE": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
   }
 }
