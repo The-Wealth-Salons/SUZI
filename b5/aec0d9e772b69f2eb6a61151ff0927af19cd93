@@ -1,0 +1,329 @@
+.bun-version
+  s_3d7ecb60ab982c::t_2f5c5d4cf9ed25 1
+.env
+  s_3d7ecb60ab982c::t_09560cf22b72fe 1-6
+.gitattributes
+  s_3d7ecb60ab982c::t_a494df89c8c979 1-5
+.github/CODEOWNERS
+  s_3d7ecb60ab982c::t_e3949fe197d2b3 1-11
+.github/dependabot.yml
+  s_3d7ecb60ab982c::t_a510b20e04019e 1-11
+.github/workflows/ci.yml
+  s_3d7ecb60ab982c::t_41e91fb8f5d8ce 1-29
+.gitignore
+  s_3d7ecb60ab982c::t_34b44ab5a79435 1-40
+.lovable/credit-ledger.md
+  s_3d7ecb60ab982c::t_49ff3861b288ef 1-13
+.lovable/next-steps.md
+  s_3d7ecb60ab982c::t_b41140521bc6c6 1-49
+.lovable/north-star/north-star.md
+  s_3d7ecb60ab982c::t_c930c9939d3a35 1-9
+.lovable/project.json
+  s_3d7ecb60ab982c::t_d5c937100cb842 1-5
+.mergify.yml
+  s_3d7ecb60ab982c::t_e30adc987d9fec 1-53
+.npmrc
+  s_3d7ecb60ab982c::t_79b7d3d84d9539 1-6
+.nvmrc
+  s_3d7ecb60ab982c::t_dbc29cf3aaf78a 1
+.prettierignore
+  s_3d7ecb60ab982c::t_c5d528d3e60bfb 1-8
+.prettierrc
+  s_3d7ecb60ab982c::t_1d01e1ddce4e3e 1-6
+AGENTS.md
+  s_3d7ecb60ab982c::t_ad7125a8dcba20 1-58
+README.md
+  s_3d7ecb60ab982c::t_e6fd647504c6ef 5-6,9-10,18-149
+bun.lock
+  s_3d7ecb60ab982c::t_8ec2deba3d0fd1 1-1643
+bunfig.toml
+  s_3d7ecb60ab982c::t_6c444d2ebf060b 1-7
+components.json
+  s_3d7ecb60ab982c::t_a1cab8f3153c06 1-22
+contracts/tasks/resource.extract.v1/input.schema.json
+  s_3d7ecb60ab982c::t_15babd0574a99c 1-520
+contracts/tasks/resource.extract.v1/output.schema.json
+  s_3d7ecb60ab982c::t_3856305a28480e 1-273
+contracts/tasks/resource.extract.v1/result.schema.json
+  s_3d7ecb60ab982c::t_79ab228c7a00d8 1-436
+docs/SUZI_SYNC_TARGET_RESOLUTION_2026-11-23.md
+  s_3d7ecb60ab982c::t_d3c7c42ef6e829 1-54
+docs/resource-extract-v1-implementation-notes.md
+  s_3d7ecb60ab982c::t_7074ed29060cc9 1-37
+docs/runbooks/FLEET_VERIFY_RUNNER_ADOPTION_2026-11-25.md
+  s_3d7ecb60ab982c::t_d93ab6f23a2f30 1-121
+drizzle.config.ts
+  s_3d7ecb60ab982c::t_4af6681f9ab09a 1-10
+drizzle/migrations/0000_migration.sql
+  s_3d7ecb60ab982c::t_c7d42cdb0f0069 1-45
+drizzle/migrations/meta/0000_snapshot.json
+  s_3d7ecb60ab982c::t_cb524bf4df6178 1-18
+drizzle/migrations/meta/_journal.json
+  s_3d7ecb60ab982c::t_b476e1b8dd86bc 1-13
+drizzle/schema.ts
+  s_3d7ecb60ab982c::t_cded66fdfca6e1 1
+eslint.config.js
+  s_3d7ecb60ab982c::t_dac115fde7b28a 1-40
+examples/resource-extract/README.md
+  s_3d7ecb60ab982c::t_2c02409325a52e 1-76
+examples/resource-extract/expected-output.json
+  s_3d7ecb60ab982c::t_1e8f770e8300bd 1-100
+examples/resource-extract/input.json
+  s_3d7ecb60ab982c::t_b79d820d6313a1 1-35
+examples/resource-extract/mock-model-output.json
+  s_3d7ecb60ab982c::t_9a66948e6dc293 1-31
+examples/resource-extract/run.ts
+  s_3d7ecb60ab982c::t_251f0f1b2d1367 1-117
+package-lock.json
+  s_3d7ecb60ab982c::t_ab21af9e39ec44 1-11746
+package.json
+  s_3d7ecb60ab982c::t_7adf032a1604d6 1-124
+prompts/resource.extract.v1/1.0.0/CHANGELOG.md
+  s_3d7ecb60ab982c::t_b39b9cb7dda8d6 1-6
+prompts/resource.extract.v1/1.0.0/manifest.json
+  s_3d7ecb60ab982c::t_17b6146dcf564b 1-14
+prompts/resource.extract.v1/1.0.0/system.md
+  s_3d7ecb60ab982c::t_e60786d4e56328 1-14
+public/robots.txt
+  s_3d7ecb60ab982c::t_d82c756457cb4a 1-2
+scripts/fleet-verify/SUZI-ci.manifest.json
+  s_3d7ecb60ab982c::t_c7ba4256b754cc 1-24
+scripts/hash-evidence.ts
+  s_3d7ecb60ab982c::t_f0343dafec35ec 1-43
+src/assets/brand/suzi-symbol-color.svg
+  s_3d7ecb60ab982c::t_3ccb54e2c0d1b8 1-14
+src/assets/brand/suzi-wordmark-forest.svg
+  s_3d7ecb60ab982c::t_91ba5ff47cf54e 1
+src/components/ContributionForm.tsx
+  s_3d7ecb60ab982c::t_8424572036f4b8 1-122
+src/components/PinqMark.tsx
+  s_3d7ecb60ab982c::t_eeec378ee7c26d 1-19
+src/components/SiteChrome.tsx
+  s_3d7ecb60ab982c::t_ffa927276b0830 1-89
+src/components/ui/accordion.tsx
+  s_3d7ecb60ab982c::t_6229fb034845c8 1-51
+src/components/ui/alert-dialog.tsx
+  s_3d7ecb60ab982c::t_692553f686cede 1-115
+src/components/ui/alert.tsx
+  s_3d7ecb60ab982c::t_a1d8eab1cbad66 1-49
+src/components/ui/aspect-ratio.tsx
+  s_3d7ecb60ab982c::t_e3ef00609641c8 1-5
+src/components/ui/avatar.tsx
+  s_3d7ecb60ab982c::t_985b4db6e6808d 1-47
+src/components/ui/badge.tsx
+  s_3d7ecb60ab982c::t_e20106bbfa8366 1-32
+src/components/ui/breadcrumb.tsx
+  s_3d7ecb60ab982c::t_b9d268c07af0c1 1-101
+src/components/ui/button.tsx
+  s_3d7ecb60ab982c::t_296b80d5c80130 1-49
+src/components/ui/calendar.tsx
+  s_3d7ecb60ab982c::t_79e3100e2e4c11 1-177
+src/components/ui/card.tsx
+  s_3d7ecb60ab982c::t_7b4fe32d36dfe7 1-55
+src/components/ui/carousel.tsx
+  s_3d7ecb60ab982c::t_55e1893da0f7e0 1-240
+src/components/ui/chart.tsx
+  s_3d7ecb60ab982c::t_423d822fe13cf6 1-331
+src/components/ui/checkbox.tsx
+  s_3d7ecb60ab982c::t_522fb3fe532f50 1-26
+src/components/ui/collapsible.tsx
+  s_3d7ecb60ab982c::t_6947c4c82e2afe 1-11
+src/components/ui/command.tsx
+  s_3d7ecb60ab982c::t_c69769c8fe126e 1-143
+src/components/ui/context-menu.tsx
+  s_3d7ecb60ab982c::t_f993526a03e608 1-186
+src/components/ui/dialog.tsx
+  s_3d7ecb60ab982c::t_f24becad16a6df 1-104
+src/components/ui/drawer.tsx
+  s_3d7ecb60ab982c::t_95b54c47d510a9 1-98
+src/components/ui/dropdown-menu.tsx
+  s_3d7ecb60ab982c::t_0b1e6cee2f36b9 1-187
+src/components/ui/form.tsx
+  s_3d7ecb60ab982c::t_2c68f893564ea1 1-171
+src/components/ui/hover-card.tsx
+  s_3d7ecb60ab982c::t_8a21a829294053 1-27
+src/components/ui/input-otp.tsx
+  s_3d7ecb60ab982c::t_e2c6de3f78db7e 1-73
+src/components/ui/input.tsx
+  s_3d7ecb60ab982c::t_c1198386b72027 1-22
+src/components/ui/label.tsx
+  s_3d7ecb60ab982c::t_43db1522cfd278 1-21
+src/components/ui/menubar.tsx
+  s_3d7ecb60ab982c::t_251a8f96808844 1-228
+src/components/ui/navigation-menu.tsx
+  s_3d7ecb60ab982c::t_b58b6b37befcca 1-120
+src/components/ui/pagination.tsx
+  s_3d7ecb60ab982c::t_74f22344727545 1-98
+src/components/ui/popover.tsx
+  s_3d7ecb60ab982c::t_6614c6b6e11125 1-31
+src/components/ui/progress.tsx
+  s_3d7ecb60ab982c::t_910a0b75e1fec7 1-25
+src/components/ui/radio-group.tsx
+  s_3d7ecb60ab982c::t_1bb72a4408fc7e 1-36
+src/components/ui/resizable.tsx
+  s_3d7ecb60ab982c::t_9734edaf023b01 1-37
+src/components/ui/scroll-area.tsx
+  s_3d7ecb60ab982c::t_851d7820217b13 1-44
+src/components/ui/select.tsx
+  s_3d7ecb60ab982c::t_a3541c86d0b34f 1-152
+src/components/ui/separator.tsx
+  s_3d7ecb60ab982c::t_f7b5b7755182a7 1-24
+src/components/ui/sheet.tsx
+  s_3d7ecb60ab982c::t_77f5f4aa270847 1-122
+src/components/ui/sidebar.tsx
+  s_3d7ecb60ab982c::t_69c24585df642b 1-744
+src/components/ui/skeleton.tsx
+  s_3d7ecb60ab982c::t_883d03c90eb230 1-7
+src/components/ui/slider.tsx
+  s_3d7ecb60ab982c::t_9299f88a51bded 1-23
+src/components/ui/sonner.tsx
+  s_3d7ecb60ab982c::t_147bd84e8bd418 1-23
+src/components/ui/switch.tsx
+  s_3d7ecb60ab982c::t_903a8e7c46075c 1-27
+src/components/ui/table.tsx
+  s_3d7ecb60ab982c::t_4ab7794fdc687e 1-94
+src/components/ui/tabs.tsx
+  s_3d7ecb60ab982c::t_8bf47f70cb04f9 1-53
+src/components/ui/textarea.tsx
+  s_3d7ecb60ab982c::t_47e650f2af4f8a 1-21
+src/components/ui/toggle-group.tsx
+  s_3d7ecb60ab982c::t_e3ea3d2045e5ad 1-57
+src/components/ui/toggle.tsx
+  s_3d7ecb60ab982c::t_47ed9a4d5bafad 1-42
+src/components/ui/tooltip.tsx
+  s_3d7ecb60ab982c::t_086720491f936d 1-32
+src/hooks/use-mobile.tsx
+  s_3d7ecb60ab982c::t_cec53033195eef 1-19
+src/integrations/supabase/auth-attacher.ts
+  s_3d7ecb60ab982c::t_5e20eefb597962 1-15
+src/integrations/supabase/auth-middleware.ts
+  s_3d7ecb60ab982c::t_f71a133846ecb7 1-111
+src/integrations/supabase/client.server.ts
+  s_3d7ecb60ab982c::t_769c22698c4c60 1-69
+src/integrations/supabase/client.ts
+  s_3d7ecb60ab982c::t_411fbf6de0b507 1-87
+src/integrations/supabase/cron-auth.ts
+  s_3d7ecb60ab982c::t_fa1dba8eaeb0d6 1-35
+src/integrations/supabase/previewAuthStorage.ts
+  s_3d7ecb60ab982c::t_02e4e98f5e2abf 1-144
+src/integrations/supabase/types.ts
+  s_3d7ecb60ab982c::t_c70c3feb3d649f 1-231
+src/lib/analytics/consent.ts
+  s_3d7ecb60ab982c::t_4e7babe241317e 1-51
+src/lib/analytics/index.ts
+  s_3d7ecb60ab982c::t_1fcbb2c668a013 1-226
+src/lib/analytics/sanitize.ts
+  s_3d7ecb60ab982c::t_2d29bcfeaac6e7 1-73
+src/lib/contribution-schema.ts
+  s_3d7ecb60ab982c::t_c37106c4717687 1-39
+src/lib/contributions.functions.ts
+  s_3d7ecb60ab982c::t_e00e9d29424e90 1-30
+src/lib/contributions.server.ts
+  s_3d7ecb60ab982c::t_c552d2018fb3f0 1-52
+src/lib/email-templates/registry.ts
+  s_3d7ecb60ab982c::t_399b6551a3435f 1-23
+src/lib/email-templates/send-email.ts
+  s_3d7ecb60ab982c::t_737306914fb798 1-93
+src/lib/error-capture.ts
+  s_3d7ecb60ab982c::t_6455f97fd552ce 1-81
+src/lib/error-page.ts
+  s_3d7ecb60ab982c::t_add171c566c020 1-30
+src/lib/external-suzi-supabase.server.ts
+  s_3d7ecb60ab982c::t_efd948ff7523fe 1-52
+src/lib/lovable-error-reporting.ts
+  s_3d7ecb60ab982c::t_6e2c4652d9da61 1-70
+src/lib/utils.ts
+  s_3d7ecb60ab982c::t_47cb585be4dff7 1-6
+src/routeTree.gen.ts
+  s_3d7ecb60ab982c::t_cd282f45e9cd15 1-129
+src/router.tsx
+  s_3d7ecb60ab982c::t_8a950ced334690 1-16
+src/routes/README.md
+  s_3d7ecb60ab982c::t_0162170c7263fc 1-21
+src/routes/__root.tsx
+  s_3d7ecb60ab982c::t_6559c2db8846c9 1-135
+src/routes/index.tsx
+  s_3d7ecb60ab982c::t_31c2b870e2818a 1-136
+src/routes/lovable/email/transactional/preview.ts
+  s_3d7ecb60ab982c::t_9500561363ef95 1-87
+src/routes/pinq.tsx
+  s_3d7ecb60ab982c::t_f15ce120516f6d 1-41
+src/routes/privacy.tsx
+  s_3d7ecb60ab982c::t_b93bec6f648e1d 1-34
+src/server.ts
+  s_3d7ecb60ab982c::t_c43fa03afe6fa1 1-61
+src/start.ts
+  s_3d7ecb60ab982c::t_5d5d7435addab1 1-31
+src/styles.css
+  s_3d7ecb60ab982c::t_deb7d5e1f2ee36 1-103
+src/tasks/resource-extract/adapters/mock.ts
+  s_3d7ecb60ab982c::t_0c6d021abfd6c3 1-35
+src/tasks/resource-extract/adapters/openai-compatible.ts
+  s_3d7ecb60ab982c::t_8fae4c1ffa1970 1-312
+src/tasks/resource-extract/digest.ts
+  s_3d7ecb60ab982c::t_47a2b29efa1c11 1-50
+src/tasks/resource-extract/index.ts
+  s_3d7ecb60ab982c::t_a96634f58ea9fe 1-24
+src/tasks/resource-extract/prompt.ts
+  s_3d7ecb60ab982c::t_742efd1f4c160d 1-169
+src/tasks/resource-extract/schemas.ts
+  s_3d7ecb60ab982c::t_92f0543a524208 1-54
+src/tasks/resource-extract/service.ts
+  s_3d7ecb60ab982c::t_8ed47492fd30a1 1-474
+src/tasks/resource-extract/spans.ts
+  s_3d7ecb60ab982c::t_460cb58ea72914 1-28
+src/tasks/resource-extract/types.ts
+  s_3d7ecb60ab982c::t_cb8008733bdc16 1-291
+src/test/analytics.test.ts
+  s_3d7ecb60ab982c::t_4a5e747f0f4976 1-217
+src/test/app-routing.test.tsx
+  s_3d7ecb60ab982c::t_da98d5860d79f2 1-17
+src/test/contribution-form.test.tsx
+  s_3d7ecb60ab982c::t_2c8eb918768b41 1-67
+src/test/contributions-rate-limit.test.ts
+  s_3d7ecb60ab982c::t_19419377cb17c5 1-57
+src/test/external-suzi.test.ts
+  s_3d7ecb60ab982c::t_dded8e200742dc 1-52
+src/test/proposed-migration.test.ts
+  s_3d7ecb60ab982c::t_4781782387057c 1-24
+src/test/setup.ts
+  s_3d7ecb60ab982c::t_01a061e1bd2120 1-20
+supabase-external/proposed/0001_suzi_contributions.PROPOSED.sql
+  s_3d7ecb60ab982c::t_027d20a694fdec 1-98
+supabase/config.toml
+  s_3d7ecb60ab982c::t_61211e3f32b2e3 1
+tests/resource-extract/contracts.test.ts
+  s_3d7ecb60ab982c::t_598a3fee6b9643 1-180
+tests/resource-extract/example.test.ts
+  s_3d7ecb60ab982c::t_0f4c7500bd195e 1-135
+tests/resource-extract/fixtures/builders.ts
+  s_3d7ecb60ab982c::t_61a59a031b8130 1-81
+tests/resource-extract/fixtures/no-network.mjs
+  s_3d7ecb60ab982c::t_8a5d7f6f5f152e 1-8
+tests/resource-extract/openai-compatible-adapter.test.ts
+  s_3d7ecb60ab982c::t_e59ef36e0642f6 1-394
+tests/resource-extract/service.test.ts
+  s_3d7ecb60ab982c::t_c529908e8182f2 1-650
+tsconfig.json
+  s_3d7ecb60ab982c::t_3a94f9b87affcb 1-39
+vite.config.ts
+  s_3d7ecb60ab982c::t_b61bc28071f6d5 1-25
+vitest.config.ts
+  s_3d7ecb60ab982c::t_d3d9599ed7fb11 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b5aec0d9e772b69f2eb6a61151ff0927af19cd93",
+  "prompts": {},
+  "sessions": {
+    "s_3d7ecb60ab982c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dbe828d5bffeG14FbIgkj17NkZ",
+        "model": "big-pickle"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
