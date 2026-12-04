@@ -38,3 +38,4 @@ coverage/
 *.sln
 *.sw?
 scripts/__pycache__/
+scripts/__pycache__/
