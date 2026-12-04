@@ -1,0 +1,19 @@
+.gitignore
+  s_3d7ecb60ab982c::t_70557f986ad0ae 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "acce9175f9af2a352e9c1335da61a7e1453f95e7",
+  "prompts": {},
+  "sessions": {
+    "s_3d7ecb60ab982c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dbe828d5bffeG14FbIgkj17NkZ",
+        "model": "big-pickle"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
