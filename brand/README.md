@@ -17,3 +17,5 @@ Use the forest/cream pairing for primary text. Reserve gold for accents and the 
 The magnolia illustration and finished PNG/PDF variants are preserved in a controlled archival brand kit, not included in this minimal public export. This is an intentionally bounded asset release; the full asset kit has a separately verified SHA-256 checksum.
 
 **Rights:** Open-source code licensing does not grant use of SUZI's name and visual identity as an independent trademark. No guarantee of exclusive trademark rights is made.
+
+The recorded SHA-256 of this file as committed is documented in `brand/manifest.json` under `"brand/README.md"`. Verify with: `sha256sum brand/README.md`.
