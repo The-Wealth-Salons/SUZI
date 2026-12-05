@@ -16,6 +16,7 @@ export {
   MODEL_ENV,
   MAX_MODEL_RESPONSE_BYTES,
 } from "./adapters/openai-compatible.js";
+export { createLiveAdapter, liveAdapterConfigFromEnv, LIVE_MODEL_ENV } from "./adapters/live.js";
 export type { OpenAICompatibleAdapterConfig } from "./adapters/openai-compatible.js";
 export { computeEvidenceContentSha256 } from "./digest.js";
 export { resolveQuote } from "./spans.js";

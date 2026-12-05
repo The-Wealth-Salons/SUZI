@@ -1,0 +1,125 @@
+{
+  "abstention_reason": null,
+  "claims": [
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c1",
+      "evidence": [
+        { "block_id": "b1", "evidence_id": "ev-demo-1", "quote": "Harbor Light Utility Assistance" }
+      ],
+      "field": "name",
+      "value": "Harbor Light Utility Assistance"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c2",
+      "evidence": [
+        { "block_id": "b1", "evidence_id": "ev-demo-1", "quote": "The Harbor Light Energy Fund" }
+      ],
+      "field": "provider_name",
+      "value": "The Harbor Light Energy Fund"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c3",
+      "evidence": [
+        {
+          "block_id": "b1",
+          "evidence_id": "ev-demo-1",
+          "quote": "helps households in the Tri-County area pay past-due electric and gas bills"
+        }
+      ],
+      "field": "description",
+      "value": "Helps households in the Tri-County area pay past-due electric and gas bills."
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c4",
+      "evidence": [{ "block_id": "b1", "evidence_id": "ev-demo-1", "quote": "Tri-County area" }],
+      "field": "service_area",
+      "value": "Tri-County area"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c5",
+      "evidence": [
+        {
+          "block_id": "b2",
+          "evidence_id": "ev-demo-1",
+          "quote": "Eligible households must earn at or below 200% of the federal poverty level and live in the Tri-County area."
+        }
+      ],
+      "field": "eligibility_description",
+      "value": "Eligible households must earn at or below 200% of the federal poverty level and live in the Tri-County area."
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c6",
+      "evidence": [
+        {
+          "block_id": "b2",
+          "evidence_id": "ev-demo-1",
+          "quote": "Applications are accepted year-round while funds remain."
+        }
+      ],
+      "field": "availability",
+      "value": "Applications are accepted year-round while funds remain."
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c7",
+      "evidence": [
+        {
+          "block_id": "b2",
+          "evidence_id": "ev-demo-1",
+          "quote": "Apply online at harborlight.example.org/apply"
+        }
+      ],
+      "field": "application_url",
+      "value": "harborlight.example.org/apply"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c8",
+      "evidence": [{ "block_id": "b2", "evidence_id": "ev-demo-1", "quote": "call 555-013-4471" }],
+      "field": "contact",
+      "value": "555-013-4471"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c9",
+      "evidence": [
+        {
+          "block_id": "b2",
+          "evidence_id": "ev-demo-1",
+          "quote": "The office is open Monday to Friday, 9 AM to 5 PM."
+        }
+      ],
+      "field": "hours",
+      "value": "Monday to Friday, 9 AM to 5 PM"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c10",
+      "evidence": [
+        {
+          "block_id": "b2",
+          "evidence_id": "ev-demo-1",
+          "quote": "Help is available in English and Spanish."
+        }
+      ],
+      "field": "languages",
+      "value": "English and Spanish"
+    }
+  ],
+  "conflicts": [],
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "review_flags": [],
+  "unknown_fields": [
+    { "field": "cost", "reason": "not_stated" },
+    { "field": "application_deadline", "reason": "not_stated" },
+    { "field": "accessibility", "reason": "not_stated" },
+    { "field": "application_requirements", "reason": "not_stated" }
+  ]
+}

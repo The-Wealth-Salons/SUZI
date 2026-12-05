@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "example": "tsx examples/resource-extract/run.ts --adapter mock",
+    "demo": "tsx examples/resource-extract/demo.ts",
     "extract": "tsx examples/resource-extract/run.ts",
     "hash-evidence": "tsx scripts/hash-evidence.ts"
   },
