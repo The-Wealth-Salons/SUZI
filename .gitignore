@@ -37,5 +37,8 @@ coverage/
 *.njsproj
 *.sln
 *.sw?
-scripts/__pycache__/
+
+# Python
+__pycache__/
+.pytest_cache/
 scripts/__pycache__/
