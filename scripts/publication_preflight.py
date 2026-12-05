@@ -22,8 +22,9 @@ import subprocess
 import sys
 
 BLOCKED_PARTS = {"secrets", "private", "internal", "personal-data", "raw-transcripts", "family-photos"}
-BLOCKED_EXT = {".p12", ".pfx", ".pem", ".key", ".sqlite", ".sqlite3", ".env"}
-TEXT_EXT = {".md", ".txt", ".json", ".yaml", ".yml", ".html", ".css", ".js", ".ts", ".tsx", ".jsx", ".py", ".toml", ".svg", ".xml", ".sh", ".csv"}
+BLOCKED_EXT = {".p12", ".pfx", ".pem", ".key", ".sqlite", ".sqlite3"}
+TEXT_EXT = {".md", ".txt", ".json", ".yaml", ".yml", ".html", ".css", ".js", ".ts", ".tsx", ".jsx", ".py", ".toml", ".svg", ".xml", ".sh", ".csv", ".sql", ".mjs", ".cjs", ".mts", ".cts", ".lock", ".conf"}
+TEXT_NAMES = {"LICENSE", "NOTICE", ".gitignore", ".gitattributes", ".npmrc", ".nvmrc", ".prettierignore", ".prettierrc", ".bun-version", ".editorconfig", ".dockerignore", "Dockerfile", "Makefile", "CODEOWNERS", "OWNERS", ".env", ".env.example", ".env.sample", ".env.template"}
 BLOCKED_RE = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     re.compile(rb"(?:sk_live_|github_pat_|ghp_|gho_|ghu_|ghs_|ghr_|xoxb-|xoxp-)[A-Za-z0-9_-]{8,}"),
@@ -45,13 +46,14 @@ def path_reason(p):
         or p.stem.lower() in BLOCKED_PARTS
         or name in BLOCKED_PARTS
         or p.suffix.lower() in BLOCKED_EXT
-        or name.startswith(".env")
+        or (name.startswith(".env") and name not in {".env", ".env.example", ".env.sample", ".env.template"})
     ):
         return "restricted_path"
     return None
 
 def content_reason(p, data):
-    if p.suffix.lower() not in TEXT_EXT and p.name not in {"LICENSE", "NOTICE"}:
+    name = p.name
+    if p.suffix.lower() not in TEXT_EXT and name not in TEXT_NAMES:
         return "binary_or_unknown_manual_review"
     if any(rx.search(data) for rx in BLOCKED_RE):
         return "restricted_marker_or_credential_shape"
