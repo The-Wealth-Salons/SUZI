@@ -6,6 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import path from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 
 export default defineConfig({
   tanstackStart: {
@@ -14,6 +15,17 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    plugins: [
+      sentryTanstackStart({
+        org: "the-wealth-salons",
+        project: "suzi",
+        authToken: process.env.SENTRY_AUTH_TOKEN,
+        silent: !process.env.SENTRY_AUTH_TOKEN,
+        sourcemaps: {
+          disable: !process.env.SENTRY_AUTH_TOKEN,
+        },
+      }),
+    ],
     resolve: {
       // Exact-match only: htmlparser2 needs its nested entities v7 subpaths (e.g. "entities/decode").
       alias: [

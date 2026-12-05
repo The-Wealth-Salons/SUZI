@@ -1,3 +1,5 @@
+import "../instrument.server.mjs";
+import { wrapFetchWithSentry } from "@sentry/tanstackstart-react";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -44,7 +46,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-export default {
+export default wrapFetchWithSentry({
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
@@ -58,4 +60,4 @@ export default {
       });
     }
   },
-};
+});
