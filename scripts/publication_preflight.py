@@ -57,7 +57,7 @@ def path_reason(p):
         or p.stem.lower() in BLOCKED_PARTS
         or name in BLOCKED_PARTS
         or p.suffix.lower() in BLOCKED_EXT
-        or (name.startswith(".env") and name not in {".env", ".env.example", ".env.sample", ".env.template"})
+        or (name.startswith(".env") and name not in {".env.example", ".env.sample", ".env.template"})
     ):
         return "restricted_path"
     return None
@@ -174,6 +174,14 @@ def main():
     ap.add_argument("--details", action="store_true", help="Include finding paths in the report. Private review contexts only: paths can be sensitive and must not reach public CI logs.")
     ap.add_argument("paths", nargs="*")
     ns = ap.parse_args()
+    try:
+        return _main_impl(ns)
+    except Exception:
+        print(json.dumps({"result": "HOLD", "reason": "internal_error"}))
+        return 2
+
+
+def _main_impl(ns):
     root = ns.root.resolve()
     results = []
     checked = set()

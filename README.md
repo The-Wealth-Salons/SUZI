@@ -13,7 +13,7 @@ SUZI is an emerging human-centered open-source AI initiative by **The Wealth Sal
 - [Holding-page preview source](site/index.html)
 - [Public PR disclosure protocol](docs/PUBLICATION_REVIEW.md)
 
-Public contributions are welcome through asynchronous GitHub collaboration when contribution guidance is added. Internal implementation context, user data, family photographs, credentials, and partner-owned source material are not part of this public repository.
+Public contributions are welcome through asynchronous GitHub collaboration when contribution guidance is added. Internal implementation context, user data, family photographs, secret credentials, and partner-owned source material are not part of this public repository. Publishable configuration values (such as Supabase project references) are tracked so the holding page can build, but they do not grant access to protected resources.
 
 **Licensing:** Code in this repository is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Apache-2.0 does not grant permission to use SUZI names, logos, or other brand/trademark assets except as required for reasonable and customary use in describing the origin of the Work and reproducing NOTICE-file content. Trademark clearance remains pending.
 
