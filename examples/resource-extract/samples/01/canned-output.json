@@ -1,0 +1,41 @@
+{
+  "abstention_reason": null,
+  "claims": [
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c1",
+      "evidence": [
+        { "block_id": "b1", "evidence_id": "ev-demo-1", "quote": "Example Career Center" }
+      ],
+      "field": "name",
+      "value": "Example Career Center"
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c2",
+      "evidence": [
+        { "block_id": "b1", "evidence_id": "ev-demo-1", "quote": "Initial consultations are free." }
+      ],
+      "field": "cost",
+      "value": "Initial consultations are free."
+    },
+    {
+      "assertion_kind": "source_statement",
+      "claim_id": "c3",
+      "evidence": [
+        {
+          "block_id": "b1",
+          "evidence_id": "ev-demo-1",
+          "quote": "Follow-up appointments cost $50."
+        }
+      ],
+      "field": "cost",
+      "value": "Follow-up appointments cost $50."
+    }
+  ],
+  "conflicts": [],
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "review_flags": [],
+  "unknown_fields": [{ "field": "hours", "reason": "not_stated" }]
+}

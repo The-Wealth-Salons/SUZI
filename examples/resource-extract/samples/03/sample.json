@@ -1,0 +1,23 @@
+{
+  "about": "One page describing two different programs. The contract answer is a valid abstention (multiple_resources): SUZI refuses to merge two resources into one record, and every requested field comes back unknown with the reason.",
+  "canned": "canned-output.json",
+  "document": "document.txt",
+  "id": "03",
+  "requested_fields": [
+    "name",
+    "provider_name",
+    "description",
+    "cost",
+    "service_area",
+    "eligibility_description",
+    "availability",
+    "application_deadline",
+    "application_url",
+    "contact",
+    "hours",
+    "languages",
+    "accessibility",
+    "application_requirements"
+  ],
+  "title": "Two programs, one page"
+}
