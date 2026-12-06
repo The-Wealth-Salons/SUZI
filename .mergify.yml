@@ -18,11 +18,13 @@
 # required check in GitHub branch protection or rulesets. Making it required
 # is a separately governed ruleset change.
 #
-# CI CHECK: this repository's verified executing deterministic check is
-# `@github-actions/ci`, observed reporting on sampled pull request
-# heads on 2026-11-18 (rollout census, controlplane #1630). It is asserted
-# as a protection below. Checks that only render previews, record sessions,
-# or scan without gating were deliberately not chosen.
+# CI CHECK: the fleet-verify `@bpm-verify-poster/ci` check reads the
+# reviewed manifest at scripts/fleet-verify/SUZI-ci.manifest.json and
+# reports a deterministic pass/fail signal tied to the reviewed workflow
+# blob SHA and source commit recorded in that manifest. The signal is
+# asserted below as the required CI protection. Checks that only render
+# previews, record sessions, or scan without gating were deliberately
+# not chosen.
 merge_protections_settings:
   reporting_method: check-runs
   post_comment: true
