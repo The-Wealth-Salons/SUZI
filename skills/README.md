@@ -39,3 +39,29 @@ The rules of the format:
 
 Further document types become skills two, three, four in this same format as
 their contracts are proven.
+
+## The three loops
+
+The SUZI skill program runs on three named loops. A loop that is present
+but not named here counts as a miss (B., 2026-12-05).
+
+- **Open loop — what the program keeps questioning and watching:**
+  extraction quality and drift against the gold set. Are the resource
+  extraction skills still extracting what the evidence actually states, and
+  has the packaged skill copy drifted from the canonical sources
+  (`src/tasks/…`, `contracts/`, `prompts/`)? Drift and quality are watched
+  continuously, not rediscovered at release time.
+- **Learning loop — what improves:** the model bake-off and its eval
+  scorecard, and revisions to the pinned prompt package. A bake-off result
+  or a scorecard regression changes which model serves a skill or how its
+  prompt package reads; a learning item closes only when the mechanism
+  that prevents recurrence ships — for example a new eval case in the gold
+  set or a drift-guard test that fails the suite the next time the same
+  drift appears.
+- **Close loop — how work in the program finishes and is verified:** a
+  skill's work is done only when its results are contract-valid —
+  structured claims carrying a verbatim quote from the source plus its
+  UTF-16 offsets, with unstated fields returned as `unknown` rather than
+  guessed — and that result is verified by the drift-guard tests (packaged
+  copy against canonical sources) and the eval scorecard. A result that
+  fails the contract is rejected, never repaired, and does not close.
