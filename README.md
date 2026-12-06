@@ -47,7 +47,7 @@ With a real model, the same demo reads **your** text:
 
 ```bash
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1   # any OpenAI-compatible endpoint
-export SUZI_MODEL_ID=<the model id your endpoint serves>
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your endpoint serves
 npm run --silent demo -- --live --file my-program.txt
 ```
 
@@ -157,7 +157,7 @@ model on your own machine:
 
 ```bash
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1
-export SUZI_MODEL_ID=<the model id your server reports>
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your server reports
 # optional, only if your server requires it: export SUZI_MODEL_API_KEY=...
 npm run --silent demo -- --live --file my-program.txt
 npx tsx examples/resource-extract/run.ts --adapter live --input your-input.json

@@ -80,7 +80,7 @@ from new evidence, use the live adapter (see the root README):
 
 ```bash
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1   # llama.cpp / Ollama / vLLM server
-export SUZI_MODEL_ID=<the model id your server reports>
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your server reports
 npx tsx examples/resource-extract/run.ts --adapter live --input your-input.json
 ```
 

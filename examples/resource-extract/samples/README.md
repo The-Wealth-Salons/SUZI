@@ -35,5 +35,8 @@ npm run --silent demo -- --live --sample 02   # same documents, real model (SUZI
    every requested field must be claimed or listed unknown with a reason —
    the demo runs the real validator, so a canned reply that guesses will
    fail in front of everyone. That is the point.
-4. Run `npm run --silent demo -- --sample <next-number>` and
-   `npm test` — the demo tests execute every bundled sample end to end.
+4. Register the sample: add its id to `SAMPLE_IDS` in
+   `examples/resource-extract/demo.ts` and add an explicit end-to-end case
+   for it in `tests/resource-extract/demo.test.ts`. Samples are registered,
+   not auto-discovered — an unregistered folder does not run.
+5. Run `npm run --silent demo -- --sample <next-number>` and `npm test`.

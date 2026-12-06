@@ -13,6 +13,7 @@ import {
   buildInputFromText,
   splitIntoBlocks,
 } from "../../examples/resource-extract/build-input.js";
+import { displayText } from "../../examples/resource-extract/display.js";
 import type { ResourceField } from "../../src/tasks/resource-extract/index.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -162,5 +163,30 @@ describe("demo CLI (spawned subprocess, no model, no network)", () => {
     const parsed = JSON.parse(res.stdout) as { status: string; data: { claims: unknown[] } };
     expect(parsed.status).toBe("ok");
     expect(parsed.data.claims).toHaveLength(10);
+  });
+
+  it("--file and --text together are a usage error", () => {
+    const res = runDemo(["--file", "doc.txt", "--text", "some text", "--live"]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/--file and --text are alternatives/);
+  });
+
+  it("MOCK --fields must match the canned response's field set exactly", () => {
+    const bad = runDemo(["--sample", "01", "--fields", "name"]);
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toMatch(/canned response for sample 01 covers exactly/);
+    const good = runDemo(["--sample", "01", "--fields", "name,cost,hours"]);
+    expect(good.status).toBe(0);
+    expect(good.stdout).toContain("name: Example Career Center");
+  });
+});
+
+describe("displayText (reading-view escaping)", () => {
+  it("escapes control characters and line breaks, keeps ordinary text verbatim", () => {
+    expect(displayText("plain text $50.")).toBe("plain text $50.");
+    expect(displayText("line one\nline two")).toBe("line one\\nline two");
+    expect(displayText("a\rb\tc")).toBe("a\\rb\\tc");
+    expect(displayText("bell\u0007x")).toBe("bell\\u0007x");
+    expect(displayText("esc\u001b[31mred")).toBe("esc\\u001b[31mred");
   });
 });

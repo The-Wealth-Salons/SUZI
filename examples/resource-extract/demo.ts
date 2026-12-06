@@ -33,6 +33,7 @@ import type {
   ResourceField,
 } from "../../src/tasks/resource-extract/index.js";
 import { buildInputFromText } from "./build-input.js";
+import { displayText } from "./display.js";
 
 const SAMPLES_DIR = new URL("samples/", import.meta.url);
 const SAMPLE_IDS = ["01", "02", "03"] as const;
@@ -139,11 +140,14 @@ function renderReadingView(result: ResourceExtractionResult, heading: string): s
     lines.push("Outcome: extracted");
   }
   lines.push("");
+  // Values, quotes and descriptions are model/evidence-supplied text: escape
+  // control characters at this display boundary (see display.ts). The result
+  // object and --json keep the verbatim data.
   for (const claim of data.claims) {
-    lines.push(`${claim.field}: ${claim.value}`);
+    lines.push(`${claim.field}: ${displayText(claim.value)}`);
     for (const ref of claim.evidence) {
       lines.push(
-        `  evidence [${ref.block_id} chars ${ref.span.start}–${ref.span.end}]: "${ref.quote}"`,
+        `  evidence [${ref.block_id} chars ${ref.span.start}–${ref.span.end}]: "${displayText(ref.quote)}"`,
       );
     }
   }
@@ -153,10 +157,10 @@ function renderReadingView(result: ResourceExtractionResult, heading: string): s
     );
   }
   for (const conflict of data.conflicts) {
-    lines.push(`conflict on ${conflict.field}: ${conflict.description}`);
+    lines.push(`conflict on ${conflict.field}: ${displayText(conflict.description)}`);
   }
   for (const flag of data.review_flags) {
-    const refs = flag.evidence.map((ref) => `"${ref.quote}"`).join(", ");
+    const refs = flag.evidence.map((ref) => `"${displayText(ref.quote)}"`).join(", ");
     lines.push(`review flag ${flag.code}: ${refs}`);
   }
   const receipt = data.receipt;
@@ -183,6 +187,9 @@ function plan(values: {
   live?: boolean | undefined;
   fields?: string | undefined;
 }): DemoPlan {
+  if (values.file !== undefined && values.text !== undefined) {
+    throw new UsageError("--file and --text are alternatives — pass one, not both");
+  }
   const custom = values.file !== undefined || values.text !== undefined;
   if (custom && values.sample !== undefined) {
     throw new UsageError("choose either a bundled --sample or your own --file/--text, not both");
@@ -208,6 +215,30 @@ function plan(values: {
         documentText,
         requestedFields: fields ?? manifest.requested_fields,
       };
+    }
+    if (fields) {
+      // A canned reply accounts for exactly one field set. Asking MOCK for any
+      // other set can only fail coverage inside the service, so say so here,
+      // as a usage error, before any of that machinery runs.
+      let covered: Set<string> | undefined;
+      try {
+        const canned = JSON.parse(cannedText) as {
+          claims?: { field: string }[];
+          unknown_fields?: { field: string }[];
+        };
+        covered = new Set([
+          ...(canned.claims ?? []).map((c) => c.field),
+          ...(canned.unknown_fields ?? []).map((u) => u.field),
+        ]);
+      } catch {
+        covered = undefined; // unparseable canned output: the service reports it properly
+      }
+      if (covered && (covered.size !== fields.length || fields.some((f) => !covered.has(f)))) {
+        throw new UsageError(
+          `MOCK's canned response for sample ${id} covers exactly: ${[...covered].join(", ")}. ` +
+            `--fields must match that set in MOCK mode — drop --fields, or run --live to choose fields freely.`,
+        );
+      }
     }
     process.stderr.write(
       "MOCK MODE, NO MODEL. The adapter returns a canned response written for this sample's evidence. " +

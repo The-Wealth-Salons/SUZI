@@ -61,7 +61,7 @@ open-weight model:
 
 ```bash
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1
-export SUZI_MODEL_ID=<the model id your endpoint serves>
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your endpoint serves
 npx tsx run.ts --adapter live --input your-input.json
 ```
 
