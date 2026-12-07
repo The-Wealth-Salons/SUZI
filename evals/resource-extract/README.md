@@ -24,12 +24,17 @@ reported-experience assertion kinds).
 Any OpenAI-compatible endpoint works; the local free route is Ollama:
 
 ```bash
-ollama serve &                 # http://127.0.0.1:11434
-ollama pull qwen3:8b
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve &  # http://127.0.0.1:11434
+ollama pull qwen2.5:7b
+SUZI_MODEL_API_KEY= \
 SUZI_MODEL_BASE_URL=http://127.0.0.1:11434/v1 \
-SUZI_MODEL_ID=qwen3:8b \
-  npx tsx evals/resource-extract/run-eval.ts --out results-qwen3-8b.json
+SUZI_MODEL_ID=qwen2.5:7b \
+  npx tsx evals/resource-extract/run-eval.ts --out results-qwen2.5-7b.json
 ```
+
+The local example explicitly clears `SUZI_MODEL_API_KEY` for that command
+so a previously exported paid-provider key is not sent to the loopback server.
+Set a provider key only together with that provider's endpoint.
 
 ## Scoring
 
@@ -37,7 +42,10 @@ SUZI_MODEL_ID=qwen3:8b \
   abstention) over all 12 cases; failures are reported by code
   (`OUTPUT_SCHEMA_INVALID`, `EVIDENCE_QUOTE_INVALID`, …).
 - **Field recall** — gold values matched by a claim (normalized
-  containment / token overlap), over the 11 extraction cases.
+  containment / token overlap, with numeric and temporal markers required
+  to agree), over the 11 extraction cases. Failed cases retain their gold
+  values in the denominator. Literal ambiguous deadlines are scored;
+  invented calendar dates do not match.
 - **Spurious claims** — claims matching no gold value, or claiming a
   field the evidence leaves unstated.
 - **Unknown-field accuracy**, **abstention correctness**, **latency**,
@@ -46,3 +54,11 @@ SUZI_MODEL_ID=qwen3:8b \
 The selection record (route inventory, results table, decision) lives
 with the fleet's coordination records; the headline outcome is also
 summarized in `docs/pinq-model.md`.
+
+## Historical result files
+
+The committed `results-*.json` files were generated before the numeric
+matching and failed-case denominator corrections. They remain historical
+run receipts. Re-run the eval before using their field-recall or
+spurious-claim totals to compare models; no model run was repeated as part
+of the scorer repair.

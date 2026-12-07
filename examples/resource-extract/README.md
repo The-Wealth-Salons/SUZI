@@ -1,4 +1,29 @@
-# resource.extract.v1: offline MOCK example
+# resource.extract.v1: demo and offline MOCK example
+
+## The demo (start here)
+
+```bash
+npm run --silent demo                    # sample 01, offline MOCK, reading view
+npm run --silent demo -- --sample 02     # fuller program: 10 fields stated, 4 unknown
+npm run --silent demo -- --sample 03     # two programs, one page: a valid abstention
+npm run --silent demo -- --live --file my-program.txt   # your text, real model (SUZI_MODEL_* env)
+npm run --silent demo -- --sample 02 --json             # raw result JSON instead of the reading view
+```
+
+The demo builds the contract input from plain text for you — paragraphs become
+evidence blocks, the digest is computed, the provenance boilerplate is filled —
+and prints each extracted field with its verbatim evidence quote and character
+span, each unstated field as `unknown` with its reason, and the receipt.
+Samples live in [`samples/`](samples/README.md), including how to add one.
+
+MOCK is the default and works offline with zero setup. It cannot extract from
+new text: its canned replies were written for the bundled samples, so `--file`
+and `--text` require `--live`. With `--live`, the demo uses the live adapter
+(`SUZI_MODEL_BASE_URL`, `SUZI_MODEL_ID`, optional `SUZI_MODEL_API_KEY` — names
+only, see the root `.env.example`); a missing variable is a configuration
+error, never a silent mock fallback.
+
+## The raw runner
 
 > **MOCK MODE, NO MODEL.** `--adapter mock` returns a canned model response written for
 > the bundled synthetic evidence. Everything after the adapter is real: input and digest
@@ -51,12 +76,12 @@ With the mock adapter, changed evidence fails with `EVIDENCE_QUOTE_INVALID` **wh
 canned quotes are missing from, or ambiguous in, your text**: quote validation checks the
 canned quotes against the supplied blocks. Changing other evidence while keeping those
 quotes intact and unambiguous can still return `ok` with the same canned claims. To extract
-from new evidence, use the small-model adapter (see the root README):
+from new evidence, use the live adapter (see the root README):
 
 ```bash
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1   # llama.cpp / Ollama / vLLM server
-export SUZI_MODEL_ID=phi-4-mini-instruct
-npx tsx examples/resource-extract/run.ts --adapter openai-compatible --input your-input.json
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your server reports
+npx tsx examples/resource-extract/run.ts --adapter live --input your-input.json
 ```
 
 If those variables are missing, the runner exits 2. It never falls back to the mock.

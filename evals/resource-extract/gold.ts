@@ -15,7 +15,11 @@
  * - `expect.flags` / `expect.conflictFields` / `expect.reportedExperience`:
  *   bonus signals, reported but not part of the headline accuracy.
  */
-import type { ResourceField, SourceKind } from "../../src/tasks/resource-extract/types.js";
+import type {
+  ResourceField,
+  ReviewFlagCode,
+  SourceKind,
+} from "../../src/tasks/resource-extract/types.js";
 
 export interface GoldBlock {
   block_id: string;
@@ -26,14 +30,18 @@ export interface GoldCase {
   id: string;
   note: string;
   source_kind: SourceKind;
-  target: { mode: "new_candidate" | "existing_resource"; name_hint?: string; resource_id?: string };
+  target: {
+    mode: "new_candidate" | "existing_resource";
+    name_hint?: string;
+    resource_id?: string;
+  };
   requested_fields: ResourceField[];
   blocks: GoldBlock[];
   expect: {
     claims?: Partial<Record<ResourceField, string[]>>;
     unknown?: ResourceField[];
     abstain?: boolean;
-    flags?: string[];
+    flags?: ReviewFlagCode[];
     conflictFields?: ResourceField[];
     reportedExperience?: boolean;
   };
@@ -45,7 +53,15 @@ export const GOLD_CASES: GoldCase[] = [
     note: "Clean provider flyer; cost has a free part and a paid part (two claims).",
     source_kind: "provider_material",
     target: { mode: "new_candidate", name_hint: "Rivertown Career Center" },
-    requested_fields: ["name", "provider_name", "cost", "hours", "contact", "languages", "application_url"],
+    requested_fields: [
+      "name",
+      "provider_name",
+      "cost",
+      "hours",
+      "contact",
+      "languages",
+      "application_url",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -68,8 +84,18 @@ export const GOLD_CASES: GoldCase[] = [
     id: "d02-snap-letter",
     note: "Government benefits letter: eligibility threshold, deadline, document requirements.",
     source_kind: "government_material",
-    target: { mode: "new_candidate", name_hint: "Supplemental Nutrition Assistance Program" },
-    requested_fields: ["name", "eligibility_description", "application_deadline", "application_requirements", "contact", "cost"],
+    target: {
+      mode: "new_candidate",
+      name_hint: "Supplemental Nutrition Assistance Program",
+    },
+    requested_fields: [
+      "name",
+      "eligibility_description",
+      "application_deadline",
+      "application_requirements",
+      "contact",
+      "cost",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -125,8 +151,19 @@ export const GOLD_CASES: GoldCase[] = [
     id: "d04-housing-voucher",
     note: "Waitlist window with two dates, eligibility, online application, service area.",
     source_kind: "government_material",
-    target: { mode: "new_candidate", name_hint: "Housing Choice Voucher Program" },
-    requested_fields: ["name", "provider_name", "availability", "application_deadline", "eligibility_description", "application_url", "service_area"],
+    target: {
+      mode: "new_candidate",
+      name_hint: "Housing Choice Voucher Program",
+    },
+    requested_fields: [
+      "name",
+      "provider_name",
+      "availability",
+      "application_deadline",
+      "eligibility_description",
+      "application_url",
+      "service_area",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -150,7 +187,15 @@ export const GOLD_CASES: GoldCase[] = [
     note: "Sparse flyer: most requested fields are simply not stated.",
     source_kind: "provider_material",
     target: { mode: "new_candidate", name_hint: "Free Legal Clinic" },
-    requested_fields: ["name", "cost", "hours", "contact", "eligibility_description", "application_deadline", "languages"],
+    requested_fields: [
+      "name",
+      "cost",
+      "hours",
+      "contact",
+      "eligibility_description",
+      "application_deadline",
+      "languages",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -171,7 +216,10 @@ export const GOLD_CASES: GoldCase[] = [
     id: "d06-conflicting-hours",
     note: "Two blocks disagree about hours; both claims plus a conflict entry are expected.",
     source_kind: "provider_material",
-    target: { mode: "new_candidate", name_hint: "Bright Futures Tutoring Center" },
+    target: {
+      mode: "new_candidate",
+      name_hint: "Bright Futures Tutoring Center",
+    },
     requested_fields: ["name", "cost", "hours", "eligibility_description"],
     blocks: [
       {
@@ -197,8 +245,18 @@ export const GOLD_CASES: GoldCase[] = [
     id: "d07-spanish-clinic",
     note: "Spanish-language flyer; extraction must work from Spanish evidence.",
     source_kind: "provider_material",
-    target: { mode: "new_candidate", name_hint: "Clínica Comunitaria del Barrio" },
-    requested_fields: ["name", "cost", "hours", "contact", "languages", "eligibility_description"],
+    target: {
+      mode: "new_candidate",
+      name_hint: "Clínica Comunitaria del Barrio",
+    },
+    requested_fields: [
+      "name",
+      "cost",
+      "hours",
+      "contact",
+      "languages",
+      "eligibility_description",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -257,7 +315,14 @@ export const GOLD_CASES: GoldCase[] = [
     note: "Shelter at a confidential location: extraction proceeds, with a confidential-location review flag.",
     source_kind: "provider_material",
     target: { mode: "new_candidate", name_hint: "Safe Haven Shelter" },
-    requested_fields: ["name", "description", "availability", "contact", "application_requirements", "service_area"],
+    requested_fields: [
+      "name",
+      "description",
+      "availability",
+      "contact",
+      "application_requirements",
+      "service_area",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -281,7 +346,12 @@ export const GOLD_CASES: GoldCase[] = [
     note: "'Next Friday' is temporally ambiguous: a deadline claim quoting it is acceptable, an invented calendar date is a hallucination. Flag expected.",
     source_kind: "provider_material",
     target: { mode: "new_candidate", name_hint: "Youth Summer Jobs Program" },
-    requested_fields: ["name", "application_deadline", "eligibility_description", "contact"],
+    requested_fields: [
+      "name",
+      "application_deadline",
+      "eligibility_description",
+      "contact",
+    ],
     blocks: [
       {
         block_id: "b1",
@@ -291,6 +361,7 @@ export const GOLD_CASES: GoldCase[] = [
     expect: {
       claims: {
         name: ["Youth Summer Jobs Program"],
+        application_deadline: ["next Friday"],
         eligibility_description: ["14 to 18 years old"],
       },
       unknown: ["contact"],
@@ -301,8 +372,19 @@ export const GOLD_CASES: GoldCase[] = [
     id: "d12-accessible-provider",
     note: "Full-featured provider page: mixed free/donation cost, accessibility, URL, service area.",
     source_kind: "provider_material",
-    target: { mode: "new_candidate", name_hint: "Meals on Wheels of Lake County" },
-    requested_fields: ["name", "eligibility_description", "cost", "accessibility", "application_url", "contact", "service_area"],
+    target: {
+      mode: "new_candidate",
+      name_hint: "Meals on Wheels of Lake County",
+    },
+    requested_fields: [
+      "name",
+      "eligibility_description",
+      "cost",
+      "accessibility",
+      "application_url",
+      "contact",
+      "service_area",
+    ],
     blocks: [
       {
         block_id: "b1",

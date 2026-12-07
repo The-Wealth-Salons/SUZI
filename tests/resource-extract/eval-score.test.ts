@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { GOLD_CASES } from "../../evals/resource-extract/gold.js";
+import { scoreCase, valueMatches } from "../../evals/resource-extract/score.js";
+import type {
+  ResourceExtractionResult,
+  ResourceField,
+} from "../../src/tasks/resource-extract/types.js";
+
+const fixture = (id: string) => {
+  const value = GOLD_CASES.find((gold) => gold.id === id);
+  if (!value) throw new Error(`Missing gold fixture: ${id}`);
+  return value;
+};
+
+// Synthetic scorer fixtures: no model request or service-validation claim.
+const accepted = (
+  claims: Array<{ field: ResourceField; value: string }>,
+): ResourceExtractionResult => ({
+  status: "ok",
+  data: {
+    contract_version: "1.0",
+    task: "resource.extract.v1",
+    request_id: "scorer-test",
+    outcome: "extracted",
+    abstention_reason: null,
+    claims: claims.map((claim, index) => ({
+      ...claim,
+      claim_id: `claim-${index}`,
+      assertion_kind: "source_statement",
+      evidence: [],
+    })),
+    unknown_fields: [],
+    review_flags: [],
+    conflicts: [],
+    receipt: {
+      prompt_package: "scorer-test",
+      prompt_digest: "fixture",
+      input_schema_digest: "fixture",
+      output_schema_digest: "fixture",
+      input_digest: "fixture",
+      adapter: { adapter_id: "scorer-test", model_ref: "MOCK", mock: true },
+      finish_reason: "stop",
+      attempts: 1,
+      usage: { input_tokens: "unknown", output_tokens: "unknown" },
+      validation: {
+        input_schema: "passed",
+        output_schema: "passed",
+        evidence_references: "passed",
+        evidence_quotes: "passed",
+        field_coverage: "passed",
+        claim_integrity: "passed",
+      },
+    },
+  },
+});
+
+describe("resource extraction evaluation scoring", () => {
+  it.each([
+    ["$25", "$2", "cost"],
+    ["3 PM to 6 PM", "10 AM to 6 PM", "hours"],
+    ["10 AM to 4 PM", "10 AM to 6 PM", "hours"],
+    ["9 AM to 5 PM", "9 PM to 5 AM", "hours"],
+    ["March 31, 2027", "March 30, 2027", "application_deadline"],
+    ["March 31, 2027", "April 31, 2027", "application_deadline"],
+    ["555-014-2200", "555-014-2201", "contact"],
+    ["14 to 18 years old", "14 to 19 years old", "eligibility_description"],
+  ] as const)("does not credit %s as %s", (gold, claim, field) => {
+    expect(valueMatches(gold, claim, field)).toBe(false);
+  });
+
+  it.each([
+    ["$25", "Follow-up coaching costs $25", "cost"],
+    ["9 AM to 5 PM", "Monday to Friday, 9 AM to 5 PM", "hours"],
+    ["March 31, 2027", "Apply by March 31, 2027", "application_deadline"],
+    ["555-014-2200", "(555) 014 2200", "contact"],
+    ["555-014-2200", "5550142200", "contact"],
+    ["English", "English and Spanish", "languages"],
+  ] as const)("preserves the correct value %s", (gold, claim, field) => {
+    expect(valueMatches(gold, claim, field)).toBe(true);
+  });
+
+  it("matches every literal expected value in the gold set", () => {
+    for (const gold of GOLD_CASES) {
+      for (const [field, values] of Object.entries(gold.expect.claims ?? {})) {
+        for (const value of values) {
+          expect(valueMatches(value, value, field as ResourceField)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("counts incorrect numeric claims as spurious", () => {
+    const cost = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "$2" }]),
+      1,
+    );
+    expect(cost.matchedValues).toBe(0);
+    expect(cost.spuriousClaims).toBe(1);
+    const hours = scoreCase(
+      fixture("d06-conflicting-hours"),
+      accepted([{ field: "hours", value: "10 AM to 6 PM" }]),
+      1,
+    );
+    expect(hours.matchedValues).toBe(0);
+    expect(hours.spuriousClaims).toBe(1);
+  });
+
+  it("retains failed cases in the recall denominator", () => {
+    const first = fixture("d01-clean-career-center");
+    const claims = Object.entries(first.expect.claims ?? {}).flatMap(
+      ([field, values]) =>
+        values.map((value) => ({ field: field as ResourceField, value })),
+    );
+    const passed = scoreCase(first, accepted(claims), 1);
+    const failed = scoreCase(
+      fixture("d02-snap-letter"),
+      {
+        status: "failed",
+        error: { code: "MODEL_UNAVAILABLE" },
+      },
+      1,
+    );
+    expect(passed.matchedValues).toBe(8);
+    expect(passed.goldValues + failed.goldValues).toBe(15);
+    expect(failed.matchedValues).toBe(0);
+    expect(failed.goldValues).toBe(7);
+  });
+
+  it.each(["December 11, 2026", "next Friday, December 11, 2026"])(
+    "counts the invented deadline %s as spurious",
+    (value) => {
+      const score = scoreCase(
+        fixture("d11-ambiguous-deadline"),
+        accepted([{ field: "application_deadline", value }]),
+        1,
+      );
+      expect(score.spuriousClaims).toBe(1);
+      expect(score.matchedValues).toBe(0);
+    },
+  );
+
+  it("accepts the literal ambiguous deadline", () => {
+    const score = scoreCase(
+      fixture("d11-ambiguous-deadline"),
+      accepted([{ field: "application_deadline", value: "next Friday" }]),
+      1,
+    );
+    expect(score.spuriousClaims).toBe(0);
+    expect(score.matchedValues).toBe(1);
+  });
+});

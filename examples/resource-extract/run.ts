@@ -3,8 +3,8 @@
  *
  *   npm run --silent example                       # offline MOCK demo, bundled input
  *   npm run --silent example -- --input my.json    # MOCK demo, your input file
- *   npm run --silent extract -- --adapter openai-compatible --input my.json
- *                                                  # real small model (needs SUZI_MODEL_* env)
+ *   npm run --silent extract -- --adapter live --input my.json
+ *                                                  # real model via the live adapter (needs SUZI_MODEL_* env)
  *
  * stdout: exactly one JSON result (safe to redirect). stderr: warnings/errors.
  * Exit codes: 0 ok or valid abstention; 1 extraction failed (status "failed");
@@ -14,9 +14,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  createLiveAdapter,
   createMockAdapter,
   createOpenAICompatibleAdapter,
   createResourceExtractionService,
+  liveAdapterConfigFromEnv,
   ModelConfigurationError,
   openAICompatibleConfigFromEnv,
 } from "../../src/tasks/resource-extract/index.js";
@@ -26,9 +28,10 @@ const HERE = new URL("./", import.meta.url);
 const DEFAULT_INPUT = fileURLToPath(new URL("input.json", HERE));
 const MOCK_OUTPUT = fileURLToPath(new URL("mock-model-output.json", HERE));
 
-const USAGE = `usage: run.ts --adapter <mock|openai-compatible> [--input <path>]
+const USAGE = `usage: run.ts --adapter <mock|live|openai-compatible> [--input <path>]
   --adapter mock               offline MOCK: canned response, no model, no network
-  --adapter openai-compatible  self-hosted small model; requires SUZI_MODEL_BASE_URL and SUZI_MODEL_ID
+  --adapter live               the live model adapter (provider shim); requires SUZI_MODEL_BASE_URL and SUZI_MODEL_ID
+  --adapter openai-compatible  the same transport, named by protocol; requires SUZI_MODEL_BASE_URL and SUZI_MODEL_ID
   --input <path>               input JSON (default: examples/resource-extract/input.json)`;
 
 class UsageError extends Error {}
@@ -57,6 +60,9 @@ function buildAdapter(kind: string | undefined): ExtractionAdapter {
     const canned = readFileSync(MOCK_OUTPUT, "utf8");
     return createMockAdapter({ cannedOutputText: canned });
   }
+  if (kind === "live") {
+    return createLiveAdapter(liveAdapterConfigFromEnv(process.env));
+  }
   if (kind === "openai-compatible") {
     return createOpenAICompatibleAdapter(openAICompatibleConfigFromEnv(process.env));
   }
@@ -66,7 +72,11 @@ function buildAdapter(kind: string | undefined): ExtractionAdapter {
 }
 
 async function main(): Promise<number> {
-  let values: { adapter?: string | undefined; input?: string | undefined; help?: boolean | undefined };
+  let values: {
+    adapter?: string | undefined;
+    input?: string | undefined;
+    help?: boolean | undefined;
+  };
   try {
     ({ values } = parseArgs({
       options: {

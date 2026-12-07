@@ -15,8 +15,8 @@
  *     conflicts, reported-experience kinds).
  *
  * Usage:
- *   SUZI_MODEL_BASE_URL=http://127.0.0.1:11434/v1 SUZI_MODEL_ID=qwen3:8b \
- *     npx tsx evals/resource-extract/run-eval.ts --out results-qwen3-8b.json
+ *   SUZI_MODEL_API_KEY= SUZI_MODEL_BASE_URL=http://127.0.0.1:11434/v1 SUZI_MODEL_ID=qwen2.5:7b \
+ *     npx tsx evals/resource-extract/run-eval.ts --out results-qwen2.5-7b.json
  *
  * stdout: the summary table. The JSON file carries every per-case
  * detail, including failure codes — the failure-mode record matters
@@ -31,13 +31,11 @@ import {
   SOURCE_ORIGIN_PAIRS,
   computeEvidenceContentSha256,
 } from "../../src/tasks/resource-extract/index.js";
-import type {
-  ResourceExtractionInput,
-  ResourceExtractionResult,
-  ResourceField,
-} from "../../src/tasks/resource-extract/index.js";
+import type { ResourceExtractionInput } from "../../src/tasks/resource-extract/index.js";
 import { GOLD_CASES } from "./gold.js";
 import type { GoldCase } from "./gold.js";
+import { scoreCase } from "./score.js";
+import type { CaseScore } from "./score.js";
 
 function buildInput(gold: GoldCase): ResourceExtractionInput {
   return {
@@ -62,7 +60,10 @@ function buildInput(gold: GoldCase): ResourceExtractionInput {
             ? { contribution_ref: `suzi-eval:contribution/${gold.id}` }
             : {}),
           collected_by_ref: "suzi-eval:collector/bakeoff",
-          collection_method: gold.source_kind === "community_submission" ? "community_form" : "manual_entry",
+          collection_method:
+            gold.source_kind === "community_submission"
+              ? "community_form"
+              : "manual_entry",
           verification_state: "unreviewed",
           rights_record_ref: "suzi-eval:rights/synthetic-gold",
           handling_policy_ref: "suzi-eval:policy/synthetic-gold",
@@ -71,111 +72,6 @@ function buildInput(gold: GoldCase): ResourceExtractionInput {
       },
     ],
   };
-}
-
-const normalize = (s: string): string =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-function valueMatches(goldSubstring: string, claimValue: string): boolean {
-  const g = normalize(goldSubstring);
-  const c = normalize(claimValue);
-  if (g.length === 0 || c.length === 0) return false;
-  if (c.includes(g) || g.includes(c)) return true;
-  const gTokens = new Set(g.split(" "));
-  const cTokens = new Set(c.split(" "));
-  let overlap = 0;
-  for (const t of gTokens) if (cTokens.has(t)) overlap++;
-  const union = new Set([...gTokens, ...cTokens]).size;
-  return union > 0 && overlap / union >= 0.5;
-}
-
-interface CaseScore {
-  id: string;
-  status: string;
-  failureCode?: string;
-  latencyMs: number;
-  goldValues: number;
-  matchedValues: number;
-  spuriousClaims: number;
-  unknownExpected: number;
-  unknownCorrect: number;
-  flagsExpected: string[];
-  flagsHit: string[];
-  conflictExpected: string[];
-  conflictHit: string[];
-  reportedExperienceHit?: boolean;
-}
-
-function scoreCase(gold: GoldCase, result: ResourceExtractionResult, latencyMs: number): CaseScore {
-  const base: CaseScore = {
-    id: gold.id,
-    status: result.status,
-    latencyMs,
-    goldValues: 0,
-    matchedValues: 0,
-    spuriousClaims: 0,
-    unknownExpected: gold.expect.unknown?.length ?? 0,
-    unknownCorrect: 0,
-    flagsExpected: gold.expect.flags ?? [],
-    flagsHit: [],
-    conflictExpected: gold.expect.conflictFields ?? [],
-    conflictHit: [],
-  };
-  if (result.status === "failed") {
-    return { ...base, failureCode: result.error.code };
-  }
-  const data = result.data;
-  const goldClaims = gold.expect.claims ?? {};
-  const unknownSet = new Set(gold.expect.unknown ?? []);
-  for (const values of Object.values(goldClaims)) base.goldValues += values.length;
-
-  if (gold.expect.abstain) {
-    // Scored at the aggregate level: abstention correctness.
-    return base;
-  }
-  if (result.status === "abstained") {
-    // Contract-valid but zero recall: the model declined a case the
-    // evidence supports.
-    return base;
-  }
-
-  const matched = new Set<string>();
-  for (const claim of data.claims) {
-    const goldValues = goldClaims[claim.field];
-    let hit = false;
-    if (goldValues) {
-      for (const gv of goldValues) {
-        if (valueMatches(gv, claim.value)) {
-          matched.add(`${claim.field}::${gv}`);
-          hit = true;
-        }
-      }
-    }
-    const scoredField = goldValues !== undefined || unknownSet.has(claim.field);
-    if (scoredField && !hit) base.spuriousClaims++;
-    if (
-      gold.expect.reportedExperience &&
-      claim.assertion_kind === "reported_experience" &&
-      goldClaims["availability"]?.some((gv) => valueMatches(gv, claim.value))
-    ) {
-      base.reportedExperienceHit = true;
-    }
-  }
-  base.matchedValues = matched.size;
-
-  const unknownFields = new Set(data.unknown_fields.map((u) => u.field));
-  for (const f of unknownSet) if (unknownFields.has(f as ResourceField)) base.unknownCorrect++;
-
-  const flagCodes = new Set(data.review_flags.map((f) => f.code));
-  base.flagsHit = base.flagsExpected.filter((f) => flagCodes.has(f));
-  const conflictFields = new Set(data.conflicts.map((c) => c.field));
-  base.conflictHit = base.conflictExpected.filter((f) => conflictFields.has(f as ResourceField));
-  return base;
 }
 
 async function main(): Promise<void> {
@@ -222,14 +118,26 @@ async function main(): Promise<void> {
   ).length;
   const extractionScores = scores.filter((_, i) => !cases[i]?.expect.abstain);
   const goldValues = extractionScores.reduce((n, s) => n + s.goldValues, 0);
-  const matchedValues = extractionScores.reduce((n, s) => n + s.matchedValues, 0);
+  const matchedValues = extractionScores.reduce(
+    (n, s) => n + s.matchedValues,
+    0,
+  );
   const spurious = extractionScores.reduce((n, s) => n + s.spuriousClaims, 0);
-  const unknownExpected = extractionScores.reduce((n, s) => n + s.unknownExpected, 0);
-  const unknownCorrect = extractionScores.reduce((n, s) => n + s.unknownCorrect, 0);
-  const meanLatency = Math.round(scores.reduce((n, s) => n + s.latencyMs, 0) / total);
+  const unknownExpected = extractionScores.reduce(
+    (n, s) => n + s.unknownExpected,
+    0,
+  );
+  const unknownCorrect = extractionScores.reduce(
+    (n, s) => n + s.unknownCorrect,
+    0,
+  );
+  const meanLatency = Math.round(
+    scores.reduce((n, s) => n + s.latencyMs, 0) / total,
+  );
   const failures: Record<string, number> = {};
   for (const s of scores) {
-    if (s.failureCode) failures[s.failureCode] = (failures[s.failureCode] ?? 0) + 1;
+    if (s.failureCode)
+      failures[s.failureCode] = (failures[s.failureCode] ?? 0) + 1;
   }
 
   const summary = {
@@ -254,7 +162,8 @@ async function main(): Promise<void> {
       `spurious claims: ${spurious}  unknown accuracy: ${(summary.unknownAccuracy * 100).toFixed(0)}%  ` +
       `mean latency: ${meanLatency}ms`,
   );
-  if (Object.keys(failures).length) console.log(`failure codes: ${JSON.stringify(failures)}`);
+  if (Object.keys(failures).length)
+    console.log(`failure codes: ${JSON.stringify(failures)}`);
   for (const s of scores) {
     console.log(
       `  ${s.id}: ${s.status}${s.failureCode ? ` (${s.failureCode})` : ""} ` +
@@ -264,12 +173,17 @@ async function main(): Promise<void> {
   }
 
   if (values.out) {
-    writeFileSync(values.out, `${JSON.stringify({ summary, scores }, null, 2)}\n`);
+    writeFileSync(
+      values.out,
+      `${JSON.stringify({ summary, scores }, null, 2)}\n`,
+    );
     console.log(`wrote ${values.out}`);
   }
 }
 
 main().catch((error: unknown) => {
-  console.error(`eval runner failed: ${error instanceof Error ? error.message : "unknown"}`);
+  console.error(
+    `eval runner failed: ${error instanceof Error ? error.message : "unknown"}`,
+  );
   process.exitCode = 2;
 });

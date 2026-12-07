@@ -34,6 +34,7 @@ see the record before quoting latency figures).
 ```bash
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve &       # see constraints below
 ollama pull qwen2.5:7b
+SUZI_MODEL_API_KEY= \
 SUZI_MODEL_BASE_URL=http://127.0.0.1:11434/v1 \
 SUZI_MODEL_ID=qwen2.5:7b \
   npm run --silent extract -- --adapter openai-compatible --input your-input.json
