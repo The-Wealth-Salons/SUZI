@@ -1,0 +1,306 @@
+{
+  "$defs": {
+    "evidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quote": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "block_id",
+        "quote"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "type": "string"
+    },
+    "metric": {
+      "enum": [
+        "people_served",
+        "events_held",
+        "volunteers_engaged",
+        "volunteer_hours",
+        "partner_organizations",
+        "funds_raised",
+        "programs_run",
+        "meals_distributed",
+        "households_served",
+        "outcome_rate",
+        "sites_operated",
+        "participants_total"
+      ]
+    },
+    "metricEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "assertion_kind": {
+          "enum": [
+            "source_statement",
+            "reported_experience"
+          ]
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array"
+        },
+        "metric": {
+          "$ref": "#/$defs/metric"
+        },
+        "metric_id": {
+          "$ref": "#/$defs/id"
+        },
+        "numeric_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "period": {
+          "maxLength": 100,
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "maxLength": 50,
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric_id",
+        "metric",
+        "value",
+        "numeric_value",
+        "unit",
+        "period",
+        "assertion_kind",
+        "evidence"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/The-Wealth-Salons/SUZI/contracts/tasks/impact.extract.v1/output.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "extracted"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "const": null
+          },
+          "metrics": {
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "abstained"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "type": "string"
+          },
+          "conflicts": {
+            "maxItems": 0,
+            "type": "array"
+          },
+          "metrics": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "description": "What the model may return: structured impact metrics, each carrying the figure exactly as the report states it plus a verbatim source quote. The model never supplies verification, publication or provenance fields; SUZI adds spans and the receipt in the result envelope.",
+  "properties": {
+    "abstention_reason": {
+      "enum": [
+        null,
+        "insufficient_evidence",
+        "multiple_reports",
+        "target_not_identifiable",
+        "unsupported_language",
+        "outside_task_scope"
+      ]
+    },
+    "conflicts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/$defs/metric"
+          },
+          "metric_ids": {
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "metric",
+          "metric_ids",
+          "description"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "1.0"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/metricEntry"
+      },
+      "maxItems": 200,
+      "type": "array"
+    },
+    "outcome": {
+      "enum": [
+        "extracted",
+        "abstained"
+      ]
+    },
+    "review_flags": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "possible_personal_data",
+              "instruction_like_source_text",
+              "ambiguous_temporal_context",
+              "figures_without_period",
+              "possible_multiple_reports"
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/evidenceReference"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "unknown_metrics": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "metric": {
+            "$ref": "#/$defs/metric"
+          },
+          "reason": {
+            "enum": [
+              "not_stated",
+              "ambiguous",
+              "unreadable",
+              "target_unclear"
+            ]
+          }
+        },
+        "required": [
+          "metric",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 12,
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract_version",
+    "outcome",
+    "abstention_reason",
+    "metrics",
+    "unknown_metrics",
+    "conflicts",
+    "review_flags"
+  ],
+  "title": "impact.extract.v1 model output",
+  "type": "object"
+}

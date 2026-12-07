@@ -1,0 +1,70 @@
+{
+  "contract_version": "1.0",
+  "evidence": [
+    {
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Bright Corners Collective - Volunteer Orientation Roster, March 14, 2026. Session list: Orientation, Safety Basics, Pantry Operations."
+        },
+        {
+          "block_id": "b2",
+          "text": "Row 1: Dana Whitfield, Bright Corners Collective, dana.whitfield@example.org, Facilitator, attended Orientation and Safety Basics."
+        },
+        {
+          "block_id": "b3",
+          "text": "Row 2: Marcus Bell, Elm Street Tenants Union, marcus.bell@example.net, Volunteer, attended Orientation."
+        },
+        {
+          "block_id": "b4",
+          "text": "Row 3: Priya Nair, Bright Corners Collective, priya.nair@example.org, Volunteer, attended Orientation, Safety Basics, and Pantry Operations."
+        },
+        {
+          "block_id": "b5",
+          "text": "Row 4: Tom Okafor, Northside Mutual Aid, tom.okafor@example.net, Driver, attended Orientation and Pantry Operations."
+        }
+      ],
+      "content_sha256": "18d3d26c612a0aae87b49356e9d0c775cdda1e0f65392d4d73f1725a959db280",
+      "evidence_id": "ev-0001",
+      "language_hint": "en",
+      "provenance": {
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "file_upload",
+        "handling_policy_ref": "suzi-synthetic:policy/internal-roster",
+        "origin_kind": "provider_publication",
+        "preparation": [],
+        "record_ref": "suzi-synthetic:record/roster-0001",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "verification_state": "unreviewed"
+      },
+      "retrieved_at": "2026-03-20T12:00:00Z",
+      "source_kind": "provider_material",
+      "source_ref": "suzi-synthetic:source/volunteer-orientation-roster-2026-03-14"
+    }
+  ],
+  "governance": {
+    "consent": {
+      "basis": "organizational_authority",
+      "disclosed_use": "Track volunteer orientation attendance for program reporting."
+    },
+    "provider_ref": "suzi-synthetic:person/roster-coordinator",
+    "subject_refs": [
+      "suzi-synthetic:group/orientation-attendees-2026-03-14"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:team/bright-corners-staff"
+    ]
+  },
+  "request_id": "example-req-roster-0001",
+  "requested_attributes": [
+    "name",
+    "organization",
+    "contact",
+    "role",
+    "sessions_attended"
+  ],
+  "target": {
+    "mode": "new_roster",
+    "name_hint": "Volunteer Orientation Roster"
+  }
+}

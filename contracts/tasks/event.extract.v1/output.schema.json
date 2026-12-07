@@ -1,0 +1,273 @@
+{
+  "$defs": {
+    "claim": {
+      "additionalProperties": false,
+      "properties": {
+        "assertion_kind": {
+          "enum": [
+            "source_statement",
+            "reported_experience"
+          ]
+        },
+        "claim_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "value": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_id",
+        "field",
+        "value",
+        "assertion_kind",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "evidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quote": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "block_id",
+        "quote"
+      ],
+      "type": "object"
+    },
+    "field": {
+      "enum": [
+        "title",
+        "host_organization",
+        "description",
+        "event_date",
+        "start_time",
+        "end_time",
+        "location_name",
+        "location_address",
+        "cost",
+        "what_to_bring",
+        "registration",
+        "contact",
+        "audience",
+        "accessibility"
+      ]
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/The-Wealth-Salons/SUZI/contracts/tasks/event.extract.v1/output.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "extracted"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "const": null
+          },
+          "claims": {
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "abstained"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "type": "string"
+          },
+          "claims": {
+            "maxItems": 0,
+            "type": "array"
+          },
+          "conflicts": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "description": "What the model may return. The model never supplies verification, publication or provenance fields; SUZI adds spans and the receipt in the result envelope.",
+  "properties": {
+    "abstention_reason": {
+      "enum": [
+        null,
+        "insufficient_evidence",
+        "multiple_events",
+        "target_not_identifiable",
+        "unsupported_language",
+        "outside_task_scope"
+      ]
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/claim"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_ids": {
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "field": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "required": [
+          "field",
+          "claim_ids",
+          "description"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "1.0"
+    },
+    "outcome": {
+      "enum": [
+        "extracted",
+        "abstained"
+      ]
+    },
+    "review_flags": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "possible_personal_data",
+              "possible_confidential_location",
+              "instruction_like_source_text",
+              "ambiguous_temporal_context",
+              "possible_multiple_events"
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/evidenceReference"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "unknown_fields": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "$ref": "#/$defs/field"
+          },
+          "reason": {
+            "enum": [
+              "not_stated",
+              "ambiguous",
+              "unreadable",
+              "target_unclear"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 14,
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract_version",
+    "outcome",
+    "abstention_reason",
+    "claims",
+    "unknown_fields",
+    "conflicts",
+    "review_flags"
+  ],
+  "title": "event.extract.v1 model output",
+  "type": "object"
+}

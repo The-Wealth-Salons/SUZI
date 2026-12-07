@@ -1,0 +1,64 @@
+{
+  "contract_version": "1.0",
+  "evidence": [
+    {
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Bright Corners Collective presents the Spring Pantry & Resource Fair. Join us on Saturday, April 18, 2026 from 10:00 AM to 2:00 PM at the Elm Street Community Hall, 412 Elm Street, Springfield. Free groceries, housing help, and benefits sign-ups. Admission is free. Please bring a photo ID and proof of address. To volunteer or ask questions, call (555) 014-2200. Wheelchair accessible entrance on Elm Street."
+        }
+      ],
+      "content_sha256": "35a999b0d5b7ea06de559b320e002e651dcffe734615aa215ce9f0334f094280",
+      "evidence_id": "ev-0001",
+      "language_hint": "en",
+      "provenance": {
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "origin_kind": "provider_publication",
+        "preparation": [],
+        "record_ref": "suzi-synthetic:record/event-0001",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "verification_state": "unreviewed"
+      },
+      "retrieved_at": "2026-04-02T12:00:00Z",
+      "source_kind": "provider_material",
+      "source_ref": "suzi-synthetic:source/spring-pantry-resource-fair-flyer"
+    }
+  ],
+  "governance": {
+    "consent": {
+      "basis": "public_document",
+      "disclosed_use": "Publish the event details in a community events calendar."
+    },
+    "provider_ref": "suzi-synthetic:org/bright-corners-collective",
+    "subject_refs": [
+      "suzi-synthetic:community/springfield-residents"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/bright-corners-collective",
+      "suzi-synthetic:team/community-calendar-editors"
+    ]
+  },
+  "request_id": "example-req-event-0001",
+  "requested_fields": [
+    "title",
+    "host_organization",
+    "description",
+    "event_date",
+    "start_time",
+    "end_time",
+    "location_name",
+    "location_address",
+    "cost",
+    "what_to_bring",
+    "registration",
+    "contact",
+    "audience",
+    "accessibility"
+  ],
+  "target": {
+    "mode": "new_candidate",
+    "name_hint": "Spring Pantry & Resource Fair"
+  }
+}

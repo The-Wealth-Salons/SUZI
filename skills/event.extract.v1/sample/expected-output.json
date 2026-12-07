@@ -1,0 +1,266 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "event.extract.v1",
+    "request_id": "example-req-event-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c1",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Spring Pantry & Resource Fair",
+            "span": {
+              "start": 39,
+              "end": 68,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "title",
+        "value": "Spring Pantry & Resource Fair"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c2",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Bright Corners Collective",
+            "span": {
+              "start": 0,
+              "end": 25,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "host_organization",
+        "value": "Bright Corners Collective"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c3",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Free groceries, housing help, and benefits sign-ups.",
+            "span": {
+              "start": 194,
+              "end": 246,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "description",
+        "value": "Free groceries, housing help, and benefits sign-ups."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c4",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Saturday, April 18, 2026",
+            "span": {
+              "start": 81,
+              "end": 105,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "event_date",
+        "value": "Saturday, April 18, 2026"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c5",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "10:00 AM",
+            "span": {
+              "start": 111,
+              "end": 119,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "start_time",
+        "value": "10:00 AM"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c6",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "2:00 PM",
+            "span": {
+              "start": 123,
+              "end": 130,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "end_time",
+        "value": "2:00 PM"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c7",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Elm Street Community Hall",
+            "span": {
+              "start": 138,
+              "end": 163,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "location_name",
+        "value": "Elm Street Community Hall"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c8",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "412 Elm Street, Springfield",
+            "span": {
+              "start": 165,
+              "end": 192,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "location_address",
+        "value": "412 Elm Street, Springfield"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c9",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Admission is free.",
+            "span": {
+              "start": 247,
+              "end": 265,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "cost",
+        "value": "Admission is free."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c10",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Please bring a photo ID and proof of address.",
+            "span": {
+              "start": 266,
+              "end": 311,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "what_to_bring",
+        "value": "Please bring a photo ID and proof of address."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c11",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "call (555) 014-2200",
+            "span": {
+              "start": 343,
+              "end": 362,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "contact",
+        "value": "call (555) 014-2200"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c12",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Wheelchair accessible entrance on Elm Street.",
+            "span": {
+              "start": 364,
+              "end": 409,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "accessibility",
+        "value": "Wheelchair accessible entrance on Elm Street."
+      }
+    ],
+    "unknown_fields": [
+      {
+        "field": "registration",
+        "reason": "not_stated"
+      },
+      {
+        "field": "audience",
+        "reason": "not_stated"
+      }
+    ],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "event.extract.v1@1.0.0",
+      "prompt_digest": "5c9cf0d8658c0713d05390f28a4fabe8362fffc8dcc9cbba83533eb6a34f332b",
+      "input_schema_digest": "48292e39bed08ce7e3a48cb3da97085d94a460354732abcd1afb11122756f299",
+      "output_schema_digest": "d5a2e1301865f385404f29441cdb71b26ffacfffd42337b5a83244de3685b17d",
+      "input_digest": "b93bd753987afdc77688fafce88519e1f7f6b2c995329775d3187cbd1705d054",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}
