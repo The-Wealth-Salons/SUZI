@@ -12,15 +12,16 @@ export function SiteHeader() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const onPinq = pathname.startsWith("/pinq");
   return (
-    <header className={`mx-auto flex max-w-[1440px] items-center justify-between px-6 sm:px-12 lg:px-32 ${onPinq ? "py-4" : "py-7"}`}>
+    <header className={`mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-4 px-6 sm:flex-row sm:items-center sm:px-12 lg:px-32 ${onPinq ? "py-4" : "py-7"}`}>
       <Link to="/" aria-label="SUZI home">
         <img src={wordmark} alt="SUZI" className={onPinq ? "h-8 w-auto" : "h-10 w-auto"} />
       </Link>
       {onPinq ? (
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Back to SUZI</Link>
       ) : (
-        <nav className="flex items-center gap-5 text-sm text-muted-foreground sm:gap-8">
+        <nav className="flex max-w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground sm:gap-x-8">
           <a href="/#approach" className="hover:text-foreground">Our approach</a>
+          <Link to="/tools" className="hover:text-foreground">Free tools</Link>
           <Link to="/pinq" className="hover:text-foreground">pinq</Link>
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-sm border border-primary px-3 py-1.5 font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">GitHub</a>
         </nav>

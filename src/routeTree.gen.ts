@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PinqRouteImport } from './routes/pinq'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ToolsRouteImport } from './routes/tools'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsRoute = ToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -53,18 +61,30 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/pinq' | '/privacy' | '/lovable/email/transactional/preview'
+  fullPaths:
+    | '/'
+    | '/pinq'
+    | '/privacy'
+    | '/tools'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/pinq' | '/privacy' | '/lovable/email/transactional/preview'
+  to:
+    | '/'
+    | '/pinq'
+    | '/privacy'
+    | '/tools'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
     | '/pinq'
     | '/privacy'
+    | '/tools'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -72,6 +92,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PinqRoute: typeof PinqRoute
   PrivacyRoute: typeof PrivacyRoute
+  ToolsRoute: typeof ToolsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -98,6 +119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools': {
+      id: '/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof ToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -112,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PinqRoute: PinqRoute,
   PrivacyRoute: PrivacyRoute,
+  ToolsRoute: ToolsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
