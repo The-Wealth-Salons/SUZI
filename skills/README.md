@@ -46,22 +46,27 @@ The SUZI skill program runs on three named loops. A loop that is present
 but not named here counts as a miss (B., 2026-12-05).
 
 - **Open loop — what the program keeps questioning and watching:**
-  extraction quality and drift against the gold set. Are the resource
-  extraction skills still extracting what the evidence actually states, and
-  has the packaged skill copy drifted from the canonical sources
-  (`src/tasks/…`, `contracts/`, `prompts/`)? Drift and quality are watched
-  continuously, not rediscovered at release time.
-- **Learning loop — what improves:** the model bake-off and its eval
-  scorecard, and revisions to the pinned prompt package. A bake-off result
-  or a scorecard regression changes which model serves a skill or how its
-  prompt package reads; a learning item closes only when the mechanism
-  that prevents recurrence ships — for example a new eval case in the gold
-  set or a drift-guard test that fails the suite the next time the same
-  drift appears.
-- **Close loop — how work in the program finishes and is verified:** a
-  skill's work is done only when its results are contract-valid —
-  structured claims carrying a verbatim quote from the source plus its
-  UTF-16 offsets, with unstated fields returned as `unknown` rather than
-  guessed — and that result is verified by the drift-guard tests (packaged
-  copy against canonical sources) and the eval scorecard. A result that
-  fails the contract is rejected, never repaired, and does not close.
+  extraction quality and packaged-source drift. Are the resource extraction
+  skills still extracting what the evidence actually states, and has the
+  packaged skill copy drifted from the canonical sources
+  (`src/tasks/…`, `contracts/`, `prompts/`)? The drift-guard tests run
+  when a contributor runs the test suite; the current CI documentation
+  smoke checks do not continuously monitor this drift. A held-out gold set
+  and model evaluation scorecard are still pending.
+- **Learning loop — what improves:** the planned model bake-off, its
+  pending evaluation scorecard, and revisions to the pinned prompt package.
+  Once the held-out gold set and scorecard exist, their results can inform
+  model selection and prompt revisions. Until then, deterministic fixtures
+  and reported failures guide improvements without establishing model
+  accuracy. A learning item closes only when a preventive mechanism ships,
+  such as a regression case or packaged-source drift guard.
+- **Close loop — how work in the program finishes and is verified:**
+  current executable checks are the packaged-source drift tests and runtime
+  result validation. The validator checks quote existence and uniqueness
+  within the cited block, UTF-16 offsets, claim structure, and field coverage;
+  invalid results are rejected, never repaired. It does not establish that
+  a claim's value is supported by its quote. Returning `unknown` for
+  unstated values is a prompt rule, not a semantic guarantee of the runtime
+  validator. Verification of unsupported values against a held-out gold
+  set and evaluation scorecard remains pending; passing the existing
+  structural checks does not close that semantic-quality obligation.
