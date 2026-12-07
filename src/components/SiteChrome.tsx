@@ -22,6 +22,7 @@ export function SiteHeader() {
         <nav className="flex items-center gap-5 text-sm text-muted-foreground sm:gap-8">
           <a href="/#approach" className="hover:text-foreground">Our approach</a>
           <Link to="/pinq" className="hover:text-foreground">pinq</Link>
+          <Link to="/github" className="hover:text-foreground">Open source</Link>
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-sm border border-primary px-3 py-1.5 font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">GitHub</a>
         </nav>
       )}
