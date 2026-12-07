@@ -8,8 +8,11 @@ import path from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 
+const sentryAuthToken = process.env["SENTRY_AUTH_TOKEN"];
+
 export default defineConfig({
   tanstackStart: {
+    client: { entry: "client" },
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
@@ -19,18 +22,24 @@ export default defineConfig({
       sentryTanstackStart({
         org: "the-wealth-salons",
         project: "suzi",
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-        silent: !process.env.SENTRY_AUTH_TOKEN,
+        ...(sentryAuthToken ? { authToken: sentryAuthToken } : {}),
+        silent: !sentryAuthToken,
         sourcemaps: {
-          disable: !process.env.SENTRY_AUTH_TOKEN,
+          disable: !sentryAuthToken,
         },
       }),
     ],
     resolve: {
       // Exact-match only: htmlparser2 needs its nested entities v7 subpaths (e.g. "entities/decode").
       alias: [
-        { find: /^entities\/lib\/decode\.js$/, replacement: path.resolve(__dirname, "node_modules/entities/lib/decode.js") },
-        { find: /^entities\/lib\/encode\.js$/, replacement: path.resolve(__dirname, "node_modules/entities/lib/encode.js") },
+        {
+          find: /^entities\/lib\/decode\.js$/,
+          replacement: path.resolve(__dirname, "node_modules/entities/lib/decode.js"),
+        },
+        {
+          find: /^entities\/lib\/encode\.js$/,
+          replacement: path.resolve(__dirname, "node_modules/entities/lib/encode.js"),
+        },
       ],
     },
   },

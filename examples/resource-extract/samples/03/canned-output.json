@@ -1,0 +1,35 @@
+{
+  "abstention_reason": "multiple_resources",
+  "claims": [],
+  "conflicts": [],
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "review_flags": [
+    {
+      "code": "possible_multiple_resources",
+      "evidence": [
+        {
+          "block_id": "b1",
+          "evidence_id": "ev-demo-1",
+          "quote": "Two weekly food programs share this page."
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    { "field": "name", "reason": "target_unclear" },
+    { "field": "provider_name", "reason": "target_unclear" },
+    { "field": "description", "reason": "target_unclear" },
+    { "field": "cost", "reason": "target_unclear" },
+    { "field": "service_area", "reason": "target_unclear" },
+    { "field": "eligibility_description", "reason": "target_unclear" },
+    { "field": "availability", "reason": "target_unclear" },
+    { "field": "application_deadline", "reason": "target_unclear" },
+    { "field": "application_url", "reason": "target_unclear" },
+    { "field": "contact", "reason": "target_unclear" },
+    { "field": "hours", "reason": "target_unclear" },
+    { "field": "languages", "reason": "target_unclear" },
+    { "field": "accessibility", "reason": "target_unclear" },
+    { "field": "application_requirements", "reason": "target_unclear" }
+  ]
+}

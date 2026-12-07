@@ -1,0 +1,23 @@
+{
+  "about": "A fuller program description across two paragraphs: ten of the fourteen contract fields are stated, four are not — watch the unstated ones come back unknown with a reason instead of a guess.",
+  "canned": "canned-output.json",
+  "document": "document.txt",
+  "id": "02",
+  "requested_fields": [
+    "name",
+    "provider_name",
+    "description",
+    "cost",
+    "service_area",
+    "eligibility_description",
+    "availability",
+    "application_deadline",
+    "application_url",
+    "contact",
+    "hours",
+    "languages",
+    "accessibility",
+    "application_requirements"
+  ],
+  "title": "Utility assistance program"
+}
