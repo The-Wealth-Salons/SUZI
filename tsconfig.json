@@ -4,6 +4,7 @@
     "src/**/*.tsx",
     "tests/**/*.ts",
     "examples/**/*.ts",
+    "skills/**/*.ts",
     "scripts/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts",

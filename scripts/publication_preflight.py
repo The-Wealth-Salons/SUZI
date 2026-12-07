@@ -85,53 +85,32 @@ def scan_one(root, name):
     return content_reason(p, path.read_bytes())
 
 
-def _git_show(root, treeish, path):
-    """Retrieve a single blob from the git object store via git show.
-
-    Uses a sanitized path argument and passes it as a separate
-    commit-relative pathspec to prevent injection through the ref.
-    """
-    safe = _sanitize_git_path(path)
-    ref = treeish + ":" + safe
+def _run_git(root, *args):
     return subprocess.run(
-        ["git", "-C", str(root), "show", ref],
-        capture_output=True,
-        check=False,
-        timeout=30,
+        ["git", "-C", str(root), *args], capture_output=True, timeout=30,
+        shell=False, check=False,
     )
 
 
 def _git_ls_tree(root, treeish):
-    """List the tree of treeish, returning (name, mode) pairs."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "ls-tree", "-r", "-z", treeish],
-        capture_output=True,
-        check=False,
-        timeout=30,
-    )
-    if result.returncode != 0:
+    result = _run_git(root, "ls-tree", "-r", "-z", treeish)
+    if result.returncode:
         return None
     entries = []
     for chunk in result.stdout.split(b"\0"):
-        if not chunk:
-            continue
-        meta, _, raw = chunk.partition(b"\t")
-        mode = meta.split(b" ")[0].decode("ascii", "replace")
-        entries.append((raw.decode("utf-8", errors="replace"), mode))
+        if chunk:
+            meta, raw = chunk.split(b"\t", 1)
+            mode, _, oid = meta.decode("ascii").split(" ")
+            entries.append((os.fsdecode(raw), mode, oid))
     return entries
 
 
 def _resolve_root_ref(root, ref):
-    """Resolve ref to a full commit SHA via git rev-parse."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--verify", ref + "^{commit}"],
-        capture_output=True,
-        check=False,
-        timeout=30,
-    )
-    if result.returncode != 0:
+    top = _run_git(root, "rev-parse", "--show-toplevel")
+    if top.returncode or pathlib.Path(os.fsdecode(top.stdout.removesuffix(b"\n"))).resolve() != root.resolve():
         return None
-    return result.stdout.decode("ascii").strip()
+    result = _run_git(root, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+    return None if result.returncode else result.stdout.decode("ascii").strip()
 
 
 def scan_committed(root, treeish="HEAD"):
@@ -152,19 +131,24 @@ def scan_committed(root, treeish="HEAD"):
     if entries is None:
         return None
     results = []
-    for name, mode in entries:
+    for name, mode, oid in entries:
         p = pathlib.Path(name)
-        reason = path_reason(p)
+        try:
+            _sanitize_git_path(name)
+        except ValueError:
+            reason = "invalid_path"
+        else:
+            reason = path_reason(p)
         if reason is None and mode == "120000":
             reason = "symlink_review"
         if reason is None and mode == "160000":
             reason = "binary_or_unknown_manual_review"
         if reason is None:
-            show = _git_show(root, pinned, name)
+            show = _run_git(root, "cat-file", "blob", oid)
             reason = "missing_file" if show.returncode != 0 else content_reason(p, show.stdout)
         if reason:
             results.append({"path": name, "reason": reason})
-    return [name for name, _ in entries], results, pinned
+    return [name for name, _, _ in entries], results, pinned
 
 
 def main():

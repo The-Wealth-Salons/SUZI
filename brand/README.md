@@ -14,7 +14,7 @@
 
 Use the forest/cream pairing for primary text. Reserve gold for accents and the i-dot. Maintain clear space; do not distort, add portraits, or alter the brand mark without approval.
 
-The magnolia illustration and finished PNG/PDF variants are preserved in a controlled archival brand kit, not included in this minimal public export. This is an intentionally bounded asset release; the full asset kit has a separately verified SHA-256 checksum.
+The magnolia illustration and finished PNG/PDF variants are preserved in a controlled archival brand kit, not included in this minimal public export. This public release contains only the assets listed here.
 
 **Rights:** Open-source code licensing does not grant use of SUZI's name and visual identity as an independent trademark. No guarantee of exclusive trademark rights is made.
 

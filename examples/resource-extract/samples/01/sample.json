@@ -1,0 +1,8 @@
+{
+  "about": "The bundled starter example as a plain-text document: one resource, a qualified cost (free first visit, paid follow-ups — never flattened to 'free'), and one field the text does not state.",
+  "canned": "canned-output.json",
+  "document": "document.txt",
+  "id": "01",
+  "requested_fields": ["name", "cost", "hours"],
+  "title": "Career center flyer"
+}

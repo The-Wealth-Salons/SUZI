@@ -6,7 +6,13 @@ Human-centered, open-source AI infrastructure making intelligence accessible to 
 
 SUZI is an emerging human-centered open-source AI initiative by **The Wealth Salons**, developed with build partner **Lumenfolk**. The project explores small portable models, source-grounded answers, user-controlled personalization, and practical evaluation methods intended to help everyday people navigate information and opportunities.
 
-> **Status: early-stage.** This repository holds approved v0.1 visual identity materials, a proposed static holding-page source, public disclosure controls, and the first SUZI task contract, `resource.extract.v1`, with deterministic tests and an offline MOCK example. No model has been benchmarked yet, nothing is deployed, and no outputs are published.
+> **Status: v0.1.0 — the first usable release.** This repository holds the first SUZI task
+> contract, `resource.extract.v1`, a runnable demo (offline MOCK by default, a real model
+> when you configure one), and deterministic tests. No model has been benchmarked yet:
+> Pinq's model is being chosen by a measured bake-off of free candidates against this
+> contract, and until a winner is pinned the live adapter is bring-your-own-endpoint.
+> Nothing is deployed as a service yet.
+>
 > [`docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md`](docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md) is the design and remediation plan behind this work.
 
 - [Visual identity and usage rules](brand/README.md)
@@ -16,10 +22,6 @@ SUZI is an emerging human-centered open-source AI initiative by **The Wealth Sal
 Public contributions are welcome through asynchronous GitHub collaboration when contribution guidance is added. Internal implementation context, user data, family photographs, secret credentials, and partner-owned source material are not part of this public repository. Publishable configuration values (such as Supabase project references) are tracked so the holding page can build, but they do not grant access to protected resources.
 
 **Licensing:** Code in this repository is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Apache-2.0 does not grant permission to use SUZI names, logos, or other brand/trademark assets except as required for reasonable and customary use in describing the origin of the Work and reproducing NOTICE-file content. Trademark clearance remains pending.
-
-> **Status: early-stage.** This repository holds the first SUZI task contract,
-> `resource.extract.v1`, with deterministic tests and an offline MOCK example. No model has
-> been benchmarked yet, nothing is deployed, and no outputs are published.
 > [`docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md`](docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md) is
 > the design and remediation plan behind this work.
 
@@ -40,6 +42,32 @@ confident guess.
 - Pinned prompt package: `prompts/resource.extract.v1/1.0.0/` (digest checked at load)
 - Tests: `tests/resource-extract/` (no network, no API keys)
 
+## Try it
+
+```bash
+npm ci
+npm run --silent demo                    # sample 01, offline MOCK — no model, no keys
+npm run --silent demo -- --sample 02     # a fuller program: 10 fields stated, 4 unknown
+npm run --silent demo -- --sample 03     # two programs on one page: a valid abstention
+```
+
+The demo prints a reading view: each extracted field with the verbatim evidence
+quote and its character span, each unstated field as `unknown` with its reason,
+and the execution receipt. MOCK mode returns a canned response written for each
+sample — the inference is fake, everything after it (digest checks, schema
+validation, quote resolution, field coverage, the receipt) is the real pipeline.
+
+With a real model, the same demo reads **your** text:
+
+```bash
+export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1   # any OpenAI-compatible endpoint
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your endpoint serves
+npm run --silent demo -- --live --file my-program.txt
+```
+
+See [Running with a live model](#running-with-a-live-model) and
+[`examples/resource-extract/README.md`](examples/resource-extract/README.md).
+
 The model sits behind a small pluggable interface:
 
 ```ts
@@ -51,14 +79,26 @@ const service = createResourceExtractionService({ adapter });
 const result = await service.execute(input); // {status:"ok",data} | {status:"abstained",reason,data} | {status:"failed",error:{code}}
 ```
 
-There are two adapters:
+There are three adapters:
 
-- `mock`: a canned response for the bundled example. Offline, and explicitly labeled.
-- `openai-compatible`: any self-hosted OpenAI-compatible chat endpoint (llama.cpp
-  `llama-server`, Ollama, vLLM) serving a **small, non-frontier open-weight model**. The
-  first candidate is `microsoft/Phi-4-mini-instruct` (MIT license). This is a benchmark
-  hypothesis, not a validated choice. The adapter makes one request with no retries and
-  has no frontier-model fallback.
+- `mock`: canned responses for the bundled example and demo samples. Offline,
+  explicitly labeled, and the default wherever a demo runs without configuration.
+  It is never a fallback for a missing or failing model configuration.
+- `live`: the one named route to a real model — a thin provider shim
+  (`src/tasks/resource-extract/adapters/live.ts`) over the OpenAI-compatible
+  transport. Which model serves Pinq is configuration, not code: endpoint, model
+  id and optional key arrive through `SUZI_MODEL_BASE_URL`, `SUZI_MODEL_ID` and
+  `SUZI_MODEL_API_KEY` (names only — see `.env.example`), and the receipt records
+  the model that actually answered.
+- `openai-compatible`: the transport itself — any OpenAI-compatible chat endpoint
+  (llama.cpp `llama-server`, Ollama, vLLM, or a hosted endpoint) serving an
+  open-weight model. One request, no retries, no provider switching, no fallback.
+
+**Model selection is open, on purpose.** Pinq's model must be truly free to run.
+A measured bake-off of free candidates against this contract — same inputs, same
+validator, contract-pass rate and quote accuracy as the score — decides the
+default. Until it lands, no model is baked in as the live default; when it
+lands, the winner drops in as configuration alone.
 
 ## Requirements
 
@@ -74,6 +114,7 @@ The resource-extract task code itself also runs on Node 20.19+.
 npm ci                                   # install exact locked dependencies
 npm test                                 # vitest run (full merged suite, offline)
 npm run typecheck                        # tsc --noEmit, strict
+npm run --silent demo                    # the demo: reading view, offline MOCK
 npm run --silent example                 # offline MOCK example, JSON to stdout
 npm run --silent example > result.json   # save the result
 npm run --silent hash-evidence -- examples/resource-extract/input.json   # print content_sha256 for each source
@@ -122,25 +163,70 @@ Total evidence over 48,000 UTF-16 code units is rejected as `INVALID_INPUT`, not
 Provenance, URLs and digests are checked but never sent to the model. Evidence goes to the
 model as untrusted data, separate from the trusted instructions.
 
-## Running with a local small model
+## Running with a live model
+
+The live adapter takes any OpenAI-compatible chat endpoint. For a local,
+free-to-run model, for example llama.cpp or Ollama serving an open-weight
+model on your own machine:
 
 ```bash
-# for example, llama.cpp:
-llama-server -m Phi-4-mini-instruct-Q4_K_M.gguf --port 8080
 export SUZI_MODEL_BASE_URL=http://127.0.0.1:8080/v1
-export SUZI_MODEL_ID=phi-4-mini-instruct
+export SUZI_MODEL_ID='<model-id>'  # replace with the model id your server reports
 # optional, only if your server requires it: export SUZI_MODEL_API_KEY=...
-npx tsx examples/resource-extract/run.ts --adapter openai-compatible --input your-input.json
+npm run --silent demo -- --live --file my-program.txt
+npx tsx examples/resource-extract/run.ts --adapter live --input your-input.json
 ```
 
-The server must support `response_format: {type: "json_schema"}` or tolerate it. Outputs
-that fail validation are reported as failures, never repaired.
+The endpoint must support `response_format: {type: "json_schema"}` or tolerate
+it. Outputs that fail validation are reported as failures, never repaired. If
+the `SUZI_MODEL_*` variables are missing, the runner exits with a configuration
+error — it never falls back to the mock.
+
+## Downloadable skills
+
+This task also ships as SUZI's first **downloadable skill**:
+[`skills/resource.extract.v1/`](skills/resource.extract.v1/SKILL.md) — one
+self-contained folder holding the contract, the pinned prompt package, the
+implementation and adapters, a sample with its expected output, and a
+standalone runner. Download the folder, `npm install`, run it with the free
+model of your choice; nothing in it references this repository's paths. The
+same folder is the capability surface hosts like The Brain Console embed.
+See [`skills/README.md`](skills/README.md) for the format — further document
+types become skills two, three, four in the same shape.
+
+## Help build it
+
+SUZI is built in the open, and the useful first contributions are small.
+Start in the [`skills/`](skills/README.md) directory — that is the surface
+people download, embed and improve:
+
+- **A sample document.** Add a synthetic program description to
+  [`examples/resource-extract/samples/`](examples/resource-extract/samples/README.md)
+  with its hand-written canned reply. The demo's validator runs on it in the
+  test suite, so a sample that guesses instead of quoting fails publicly —
+  that discipline is the contribution.
+- **An eval case.** The model bake-off scores candidates on contract-pass
+  rate and quote accuracy over cases in `tests/resource-extract/fixtures/`.
+  A new case — a resource type, language or layout the current fixtures miss —
+  directly changes which model wins.
+- **An adapter.** Implement the `ExtractionAdapter` interface (two members:
+  a descriptor and `generate`) for a runtime the shim cannot express, in
+  `src/tasks/resource-extract/adapters/`. The task service's validation is
+  provider-blind; adapters are transport only, must make exactly one attempt,
+  and must never repair output or fall back to another model. Skill folders
+  are packaged copies of these canonical sources — the test suite fails if
+  they drift — so improvements land here and are re-packaged, never edited
+  into a skill folder alone.
+- **A field report.** Ran the demo against a real program description with a
+  live model? Open an issue with the document type and the failure code (never
+  the document itself if it holds personal data). The resource types that fail
+  most are the project's open question, and reports are how it gets answered.
 
 ## Limitations
 
-- The mock example is not inference and shows nothing about accuracy.
-- No small model has been evaluated: there is no held-out evaluation set and no accuracy,
-  latency or cost numbers yet.
+- The mock example and demo are not inference and show nothing about accuracy.
+- No model has been evaluated yet: the free-model bake-off is the evaluation, and until
+  it lands there are no accuracy, latency or cost numbers to claim.
 - Quote matching is exact. There is no Unicode or whitespace normalization, so an
   ambiguous quote is rejected even if a human could tell the spans apart.
 - `verification_state` and all `*_ref` values are recorded as supplied. This task does not

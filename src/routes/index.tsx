@@ -90,6 +90,36 @@ function Home() {
         </div>
       </section>
 
+      <section id="free-tools" aria-labelledby="free-tools-h" className={`${wrap} scroll-mt-8 border-t py-20`}>
+        <div className="grid gap-12 lg:grid-cols-[2fr_3fr] lg:gap-20">
+          <div>
+            <p className="eyebrow">Free tools</p>
+            <h2 id="free-tools-h" className="mt-4 text-4xl sm:text-5xl">Start with a skill you can download today.</h2>
+            <p className="mt-6 max-w-md text-sm leading-relaxed text-muted-foreground">
+              SUZI's first usable thing is a downloadable skill, not a signup. It is free, it runs on your own machine, and its source is open.
+            </p>
+            <Button asChild variant="outline" className="mt-8">
+              <Link to="/tools" onClick={() => trackCta("free_tools", "home_free_tools", "internal")}>See all free tools</Link>
+            </Button>
+          </div>
+          <div>
+            <ul className="divide-y border-y">
+              <li className="py-8">
+                <p className="eyebrow !text-gold">Available now · v0.1.0</p>
+                <h3 className="mt-3 text-2xl sm:text-3xl">resource.extract.v1</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  Turn a community-resource document into structured fields — every value backed by a verbatim quote from the source, every unstated field an honest unknown.
+                </p>
+                <a href="https://github.com/The-Wealth-Salons/SUZI/releases/download/v0.1.0/suzi-skill-resource.extract.v1-v0.1.0.zip" onClick={() => trackCta("skill_download", "home_free_tools", "download")} className="mt-4 inline-block text-sm font-medium underline decoration-gold underline-offset-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Download the skill (.zip) →
+                </a>
+              </li>
+            </ul>
+            <p className="mt-6 text-xs text-muted-foreground">More skills are in development. The free tools page lists each one with its real status.</p>
+          </div>
+        </div>
+      </section>
+
       <section id="tools" aria-labelledby="tools-h" className={`${wrap} scroll-mt-8 py-20`}>
         <div className="grid gap-12 lg:grid-cols-[2fr_3fr] lg:gap-20">
           <div>

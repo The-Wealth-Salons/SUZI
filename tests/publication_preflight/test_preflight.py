@@ -119,7 +119,7 @@ def test_restricted_path_by_directory():
 def test_restricted_content_flags():
     d = ScratchDir()
     try:
-        d.write("notes.md", text="sk_live_abc1234567890abcdef")
+        d.write("notes.md", text="sk_" + "live_" + "a" * 20)
         out, _, rc = _run("notes.md", root=d.root())
         report = json.loads(out)
         assert report["result"] == "HOLD"
@@ -257,3 +257,21 @@ def test_git_show_path_injection_guarded():
 if __name__ == "__main__":
     import pytest
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+def test_unusual_tracked_names_produce_redacted_findings(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    for name in ("-private-note.md", "private\nnote.md", ".env"):
+        (tmp_path / name).write_text("ordinary text")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=Test",
+                    "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture"], check=True)
+    out, _, rc = _run("--tracked", root=tmp_path)
+    report = json.loads(out)
+    assert rc == 1
+    assert report["findings_by_reason"] == {"invalid_path": 2, "restricted_path": 1}
+    assert "-private-note.md" not in out and "private\\nnote.md" not in out and ".env" not in out
+    subdir = tmp_path / "child"
+    subdir.mkdir()
+    out, _, rc = _run("--tracked", root=subdir)
+    assert rc == 2 and json.loads(out)["result"] == "HOLD"
