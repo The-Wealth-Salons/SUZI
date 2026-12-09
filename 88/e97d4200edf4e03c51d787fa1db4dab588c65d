@@ -1,0 +1,14 @@
+scripts/publication_preflight.py
+  h_0d4f77cd7ae9d3 25-27,49,55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88e97d4200edf4e03c51d787fa1db4dab588c65d",
+  "prompts": {},
+  "humans": {
+    "h_0d4f77cd7ae9d3": {
+      "author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
