@@ -1,0 +1,27 @@
+skills/README.md
+  s_c0d75152b7e967::t_50cdcbf1854b04 43-44,48-78
+src/components/SiteChrome.tsx
+  s_c0d75152b7e967::t_e4f0296d5e062e 15,22,24
+src/routeTree.gen.ts
+  s_c0d75152b7e967::t_bc839ea4e38e83 15,33-37,49,56,64,69-74,76-81,87,95,122-128,143
+src/routes/index.tsx
+  s_c0d75152b7e967::t_532645d3d8cd28 93-122
+src/routes/tools.tsx
+  s_c0d75152b7e967::t_b26a8d9ea15c04 1-241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b226b65c5ef7695e03f0321f1796fd5263aba205",
+  "prompts": {},
+  "sessions": {
+    "s_c0d75152b7e967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25dd6-b179-78c1-bfe0-c4e93bed57ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
