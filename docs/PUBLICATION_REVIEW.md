@@ -10,9 +10,11 @@ Review proposed public artifacts, filenames, metadata, commit history, image con
 
 Use the repository PR disclosure template. Run automated tests and separate credential/secret scanning, and obtain semantic review of public claims and wording. Automated scanner green means only limited patterns passed; it does not mean publication is approved. Do not include sensitive findings or links in public comments, logs, or PR descriptions.
 
+The local `python3 scripts/publication_preflight.py --tracked` command is a disclosure heuristic. The fleet quality gate runs the repository smoke plan. Neither result records publication approval for the head.
+
 ## Before merge
 
-Require a reviewer to confirm the **final commit SHA and whole diff**, with a recorded publication disposition and rights/claim review. The PR is held if evidence is insufficient. Owner retains merge authority.
+Require a reviewer to confirm the **final commit SHA and whole diff**, with a recorded publication disposition and rights/claim review. The disposition must name the reviewed SHA. After a new commit, repeat the disposition for the new head before merge. The PR is held if evidence is insufficient. Owner retains merge authority.
 
 ## After merge
 

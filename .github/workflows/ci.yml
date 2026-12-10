@@ -15,9 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (immutable SHA)
+        # Pin matches actions/checkout v7.0.1.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Smoke check
+        # This tree has no package manager, lockfile, tests, typecheck, lint, or build.
         run: |
           set -eu
           test -s README.md
@@ -25,11 +27,3 @@ jobs:
           test -d docs
           find docs -type f -name '*.md' | grep -q .
           echo "Smoke check passed: README, LICENSE, and docs markdown are present."
-
-# Publication-gate workflow (publication-gate.yml) was present at e90ca1f
-# with actions/checkout pinned to the v4.4.0 immutable SHA, then removed
-# at 65ff194. Org rulesets blocked the unpinned v4 ref; the pin resolved
-# that lane but the separate GA-based public-heuristic-scan route was
-# determined not deployable in this environment and the workflow was
-# retired. Preflight scanning is performed by scripts/publication_preflight.py
-# run locally or via the fleet-verify manifest.

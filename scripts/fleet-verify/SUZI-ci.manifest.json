@@ -1,11 +1,11 @@
 {
- "authority_url": "https://github.com/The-Wealth-Salons/SUZI/blob/65ff194d6ab7f2ddff2ae1bd92df2e8955d0bab5/.github/workflows/ci.yml",
+ "authority_url": "https://github.com/The-Wealth-Salons/SUZI/blob/600c5f3a6d1e815a1c963fc7633ff4a0e6b87aed/.github/workflows/ci.yml",
  "job_env": {},
  "job_id": "ci",
  "job_name_expression": "ci",
  "job_timeout_minutes": 45,
  "manifest_version": 2,
- "reviewed_source_sha": "65ff194d6ab7f2ddff2ae1bd92df2e8955d0bab5",
+ "reviewed_source_sha": "600c5f3a6d1e815a1c963fc7633ff4a0e6b87aed",
  "source_mode": "command-manifest",
  "steps": [
   {
@@ -20,5 +20,5 @@
  ],
  "workflow_blob_sha": "024c1da278c04d3d2a91fe404bc8e5ae7a6b4786",
  "workflow_path": ".github/workflows/ci.yml",
- "workflow_retired": false
+ "workflow_retired": true
 }
