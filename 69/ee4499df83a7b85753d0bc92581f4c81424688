@@ -1,0 +1,23 @@
+docs/PUBLICATION_REVIEW.md
+  s_c0d75152b7e967::t_f6f13e90f35679 13-14,17,23
+.github/workflows/ci.yml
+  s_c0d75152b7e967::t_8cf026f372f603 18-19,22
+scripts/fleet-verify/SUZI-ci.manifest.json
+  s_c0d75152b7e967::t_f6f13e90f35679 2,8,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "69ee4499df83a7b85753d0bc92581f4c81424688",
+  "prompts": {},
+  "sessions": {
+    "s_c0d75152b7e967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25dd6-b179-78c1-bfe0-c4e93bed57ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
