@@ -1,0 +1,19 @@
+src/routes/github.tsx
+  s_c0d75152b7e967::t_50cdcbf1854b04 121-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8a5155a9cd0b6d8b214efc35e86326cdf63ef660",
+  "prompts": {},
+  "sessions": {
+    "s_c0d75152b7e967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25dd6-b179-78c1-bfe0-c4e93bed57ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
