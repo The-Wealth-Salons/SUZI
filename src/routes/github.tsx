@@ -118,9 +118,9 @@ function Github() {
             usable thing is a downloadable skill,{" "}
             <span className="text-foreground">resource.extract.v1</span>: it reads a
             community-resource document and returns structured fields, every value backed by a
-            verbatim quote from the source with its exact character span. Anything the text does not
-            state comes back as unknown, with a reason — a result whose quotes do not resolve
-            exactly is rejected, never repaired, never guessed.
+            verbatim quote from the source with its exact character span. The model is instructed
+            to return unknown with a reason when the text leaves a value unstated. The validator
+            rejects results whose quotes do not resolve exactly.
           </p>
           <p>
             <span className="text-foreground">pinq</span> is the model SUZI intends to build on this
