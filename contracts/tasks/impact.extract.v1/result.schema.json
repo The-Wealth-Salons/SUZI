@@ -213,9 +213,9 @@
             ]
           },
           "period": {
-            "maxLength": 100,
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -224,9 +224,9 @@
             ]
           },
           "unit": {
-            "maxLength": 50,
             "anyOf": [
               {
+                "maxLength": 50,
                 "type": "string"
               },
               {

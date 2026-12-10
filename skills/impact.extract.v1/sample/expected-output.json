@@ -188,7 +188,7 @@
       "prompt_package": "impact.extract.v1@1.0.0",
       "prompt_digest": "9fe6bbcc77bc44cacc35f6643f72bfe893795e8c13cd361f9dc645cec63974ce",
       "input_schema_digest": "19b3672116080617800ce85009319652bf6601aefbd4da9e0a10047ae776a0ac",
-      "output_schema_digest": "27ec4288f3eb05173377dd1d02c080405d6028c38be2bb13385ec3330c59fc15",
+      "output_schema_digest": "ae9bd120035adb34e9cebf0c5f7e3eccabd4b61948472556fd67340f3ea63b80",
       "input_digest": "0d9f51d4a164a3e20e9e2a89d5497f3c940af49b897fec70c7cf1560f0bc3a42",
       "adapter": {
         "adapter_id": "mock-canned@1",
