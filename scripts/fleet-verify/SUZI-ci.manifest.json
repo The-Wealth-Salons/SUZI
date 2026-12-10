@@ -12,8 +12,8 @@
    "env": {},
    "if": null,
    "kind": "run",
-   "name": "Smoke check",
-   "run": "set -eu\ntest -s README.md\ntest -s LICENSE\ntest -d docs\nfind docs -type f -name '*.md' | grep -q .\necho \"Smoke check passed: README, LICENSE, and docs markdown are present.\"\n",
+   "name": "Npm verification gate and canary self-check",
+   "run": "set -eu\n./scripts/verify.sh\n",
    "uses": null,
    "working_directory": null
   }
