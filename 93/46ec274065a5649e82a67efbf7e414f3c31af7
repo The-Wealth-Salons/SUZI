@@ -1,0 +1,27 @@
+contracts/tasks/impact.extract.v1/output.schema.json
+  s_c0d75152b7e967::t_6b73fbe7ceda0a 81,92
+contracts/tasks/impact.extract.v1/result.schema.json
+  s_c0d75152b7e967::t_6b73fbe7ceda0a 218,229
+skills/impact.extract.v1/contracts/tasks/impact.extract.v1/output.schema.json
+  s_c0d75152b7e967::t_6b73fbe7ceda0a 81,92
+skills/impact.extract.v1/sample/expected-output.json
+  s_c0d75152b7e967::t_4db075b4dfb16f 191
+skills/impact.extract.v1/contracts/tasks/impact.extract.v1/result.schema.json
+  s_c0d75152b7e967::t_6b73fbe7ceda0a 218,229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9346ec274065a5649e82a67efbf7e414f3c31af7",
+  "prompts": {},
+  "sessions": {
+    "s_c0d75152b7e967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25dd6-b179-78c1-bfe0-c4e93bed57ba",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "b-pm <b@thewealthsalons.com>"
+    }
+  }
+}
