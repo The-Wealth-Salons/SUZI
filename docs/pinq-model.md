@@ -29,6 +29,14 @@ the winner is still being completed on an uncontended host (the
 2026-12-05 runs were made on a thermally throttled 8 GB MacBook Air —
 see the record before quoting latency figures).
 
+**Updates for selection and evaluation harness:**
+
+Based on the bake-off and this PR, the following new components were added:
+
+1. A synthetic 12-case test set (`evals/resource-extract/gold.ts`) and associated runner (`evals/resource-extract/run-eval.ts`) that validates the performance and contract-specific criteria.
+2. Scoring logic (`evals/resource-extract`, `score.ts`) to measure contract validity, field coverage, and other evidence requirements.
+3. A runner output table with results for different models (`evals/resource-extract/results-{model_name}.json`).
+
 **Run it:**
 
 ```bash
