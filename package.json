@@ -4,7 +4,11 @@
   "private": true,
   "description": "SUZI: human-centered, open-source AI infrastructure. First task: resource.extract.v1 (evidence-quoted resource extraction).",
   "license": "Apache-2.0",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/instrument.client.ts",
+    "./instrument.server.mjs",
+    "./src/lib/error-capture.ts"
+  ],
   "type": "module",
   "engines": {
     "node": "^22.13.0 || >=24.0.0"
@@ -60,6 +64,7 @@
     "@radix-ui/react-tooltip": "1.2.16",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.0.10",
+    "@sentry/tanstackstart-react": "^10.78.0",
     "@supabase/supabase-js": "2.119.0",
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/react-query": "5.101.4",
