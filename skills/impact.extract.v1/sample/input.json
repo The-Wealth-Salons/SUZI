@@ -1,0 +1,68 @@
+{
+  "contract_version": "1.0",
+  "evidence": [
+    {
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Bright Corners Collective - 2025 Annual Impact Report. In 2025, Bright Corners Collective served 4,280 people across Springfield through 12 community sites."
+        },
+        {
+          "block_id": "b2",
+          "text": "Volunteers gave 9,650 hours at 96 events, distributing 58,300 meals to 1,940 households."
+        },
+        {
+          "block_id": "b3",
+          "text": "The Collective raised $412,750 in 2025 and worked with 37 partner organizations."
+        }
+      ],
+      "content_sha256": "64eb4cf167da9e222087f07447d2ca7282c48699179d273d08368374e80ce1fd",
+      "evidence_id": "ev-0001",
+      "language_hint": "en",
+      "provenance": {
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "origin_kind": "provider_publication",
+        "preparation": [],
+        "record_ref": "suzi-synthetic:record/impact-0001",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "verification_state": "unreviewed"
+      },
+      "published_at": "2026-01-15",
+      "retrieved_at": "2026-02-01T12:00:00Z",
+      "source_kind": "provider_material",
+      "source_ref": "suzi-synthetic:source/bright-corners-2025-impact-report"
+    }
+  ],
+  "governance": {
+    "consent": {
+      "basis": "public_document",
+      "disclosed_use": "Restate the report's headline metrics in grant applications and public summaries."
+    },
+    "provider_ref": "suzi-synthetic:org/bright-corners-collective",
+    "subject_refs": [
+      "suzi-synthetic:community/springfield-residents"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/bright-corners-collective",
+      "suzi-synthetic:team/grant-writers"
+    ]
+  },
+  "request_id": "example-req-impact-0001",
+  "requested_metrics": [
+    "people_served",
+    "events_held",
+    "volunteer_hours",
+    "partner_organizations",
+    "funds_raised",
+    "programs_run",
+    "meals_distributed",
+    "households_served",
+    "sites_operated"
+  ],
+  "target": {
+    "mode": "new_report",
+    "name_hint": "2025 Annual Impact Report"
+  }
+}

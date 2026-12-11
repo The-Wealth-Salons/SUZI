@@ -36,9 +36,15 @@ The rules of the format:
 | Skill                                                 | What it does                                                            | Status               |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------------------- |
 | [`resource.extract.v1`](resource.extract.v1/SKILL.md) | Evidence-quoted structured extraction from community-resource documents | v0.1.0 — first skill |
+| [`event.extract.v1`](event.extract.v1/SKILL.md)       | Evidence-quoted structured extraction from event flyers and announcements | v0.1.0               |
+| [`roster.extract.v1`](roster.extract.v1/SKILL.md)     | Clean attendee records from event and meeting rosters, evidence-quoted | v0.1.0               |
+| [`impact.extract.v1`](impact.extract.v1/SKILL.md)     | Structured impact metrics with source quotes from annual impact reports | v0.1.0               |
 
-Further document types become skills two, three, four in this same format as
-their contracts are proven.
+The event, roster, and impact skills use the same format.
+Further document types become skills in this format as their
+contracts are proven. Every contract carries a governance block: the
+provider of a document, its subjects, and who may view the extracted data
+are distinct roles, with the consent basis and disclosed use recorded.
 
 ## The three loops
 

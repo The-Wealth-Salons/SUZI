@@ -170,15 +170,22 @@ error — it never falls back to the mock.
 
 ## Downloadable skills
 
-This task also ships as SUZI's first **downloadable skill**:
-[`skills/resource.extract.v1/`](skills/resource.extract.v1/SKILL.md) — one
-self-contained folder holding the contract, the pinned prompt package, the
-implementation and adapters, a sample with its expected output, and a
-standalone runner. Download the folder, `npm install`, run it with the free
-model of your choice; nothing in it references this repository's paths. The
-same folder is the capability surface hosts like The Brain Console embed.
-See [`skills/README.md`](skills/README.md) for the format — further document
-types become skills two, three, four in the same shape.
+SUZI's tasks ship as **downloadable skills** — one self-contained folder
+each, holding the contract, the pinned prompt package, the implementation
+and adapters, a sample with its expected output, and a standalone runner.
+Download a folder, `npm install`, run it with the free model of your choice;
+nothing in it references this repository's paths. The same folder is the
+capability surface hosts like The Brain Console embed.
+
+| Skill | What it does |
+| ----- | ------------ |
+| [`resource.extract.v1`](skills/resource.extract.v1/SKILL.md) | Evidence-quoted structured extraction from community-resource documents |
+| [`event.extract.v1`](skills/event.extract.v1/SKILL.md) | Evidence-quoted structured extraction from event flyers and announcements |
+| [`roster.extract.v1`](skills/roster.extract.v1/SKILL.md) | Clean attendee records from event and meeting rosters, evidence-quoted |
+| [`impact.extract.v1`](skills/impact.extract.v1/SKILL.md) | Structured impact metrics with source quotes from annual impact reports |
+
+See [`skills/README.md`](skills/README.md) for the format and the full
+catalog.
 
 ## Help build it
 

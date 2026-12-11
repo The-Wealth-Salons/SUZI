@@ -1,0 +1,436 @@
+{
+  "$defs": {
+    "field": {
+      "enum": [
+        "title",
+        "host_organization",
+        "description",
+        "event_date",
+        "start_time",
+        "end_time",
+        "location_name",
+        "location_address",
+        "cost",
+        "what_to_bring",
+        "registration",
+        "contact",
+        "audience",
+        "accessibility"
+      ]
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "spannedReference": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quote": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "span": {
+          "additionalProperties": false,
+          "properties": {
+            "end": {
+              "maximum": 16000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "start": {
+              "maximum": 16000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unit": {
+              "const": "utf16_code_unit"
+            }
+          },
+          "required": [
+            "start",
+            "end",
+            "unit"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "block_id",
+        "quote",
+        "span"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/The-Wealth-Salons/SUZI/contracts/tasks/event.extract.v1/result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "extracted"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "const": null
+          },
+          "claims": {
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "abstained"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "type": "string"
+          },
+          "claims": {
+            "maxItems": 0,
+            "type": "array"
+          },
+          "conflicts": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "description": "Envelope SUZI returns for status 'ok' or 'abstained'. Every evidence reference carries the verbatim quote and its resolved UTF-16 [start, end) span in the model-visible block text. Claims are candidates, not verified facts.",
+  "properties": {
+    "abstention_reason": {
+      "enum": [
+        null,
+        "insufficient_evidence",
+        "multiple_events",
+        "target_not_identifiable",
+        "unsupported_language",
+        "outside_task_scope"
+      ]
+    },
+    "claims": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion_kind": {
+            "enum": [
+              "source_statement",
+              "reported_experience"
+            ]
+          },
+          "claim_id": {
+            "$ref": "#/$defs/id"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/spannedReference"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "field": {
+            "$ref": "#/$defs/field"
+          },
+          "value": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "field",
+          "value",
+          "assertion_kind",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_ids": {
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "field": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "required": [
+          "field",
+          "claim_ids",
+          "description"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "1.0"
+    },
+    "outcome": {
+      "enum": [
+        "extracted",
+        "abstained"
+      ]
+    },
+    "receipt": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "additionalProperties": false,
+          "properties": {
+            "adapter_id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "mock": {
+              "type": "boolean"
+            },
+            "model_ref": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "adapter_id",
+            "model_ref",
+            "mock"
+          ],
+          "type": "object"
+        },
+        "attempts": {
+          "const": 1
+        },
+        "finish_reason": {
+          "const": "stop"
+        },
+        "input_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "input_schema_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "output_schema_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "prompt_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "prompt_package": {
+          "pattern": "^event\\.extract\\.v1@[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string"
+        },
+        "usage": {
+          "additionalProperties": false,
+          "properties": {
+            "input_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "const": "unknown"
+                }
+              ]
+            },
+            "output_tokens": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "const": "unknown"
+                }
+              ]
+            }
+          },
+          "required": [
+            "input_tokens",
+            "output_tokens"
+          ],
+          "type": "object"
+        },
+        "validation": {
+          "additionalProperties": false,
+          "properties": {
+            "claim_integrity": {
+              "const": "passed"
+            },
+            "evidence_quotes": {
+              "const": "passed"
+            },
+            "evidence_references": {
+              "const": "passed"
+            },
+            "field_coverage": {
+              "const": "passed"
+            },
+            "input_schema": {
+              "const": "passed"
+            },
+            "output_schema": {
+              "const": "passed"
+            }
+          },
+          "required": [
+            "input_schema",
+            "output_schema",
+            "evidence_references",
+            "evidence_quotes",
+            "field_coverage",
+            "claim_integrity"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "prompt_package",
+        "prompt_digest",
+        "input_schema_digest",
+        "output_schema_digest",
+        "input_digest",
+        "adapter",
+        "finish_reason",
+        "attempts",
+        "usage",
+        "validation"
+      ],
+      "type": "object"
+    },
+    "request_id": {
+      "$ref": "#/$defs/id"
+    },
+    "review_flags": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "possible_personal_data",
+              "possible_confidential_location",
+              "instruction_like_source_text",
+              "ambiguous_temporal_context",
+              "possible_multiple_events"
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/spannedReference"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "task": {
+      "const": "event.extract.v1"
+    },
+    "unknown_fields": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "$ref": "#/$defs/field"
+          },
+          "reason": {
+            "enum": [
+              "not_stated",
+              "ambiguous",
+              "unreadable",
+              "target_unclear"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 14,
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract_version",
+    "task",
+    "request_id",
+    "outcome",
+    "abstention_reason",
+    "claims",
+    "unknown_fields",
+    "conflicts",
+    "review_flags",
+    "receipt"
+  ],
+  "title": "event.extract.v1 result data",
+  "type": "object"
+}

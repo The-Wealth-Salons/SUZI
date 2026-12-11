@@ -1,0 +1,14 @@
+{
+  "task": "impact.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "9fe6bbcc77bc44cacc35f6643f72bfe893795e8c13cd361f9dc645cec63974ce",
+  "output_schema": "contracts/tasks/impact.extract.v1/output.schema.json",
+  "renderer": "impact.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

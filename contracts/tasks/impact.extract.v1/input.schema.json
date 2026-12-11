@@ -1,0 +1,581 @@
+{
+  "$defs": {
+    "dateTime": {
+      "format": "date-time",
+      "maxLength": 64,
+      "type": "string"
+    },
+    "evidenceSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "provider_material"
+              }
+            },
+            "required": [
+              "source_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "provider_publication"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "government_material"
+              }
+            },
+            "required": [
+              "source_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "government_publication"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "community_submission"
+              }
+            },
+            "required": [
+              "source_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "community_contribution"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "third_party_material"
+              }
+            },
+            "required": [
+              "source_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "third_party_publication"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "documented_verification"
+              }
+            },
+            "required": [
+              "source_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "documented_verification"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ],
+      "properties": {
+        "blocks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "block_id": {
+                "$ref": "#/$defs/id"
+              },
+              "text": {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "block_id",
+              "text"
+            ],
+            "type": "object"
+          },
+          "maxItems": 80,
+          "minItems": 1,
+          "type": "array"
+        },
+        "content_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "language_hint": {
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$",
+          "type": "string"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "published_at": {
+          "format": "date",
+          "maxLength": 10,
+          "type": "string"
+        },
+        "retrieved_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "source_kind": {
+          "enum": [
+            "provider_material",
+            "government_material",
+            "community_submission",
+            "third_party_material",
+            "documented_verification"
+          ]
+        },
+        "source_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "source_url": {
+          "format": "uri",
+          "maxLength": 2048,
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_ref",
+        "source_kind",
+        "retrieved_at",
+        "content_sha256",
+        "blocks",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "metric": {
+      "enum": [
+        "people_served",
+        "events_held",
+        "volunteers_engaged",
+        "volunteer_hours",
+        "partner_organizations",
+        "funds_raised",
+        "programs_run",
+        "meals_distributed",
+        "households_served",
+        "outcome_rate",
+        "sites_operated",
+        "participants_total"
+      ]
+    },
+    "governance": {
+      "additionalProperties": false,
+      "properties": {
+        "consent": {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "enum": [
+                "public_document",
+                "provider_consent",
+                "subject_consent",
+                "organizational_authority"
+              ]
+            },
+            "disclosed_use": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "recorded_at": {
+              "$ref": "#/$defs/dateTime"
+            }
+          },
+          "required": [
+            "basis",
+            "disclosed_use"
+          ],
+          "type": "object"
+        },
+        "provider_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "subject_refs": {
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "viewer_refs": {
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "provider_ref",
+        "subject_refs",
+        "viewer_refs",
+        "consent"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "type": "string"
+    },
+    "preparationEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "implementation_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "input_artifact_refs": {
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "operation": {
+          "enum": [
+            "html_to_text",
+            "document_text_extraction",
+            "ocr",
+            "redaction",
+            "translation",
+            "normalization",
+            "segmentation"
+          ]
+        },
+        "output_artifact_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "performed_at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "performed_by_ref": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "event_ref",
+        "operation",
+        "performed_at",
+        "performed_by_ref",
+        "implementation_ref",
+        "input_artifact_refs",
+        "output_artifact_ref"
+      ],
+      "type": "object"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin_kind": {
+                "const": "community_contribution"
+              }
+            },
+            "required": [
+              "origin_kind"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "contribution_ref": {
+                "$ref": "#/$defs/ref"
+              }
+            },
+            "required": [
+              "contribution_ref"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verification_state": {
+                "not": {
+                  "const": "unreviewed"
+                }
+              }
+            },
+            "required": [
+              "verification_state"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "verification_event_ref": {
+                "$ref": "#/$defs/ref"
+              }
+            },
+            "required": [
+              "verification_event_ref"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "properties": {
+        "collected_by_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "collection_method": {
+          "enum": [
+            "http_fetch",
+            "api_import",
+            "file_upload",
+            "community_form",
+            "manual_entry",
+            "documented_contact"
+          ]
+        },
+        "contribution_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "handling_policy_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "origin_kind": {
+          "enum": [
+            "provider_publication",
+            "government_publication",
+            "community_contribution",
+            "third_party_publication",
+            "documented_verification"
+          ]
+        },
+        "preparation": {
+          "items": {
+            "$ref": "#/$defs/preparationEvent"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "record_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "rights_record_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "verification_event_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "verification_state": {
+          "enum": [
+            "unreviewed",
+            "partially_verified",
+            "verified",
+            "disputed",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "record_ref",
+        "origin_kind",
+        "collected_by_ref",
+        "collection_method",
+        "verification_state",
+        "rights_record_ref",
+        "handling_policy_ref",
+        "preparation"
+      ],
+      "type": "object"
+    },
+    "ref": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,255}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/The-Wealth-Salons/SUZI/contracts/tasks/impact.extract.v1/input.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Caller-supplied extraction request for ONE annual impact report (or impact summary). Reference fields are syntactic only: SUZI does not resolve them against an external registry in this slice. The governance block is required: it keeps three roles distinct \u2014 the provider who supplied the report, the subjects the report describes, and the viewers who may see the extracted metrics \u2014 and records the consent basis and the use that was disclosed. Governance values are enforced by the service and are never sent to the model.",
+  "properties": {
+    "contract_version": {
+      "const": "1.0"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/evidenceSource"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "type": "array"
+    },
+    "governance": {
+      "$ref": "#/$defs/governance"
+    },
+    "request_id": {
+      "$ref": "#/$defs/id"
+    },
+    "requested_metrics": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/metric"
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "new_report",
+            "existing_report"
+          ]
+        },
+        "report_id": {
+          "$ref": "#/$defs/id"
+        },
+        "name_hint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "if": {
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "const": "existing_report"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "required": [
+          "report_id",
+          "name_hint"
+        ],
+        "properties": {
+          "report_id": {
+            "$ref": "#/$defs/id"
+          },
+          "name_hint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "not": {
+          "required": [
+            "report_id"
+          ],
+          "properties": {
+            "report_id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "type": "object"
+        }
+      }
+    }
+  },
+  "required": [
+    "contract_version",
+    "request_id",
+    "target",
+    "requested_metrics",
+    "evidence",
+    "governance"
+  ],
+  "title": "impact.extract.v1 input",
+  "type": "object"
+}
