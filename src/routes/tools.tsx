@@ -75,7 +75,7 @@ const COMING: Tool[] = [
     name: "pinq",
     status: "In development",
     meta: "Research · Not an available model",
-    d: "pinq is SUZI's early human-intelligence research — a future model SUZI intends to own, not an available trained model. The live-extraction model for SUZI skills is being chosen by a measured bake-off of free candidates; until a winner is pinned, the skills are bring-your-own-endpoint.",
+    d: "pinq is SUZI's early human-intelligence research — a future model SUZI intends to own, not an available trained model. The live-extraction model for SUZI skills was selected by a measured bake-off of free candidates — qwen2.5:7b, running locally via Ollama — and its gold-set scorecard evaluation is still being completed; results will be published when they exist. Until then, the skills are bring-your-own-endpoint.",
   },
   {
     id: "tools_connect",
