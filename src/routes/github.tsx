@@ -118,16 +118,18 @@ function Github() {
             usable thing is a downloadable skill,{" "}
             <span className="text-foreground">resource.extract.v1</span>: it reads a
             community-resource document and returns structured fields, every value backed by a
-            verbatim quote from the source with its exact character span. The model is instructed
-            to return unknown with a reason when the text leaves a value unstated. The validator
+            verbatim quote from the source with its exact character span. The model is instructed to
+            return unknown with a reason when the text leaves a value unstated. The validator
             rejects results whose quotes do not resolve exactly.
           </p>
           <p>
             <span className="text-foreground">pinq</span> is the model SUZI intends to build on this
             work — early, human-intelligence research, not an available trained model. Which model
-            serves pinq is being chosen by a measured bake-off of free candidates against the
-            resource.extract.v1 contract; until a winner is pinned, the skills are
-            bring-your-own-endpoint and nothing is deployed as a service.{" "}
+            serves pinq was selected by a measured bake-off of free candidates against the
+            resource.extract.v1 contract — qwen2.5:7b, running locally via Ollama, is the only
+            candidate to complete a case end-to-end. Its gold-set scorecard evaluation is still
+            being completed; the results will be published when they exist. Until then, the skills
+            are bring-your-own-endpoint and nothing is deployed as a service.{" "}
             <Link
               to="/pinq"
               onClick={() => trackCta("github_pinq", "github_what", "internal")}
