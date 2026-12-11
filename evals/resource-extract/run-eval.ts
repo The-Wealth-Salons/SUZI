@@ -61,9 +61,7 @@ function buildInput(gold: GoldCase): ResourceExtractionInput {
             : {}),
           collected_by_ref: "suzi-eval:collector/bakeoff",
           collection_method:
-            gold.source_kind === "community_submission"
-              ? "community_form"
-              : "manual_entry",
+            gold.source_kind === "community_submission" ? "community_form" : "manual_entry",
           verification_state: "unreviewed",
           rights_record_ref: "suzi-eval:rights/synthetic-gold",
           handling_policy_ref: "suzi-eval:policy/synthetic-gold",
@@ -89,9 +87,14 @@ async function main(): Promise<void> {
   // finish so quality can be measured; per-case latency in the output
   // still shows which cases would have met the production budget.
   const timeoutOverride = process.env.SUZI_EVAL_TIMEOUT_MS;
-  const config = timeoutOverride
-    ? { ...baseConfig, timeoutMs: Number(timeoutOverride) }
-    : baseConfig;
+  let timeoutMs: number | undefined;
+  if (timeoutOverride) {
+    timeoutMs = Number(timeoutOverride);
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      throw new Error(`SUZI_EVAL_TIMEOUT_MS must be a positive number, got ${timeoutOverride}`);
+    }
+  }
+  const config = timeoutMs !== undefined ? { ...baseConfig, timeoutMs } : baseConfig;
   const adapter = createOpenAICompatibleAdapter(config);
   const service = createResourceExtractionService({ adapter });
 
@@ -118,26 +121,14 @@ async function main(): Promise<void> {
   ).length;
   const extractionScores = scores.filter((_, i) => !cases[i]?.expect.abstain);
   const goldValues = extractionScores.reduce((n, s) => n + s.goldValues, 0);
-  const matchedValues = extractionScores.reduce(
-    (n, s) => n + s.matchedValues,
-    0,
-  );
+  const matchedValues = extractionScores.reduce((n, s) => n + s.matchedValues, 0);
   const spurious = extractionScores.reduce((n, s) => n + s.spuriousClaims, 0);
-  const unknownExpected = extractionScores.reduce(
-    (n, s) => n + s.unknownExpected,
-    0,
-  );
-  const unknownCorrect = extractionScores.reduce(
-    (n, s) => n + s.unknownCorrect,
-    0,
-  );
-  const meanLatency = Math.round(
-    scores.reduce((n, s) => n + s.latencyMs, 0) / total,
-  );
+  const unknownExpected = extractionScores.reduce((n, s) => n + s.unknownExpected, 0);
+  const unknownCorrect = extractionScores.reduce((n, s) => n + s.unknownCorrect, 0);
+  const meanLatency = Math.round(scores.reduce((n, s) => n + s.latencyMs, 0) / total);
   const failures: Record<string, number> = {};
   for (const s of scores) {
-    if (s.failureCode)
-      failures[s.failureCode] = (failures[s.failureCode] ?? 0) + 1;
+    if (s.failureCode) failures[s.failureCode] = (failures[s.failureCode] ?? 0) + 1;
   }
 
   const summary = {
@@ -162,8 +153,7 @@ async function main(): Promise<void> {
       `spurious claims: ${spurious}  unknown accuracy: ${(summary.unknownAccuracy * 100).toFixed(0)}%  ` +
       `mean latency: ${meanLatency}ms`,
   );
-  if (Object.keys(failures).length)
-    console.log(`failure codes: ${JSON.stringify(failures)}`);
+  if (Object.keys(failures).length) console.log(`failure codes: ${JSON.stringify(failures)}`);
   for (const s of scores) {
     console.log(
       `  ${s.id}: ${s.status}${s.failureCode ? ` (${s.failureCode})` : ""} ` +
@@ -173,17 +163,12 @@ async function main(): Promise<void> {
   }
 
   if (values.out) {
-    writeFileSync(
-      values.out,
-      `${JSON.stringify({ summary, scores }, null, 2)}\n`,
-    );
+    writeFileSync(values.out, `${JSON.stringify({ summary, scores }, null, 2)}\n`);
     console.log(`wrote ${values.out}`);
   }
 }
 
 main().catch((error: unknown) => {
-  console.error(
-    `eval runner failed: ${error instanceof Error ? error.message : "unknown"}`,
-  );
+  console.error(`eval runner failed: ${error instanceof Error ? error.message : "unknown"}`);
   process.exitCode = 2;
 });

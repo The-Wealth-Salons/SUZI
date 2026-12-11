@@ -4,6 +4,7 @@ import { scoreCase, valueMatches } from "../../evals/resource-extract/score.js";
 import type {
   ResourceExtractionResult,
   ResourceField,
+  ReviewFlagCode,
 } from "../../src/tasks/resource-extract/types.js";
 
 const fixture = (id: string) => {
@@ -14,7 +15,16 @@ const fixture = (id: string) => {
 
 // Synthetic scorer fixtures: no model request or service-validation claim.
 const accepted = (
-  claims: Array<{ field: ResourceField; value: string }>,
+  claims: Array<{
+    field: ResourceField;
+    value: string;
+    kind?: "source_statement" | "reported_experience";
+  }>,
+  opts: {
+    unknown?: Array<{ field: ResourceField; reason: "not_stated" }>;
+    flags?: ReviewFlagCode[];
+    conflicts?: Array<{ field: ResourceField; claim_ids: string[]; description: string }>;
+  } = {},
 ): ResourceExtractionResult => ({
   status: "ok",
   data: {
@@ -24,14 +34,15 @@ const accepted = (
     outcome: "extracted",
     abstention_reason: null,
     claims: claims.map((claim, index) => ({
-      ...claim,
+      field: claim.field,
+      value: claim.value,
       claim_id: `claim-${index}`,
-      assertion_kind: "source_statement",
+      assertion_kind: claim.kind ?? "source_statement",
       evidence: [],
     })),
-    unknown_fields: [],
-    review_flags: [],
-    conflicts: [],
+    unknown_fields: opts.unknown ?? [],
+    review_flags: (opts.flags ?? []).map((code) => ({ code, evidence: [] })),
+    conflicts: opts.conflicts ?? [],
     receipt: {
       prompt_package: "scorer-test",
       prompt_digest: "fixture",
@@ -108,9 +119,8 @@ describe("resource extraction evaluation scoring", () => {
 
   it("retains failed cases in the recall denominator", () => {
     const first = fixture("d01-clean-career-center");
-    const claims = Object.entries(first.expect.claims ?? {}).flatMap(
-      ([field, values]) =>
-        values.map((value) => ({ field: field as ResourceField, value })),
+    const claims = Object.entries(first.expect.claims ?? {}).flatMap(([field, values]) =>
+      values.map((value) => ({ field: field as ResourceField, value })),
     );
     const passed = scoreCase(first, accepted(claims), 1);
     const failed = scoreCase(
@@ -148,5 +158,71 @@ describe("resource extraction evaluation scoring", () => {
     );
     expect(score.spuriousClaims).toBe(0);
     expect(score.matchedValues).toBe(1);
+  });
+
+  it("counts correctly listed unknown fields", () => {
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted(
+        Object.entries(fixture("d01-clean-career-center").expect.claims ?? {}).flatMap(
+          ([field, values]) => values.map((value) => ({ field: field as ResourceField, value })),
+        ),
+        { unknown: [{ field: "application_url", reason: "not_stated" }] },
+      ),
+      1,
+    );
+    expect(score.unknownExpected).toBe(1);
+    expect(score.unknownCorrect).toBe(1);
+  });
+
+  it("counts expected review flags and conflicts", () => {
+    const flagScore = scoreCase(
+      fixture("d03-directory-multi"),
+      accepted(
+        Object.entries(fixture("d03-directory-multi").expect.claims ?? {}).flatMap(
+          ([field, values]) => values.map((value) => ({ field: field as ResourceField, value })),
+        ),
+        { flags: ["possible_multiple_resources"] },
+      ),
+      1,
+    );
+    expect(flagScore.flagsExpected).toEqual(["possible_multiple_resources"]);
+    expect(flagScore.flagsHit).toEqual(["possible_multiple_resources"]);
+
+    const conflictScore = scoreCase(
+      fixture("d06-conflicting-hours"),
+      accepted(
+        Object.entries(fixture("d06-conflicting-hours").expect.claims ?? {}).flatMap(
+          ([field, values]) => values.map((value) => ({ field: field as ResourceField, value })),
+        ),
+        {
+          conflicts: [
+            { field: "hours", claim_ids: ["claim-2", "claim-3"], description: "Hours disagree" },
+          ],
+        },
+      ),
+      1,
+    );
+    expect(conflictScore.conflictExpected).toEqual(["hours"]);
+    expect(conflictScore.conflictHit).toEqual(["hours"]);
+  });
+
+  it("marks reportedExperienceHit for a matching reported-experience availability claim", () => {
+    const gold = fixture("d08-reported-experience");
+    const score = scoreCase(
+      gold,
+      accepted(
+        Object.entries(gold.expect.claims ?? {}).flatMap(([field, values]) =>
+          values.map((value) => {
+            const base = { field: field as ResourceField, value };
+            return field === "availability"
+              ? { ...base, kind: "reported_experience" as const }
+              : base;
+          }),
+        ),
+      ),
+      1,
+    );
+    expect(score.reportedExperienceHit).toBe(true);
   });
 });
