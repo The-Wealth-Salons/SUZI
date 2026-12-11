@@ -5,6 +5,7 @@ import type {
   ResourceExtractionResult,
   ResourceField,
   ReviewFlagCode,
+  SpannedEvidenceReference,
 } from "../../src/tasks/resource-extract/types.js";
 
 const fixture = (id: string) => {
@@ -19,6 +20,7 @@ const accepted = (
     field: ResourceField;
     value: string;
     kind?: "source_statement" | "reported_experience";
+    evidence?: SpannedEvidenceReference[];
   }>,
   opts: {
     unknown?: Array<{ field: ResourceField; reason: "not_stated" }>;
@@ -38,7 +40,7 @@ const accepted = (
       value: claim.value,
       claim_id: `claim-${index}`,
       assertion_kind: claim.kind ?? "source_statement",
-      evidence: [],
+      evidence: claim.evidence ?? [],
     })),
     unknown_fields: opts.unknown ?? [],
     review_flags: (opts.flags ?? []).map((code) => ({ code, evidence: [] })),
@@ -115,6 +117,44 @@ describe("resource extraction evaluation scoring", () => {
     );
     expect(hours.matchedValues).toBe(0);
     expect(hours.spuriousClaims).toBe(1);
+  });
+
+  it.each(["ID required", "Applicants must provide an ID"])(
+    "counts the opposite requirement as spurious (%s)",
+    (value) => {
+      const score = scoreCase(
+        fixture("d03-directory-multi"),
+        accepted([{ field: "application_requirements", value }]),
+        1,
+      );
+      expect(score.matchedValues).toBe(0);
+      expect(score.spuriousClaims).toBe(1);
+    },
+  );
+
+  it("credits an evidenced early closure without crediting invented conditions or a different date", () => {
+    const gold = fixture("d04-housing-voucher");
+    const value = "January 26, 2027, or when 500 applications are received";
+    const block = gold.blocks.find(({ text }) => text.includes(value))!;
+    const start = block.text.indexOf(value);
+    const evidence: SpannedEvidenceReference[] = [
+      {
+        evidence_id: "fixture",
+        block_id: block.block_id,
+        quote: value,
+        span: { start, end: start + value.length, unit: "utf16_code_unit" },
+      },
+    ];
+    const score = (claim: string, quotes = evidence) =>
+      scoreCase(
+        gold,
+        accepted([{ field: "application_deadline", value: claim, evidence: quotes }]),
+        1,
+      );
+    expect(score(value).matchedValues).toBe(1);
+    expect(score(value, []).spuriousClaims).toBe(1);
+    expect(score(value.replace("500", "400")).spuriousClaims).toBe(1);
+    expect(score(value.replace("26", "28")).spuriousClaims).toBe(1);
   });
 
   it("retains failed cases in the recall denominator", () => {

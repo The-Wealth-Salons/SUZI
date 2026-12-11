@@ -24,6 +24,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { Agent } from "undici";
 import {
   createOpenAICompatibleAdapter,
   createResourceExtractionService,
@@ -90,27 +91,47 @@ async function main(): Promise<void> {
   let timeoutMs: number | undefined;
   if (timeoutOverride) {
     timeoutMs = Number(timeoutOverride);
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      throw new Error(`SUZI_EVAL_TIMEOUT_MS must be a positive number, got ${timeoutOverride}`);
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
+      throw new Error(
+        `SUZI_EVAL_TIMEOUT_MS must be a positive timer-compatible millisecond integer, got ${timeoutOverride}`,
+      );
     }
   }
-  const config = timeoutMs !== undefined ? { ...baseConfig, timeoutMs } : baseConfig;
+  const dispatcher =
+    timeoutMs === undefined
+      ? undefined
+      : new Agent({ headersTimeout: timeoutMs, bodyTimeout: timeoutMs });
+  const config =
+    dispatcher === undefined
+      ? baseConfig
+      : {
+          ...baseConfig,
+          timeoutMs,
+          fetchImpl: ((input, init) => {
+            const options = { ...init, dispatcher };
+            return fetch(input, options);
+          }) satisfies typeof fetch,
+        };
   const adapter = createOpenAICompatibleAdapter(config);
   const service = createResourceExtractionService({ adapter });
 
   const scores: CaseScore[] = [];
-  for (const gold of cases) {
-    const started = Date.now();
-    const result = await service.execute(buildInput(gold));
-    scores.push(scoreCase(gold, result, Date.now() - started));
-    // Incremental write: local-inference runs are slow and fragile; a
-    // partial results file beats losing completed cases.
-    if (values.out) {
-      writeFileSync(
-        values.out,
-        `${JSON.stringify({ partial: scores.length < cases.length, scores }, null, 2)}\n`,
-      );
+  try {
+    for (const gold of cases) {
+      const started = Date.now();
+      const result = await service.execute(buildInput(gold));
+      scores.push(scoreCase(gold, result, Date.now() - started));
+      // Incremental write: local-inference runs are slow and fragile; a
+      // partial results file beats losing completed cases.
+      if (values.out) {
+        writeFileSync(
+          values.out,
+          `${JSON.stringify({ partial: scores.length < cases.length, scores }, null, 2)}\n`,
+        );
+      }
     }
+  } finally {
+    await dispatcher?.close();
   }
 
   const total = scores.length;

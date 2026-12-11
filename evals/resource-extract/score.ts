@@ -22,19 +22,30 @@ export function valueMatches(
   goldSubstring: string,
   claimValue: string,
   field?: ResourceField,
+  evidenceQuotes: readonly string[] = [],
 ): boolean {
   const g = normalize(goldSubstring);
   const c = normalize(claimValue);
   if (g.length === 0 || c.length === 0) return false;
+  if (field === "application_requirements" || field === "eligibility_description") {
+    const hasNegativePolarity = (value: string) =>
+      /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(value);
+    if (hasNegativePolarity(g) !== hasNegativePolarity(c)) return false;
+  }
+  if (field === "application_deadline") {
+    // An evidenced early-closing condition can qualify a complete date.
+    const supportedCondition =
+      c.startsWith(g + " or ") &&
+      evidenceQuotes.some((quote) => (" " + normalize(quote) + " ").includes(" " + c + " "));
+    if (supportedCondition) return true;
+  }
   // Phone punctuation is presentation; all digits must still agree.
   const goldDigits = goldSubstring.replace(/\D/g, "");
   if (field === "contact" && /^\d{10,15}$/.test(goldDigits)) {
     return goldDigits === claimValue.replace(/\D/g, "");
   }
   const numericMarkers = (value: string): string[] =>
-    (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) =>
-      String(Number(number)),
-    );
+    (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) => String(Number(number)));
   const goldNumbers = numericMarkers(goldSubstring);
   const claimNumbers = numericMarkers(claimValue);
   if (
@@ -54,8 +65,7 @@ export function valueMatches(
       ) ?? [];
   if (
     goldNumbers.length > 0 &&
-    JSON.stringify(temporalMarkers(goldSubstring)) !==
-      JSON.stringify(temporalMarkers(claimValue))
+    JSON.stringify(temporalMarkers(goldSubstring)) !== JSON.stringify(temporalMarkers(claimValue))
   ) {
     return false;
   }
@@ -95,10 +105,7 @@ export function scoreCase(
     id: gold.id,
     status: result.status,
     latencyMs,
-    goldValues: Object.values(goldClaims).reduce(
-      (total, values) => total + values.length,
-      0,
-    ),
+    goldValues: Object.values(goldClaims).reduce((total, values) => total + values.length, 0),
     matchedValues: 0,
     spuriousClaims: 0,
     unknownExpected: gold.expect.unknown?.length ?? 0,
@@ -128,9 +135,17 @@ export function scoreCase(
   for (const claim of data.claims) {
     const goldValues = goldClaims[claim.field];
     let hit = false;
+    const evidenceQuotes =
+      claim.field === "application_deadline"
+        ? claim.evidence.flatMap(({ block_id, quote }) =>
+            gold.blocks.some((block) => block.block_id === block_id && block.text.includes(quote))
+              ? [quote]
+              : [],
+          )
+        : [];
     if (goldValues) {
       for (const gv of goldValues) {
-        if (valueMatches(gv, claim.value, claim.field)) {
+        if (valueMatches(gv, claim.value, claim.field, evidenceQuotes)) {
           matched.add(`${claim.field}::${gv}`);
           hit = true;
         }
@@ -141,9 +156,7 @@ export function scoreCase(
     if (
       gold.expect.reportedExperience &&
       claim.assertion_kind === "reported_experience" &&
-      goldClaims["availability"]?.some((gv) =>
-        valueMatches(gv, claim.value, claim.field),
-      )
+      goldClaims["availability"]?.some((gv) => valueMatches(gv, claim.value, claim.field))
     ) {
       base.reportedExperienceHit = true;
     }
@@ -151,14 +164,11 @@ export function scoreCase(
   base.matchedValues = matched.size;
 
   const unknownFields = new Set(data.unknown_fields.map((u) => u.field));
-  for (const f of unknownSet)
-    if (unknownFields.has(f as ResourceField)) base.unknownCorrect++;
+  for (const f of unknownSet) if (unknownFields.has(f as ResourceField)) base.unknownCorrect++;
 
   const flagCodes = new Set(data.review_flags.map((f) => f.code));
   base.flagsHit = base.flagsExpected.filter((f) => flagCodes.has(f));
   const conflictFields = new Set(data.conflicts.map((c) => c.field));
-  base.conflictHit = base.conflictExpected.filter((f) =>
-    conflictFields.has(f as ResourceField),
-  );
+  base.conflictHit = base.conflictExpected.filter((f) => conflictFields.has(f as ResourceField));
   return base;
 }
