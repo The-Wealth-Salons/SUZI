@@ -4,7 +4,11 @@
   "private": true,
   "description": "SUZI: human-centered, open-source AI infrastructure. First task: resource.extract.v1 (evidence-quoted resource extraction).",
   "license": "Apache-2.0",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/instrument.client.ts",
+    "./instrument.server.mjs",
+    "./src/lib/error-capture.ts"
+  ],
   "type": "module",
   "engines": {
     "node": "^22.13.0 || >=24.0.0"
