@@ -24,10 +24,15 @@ file; re-run the eval before changing the pinned model.
 
 **Pinned model: `qwen2.5:7b`** (Alibaba Qwen2.5 7B Instruct, Ollama
 default Q4 build). Runner-up: `phi4-mini` — see the selection record
-for the numbers and the caveats; the bake-off's full scored table for
-the winner is still being completed on an uncontended host (the
-2026-12-05 runs were made on a thermally throttled 8 GB MacBook Air —
-see the record before quoting latency figures).
+for the numbers and the caveats. The initial 2026-12-05 run on a
+thermally throttled 8 GB MacBook Air completed only d01 end-to-end;
+later partial runs on the same hardware produced additional
+contract-valid receipts (`d07`, `d08`), a correct abstention (`d09`),
+and abstentions with missing review flags (`d10`, `d11`). These
+per-case receipts are committed as historical run records in
+`evals/resource-extract/results-case-*.json`; see the record before
+quoting latency figures and re-run on an uncontended host before using
+a case score to compare models.
 
 **Updates for selection and evaluation harness:**
 
