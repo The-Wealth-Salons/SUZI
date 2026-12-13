@@ -195,6 +195,24 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it.each([
+    ["at or below 130%", "must not exceed 130%"],
+    ["at or below 130%", "no more than 130%"],
+    ["at or below 130%", "up to 130%"],
+    ["at or below 130%", "at most 130%"],
+    ["must not exceed 130%", "at or below 130%"],
+  ] as const)("credits equivalent upper-bound phrasing %s ↔ %s", (gold, claim) => {
+    expect(valueMatches(gold, claim, "eligibility_description")).toBe(true);
+  });
+
+  it.each([
+    ["above 130%", "at least 130%"],
+    ["18 or older", "at least 18 years"],
+    ["older than 60", "60 and older"],
+  ] as const)("credits equivalent lower-bound phrasing %s ↔ %s", (gold, claim) => {
+    expect(valueMatches(gold, claim, "eligibility_description")).toBe(true);
+  });
+
+  it.each([
     ["60 and older", "60 and younger"],
     ["18 or older", "18 or younger"],
   ] as const)("rejects reversed eligibility comparison %s vs %s", (gold, claim) => {

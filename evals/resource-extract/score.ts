@@ -29,6 +29,11 @@ function hasDirectionalBound(value: string): "lower" | "upper" | null {
   return null;
 }
 
+const numericMarkers = (value: string): string[] =>
+  (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) =>
+    String(Number(number)),
+  );
+
 /**
  * Numeric markers are compared before fuzzy prose. This deliberately
  * avoids inferring equivalent dates/times or accepting a different
@@ -40,8 +45,12 @@ export function valueMatches(
   field?: ResourceField,
   evidenceQuotes: readonly string[] = [],
 ): boolean {
-  const g = normalize(goldSubstring);
-  const c = normalize(claimValue);
+  // Strip :00 minute notation for hours fields so that "9 AM" and
+  // "9:00 AM" extract the same numeric markers. ":30" etc. are kept.
+  const rawGold = field === "hours" ? goldSubstring.replace(/:00\b/g, "") : goldSubstring;
+  const rawClaim = field === "hours" ? claimValue.replace(/:00\b/g, "") : claimValue;
+  const g = normalize(rawGold);
+  const c = normalize(rawClaim);
   if (g.length === 0 || c.length === 0) return false;
   if (
     field === "application_requirements" ||
@@ -72,10 +81,6 @@ export function valueMatches(
       // if a numeric component matches. We still keep rejections for
       // "free" vs "not free" / "no charge" vs "charge".
       if (field === "cost") {
-        const numericMarkers = (value: string): string[] =>
-          (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) =>
-            String(Number(number)),
-          );
         const costGold = numericMarkers(goldSubstring);
         const costClaim = numericMarkers(claimValue);
         if (!costGold.some((n) => costClaim.includes(n))) return false;
@@ -89,6 +94,16 @@ export function valueMatches(
     const goldBound = hasDirectionalBound(goldSubstring);
     const claimBound = hasDirectionalBound(claimValue);
     if (goldBound && claimBound && goldBound !== claimBound) return false;
+    // Same-direction bounds with matching numeric markers are semantically
+    // equivalent even when the surrounding prose differs (e.g., "at or below"
+    // ↔ "must not exceed"). Accept without requiring token overlap.
+    if (goldBound && claimBound && goldBound === claimBound) {
+      const goldNums = numericMarkers(goldSubstring);
+      const claimNums = numericMarkers(claimValue);
+      if (goldNums.length > 0 && JSON.stringify(goldNums) === JSON.stringify(claimNums)) {
+        return true;
+      }
+    }
   }
   if (field === "application_deadline") {
     // An evidenced early-closing condition can qualify a complete date.
@@ -102,10 +117,8 @@ export function valueMatches(
   if (field === "contact" && /^\d{10,15}$/.test(goldDigits)) {
     return goldDigits === claimValue.replace(/\D/g, "");
   }
-  const numericMarkers = (value: string): string[] =>
-    (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) => String(Number(number)));
-  const goldNumbers = numericMarkers(goldSubstring);
-  const claimNumbers = numericMarkers(claimValue);
+  const goldNumbers = numericMarkers(rawGold);
+  const claimNumbers = numericMarkers(rawClaim);
   // For cost, allow numeric matching per component so a mixed free/paid
   // claim ("No charge ...; follow-up sessions cost $25") can match the
   // "$25" gold component even though the wider claim contains negation.
