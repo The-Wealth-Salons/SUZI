@@ -13,6 +13,22 @@ const normalize = (s: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+function normalizeForComparison(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/a\.m\./g, "am")
+    .replace(/p\.m\./g, "pm");
+}
+
+function hasDirectionalBound(value: string): "lower" | "upper" | null {
+  const text = normalizeForComparison(value);
+  if (/\b(?:older|above|at least|or older|and older)\b/.test(text)) return "lower";
+  if (/\b(?:younger|below|at most|or younger|and younger|under)\b/.test(text)) return "upper";
+  if (/\b(?:not exceed|does not exceed|must not exceed|no more than|up to|at or below)\b/.test(text))
+    return "upper";
+  return null;
+}
+
 /**
  * Numeric markers are compared before fuzzy prose. This deliberately
  * avoids inferring equivalent dates/times or accepting a different
@@ -32,9 +48,47 @@ export function valueMatches(
     field === "eligibility_description" ||
     field === "cost"
   ) {
-    const hasNegativePolarity = (value: string) =>
-      /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(value);
-    if (hasNegativePolarity(g) !== hasNegativePolarity(c)) return false;
+    const polarity = (value: string) => {
+      const text = normalizeForComparison(value);
+      // Upper-bound phrases such as "not exceed" preserve the original
+      // meaning and should not trigger a polarity rejection.
+      const boundPhrase =
+        /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/.test(
+          text,
+        );
+      const negation =
+        boundPhrase ||
+        /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(text);
+      return { negation, boundPhrase };
+    };
+    const goldPol = polarity(goldSubstring);
+    const claimPol = polarity(claimValue);
+    // An upper-bound phrase ("not exceed", "at or below") semantically
+    // matches a plain non-bound value as long as there is no true flip.
+    if (goldPol.boundPhrase || claimPol.boundPhrase) {
+      // fall through to numeric/temporal checks
+    } else if (goldPol.negation !== claimPol.negation) {
+      // For cost, allow a mixed free/paid claim to match a paid gold value
+      // if a numeric component matches. We still keep rejections for
+      // "free" vs "not free" / "no charge" vs "charge".
+      if (field === "cost") {
+        const numericMarkers = (value: string): string[] =>
+          (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) =>
+            String(Number(number)),
+          );
+        const costGold = numericMarkers(goldSubstring);
+        const costClaim = numericMarkers(claimValue);
+        if (!costGold.some((n) => costClaim.includes(n))) return false;
+      } else {
+        return false;
+      }
+    }
+  }
+  // Reversed directional eligibility comparisons must not pass on token overlap.
+  if (field === "eligibility_description") {
+    const goldBound = hasDirectionalBound(goldSubstring);
+    const claimBound = hasDirectionalBound(claimValue);
+    if (goldBound && claimBound && goldBound !== claimBound) return false;
   }
   if (field === "application_deadline") {
     // An evidenced early-closing condition can qualify a complete date.
@@ -52,6 +106,16 @@ export function valueMatches(
     (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) => String(Number(number)));
   const goldNumbers = numericMarkers(goldSubstring);
   const claimNumbers = numericMarkers(claimValue);
+  // For cost, allow numeric matching per component so a mixed free/paid
+  // claim ("No charge ...; follow-up sessions cost $25") can match the
+  // "$25" gold component even though the wider claim contains negation.
+  if (field === "cost" && goldNumbers.length > 0) {
+    const matchesNumber = goldNumbers.some((goldNumber) => claimNumbers.includes(goldNumber));
+    if (!matchesNumber) return false;
+    // A numeric match is sufficient for cost; do not fall through to
+    // substring/token-overlap that could equate "$25" and "$2".
+    return true;
+  }
   if (
     (goldNumbers.length > 0 || field === "application_deadline") &&
     JSON.stringify(goldNumbers) !== JSON.stringify(claimNumbers)

@@ -165,6 +165,49 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it("credits a mixed free/paid cost claim when the paid component matches", () => {
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([
+        { field: "cost", value: "No charge for initial consultations; follow-up sessions cost $25" },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
+  it("credits equivalent eligibility bound phrasing", () => {
+    // Gold phrasing is "at or below 130%"; claim paraphrases as "must not exceed".
+    // Both express the same upper bound and the same numeric value.
+    const score = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must not exceed 130% of the federal poverty line",
+        },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
+  it.each([
+    ["60 and older", "60 and younger"],
+    ["18 or older", "18 or younger"],
+  ] as const)("rejects reversed eligibility comparison %s vs %s", (gold, claim) => {
+    const fixtureId = gold.includes("60") ? "d12-accessible-provider" : "d04-housing-voucher";
+    const score = scoreCase(
+      fixture(fixtureId),
+      accepted([{ field: "eligibility_description", value: claim }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("credits an evidenced early closure without crediting invented conditions or a different date", () => {
     const gold = fixture("d04-housing-voucher");
     const value = "January 26, 2027, or when 500 applications are received";
