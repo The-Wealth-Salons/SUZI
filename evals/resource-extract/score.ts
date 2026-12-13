@@ -27,7 +27,11 @@ export function valueMatches(
   const g = normalize(goldSubstring);
   const c = normalize(claimValue);
   if (g.length === 0 || c.length === 0) return false;
-  if (field === "application_requirements" || field === "eligibility_description") {
+  if (
+    field === "application_requirements" ||
+    field === "eligibility_description" ||
+    field === "cost"
+  ) {
     const hasNegativePolarity = (value: string) =>
       /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(value);
     if (hasNegativePolarity(g) !== hasNegativePolarity(c)) return false;

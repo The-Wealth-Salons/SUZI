@@ -132,6 +132,39 @@ describe("resource extraction evaluation scoring", () => {
     },
   );
 
+  it("counts the opposite cost 'not free' as spurious for a gold 'free' value", () => {
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "not free" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it("counts the opposite cost 'charge' as spurious for a gold 'no charge' value", () => {
+    const score = scoreCase(
+      fixture("d08-reported-experience"),
+      accepted([{ field: "cost", value: "charge" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it("still credits positive cost formulations and mixed free/paid costs", () => {
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([
+        { field: "cost", value: "free" },
+        { field: "cost", value: "$25 per session" },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(2);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
   it("credits an evidenced early closure without crediting invented conditions or a different date", () => {
     const gold = fixture("d04-housing-voucher");
     const value = "January 26, 2027, or when 500 applications are received";
