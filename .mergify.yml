@@ -47,9 +47,10 @@ merge_protections:
     success_conditions:
       - -conflict
 
-  - name: CI executed and green on this head
-    if:
-      - base = main
-      - -draft
-    success_conditions:
-      - check-success = @bpm-verify-poster/ci
+# CI PROTECTION REMOVED 2026-12-12 (Mergify/verify alignment batch, Lane 8):
+# the "CI executed and green on this head" protection waited on
+# @bpm-verify-poster/ci, which posts only on verify-enrolled repos;
+# this repo is not enrolled, so the check never posts and the protection
+# could never pass. It is re-added in the same change that completes this
+# repo's verify enrollment. Record: mergify-verify-alignment-2026-12-12.md
+# (fleet-ops / ymir-engineering-coordination records).
