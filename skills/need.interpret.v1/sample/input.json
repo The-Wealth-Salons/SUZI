@@ -1,0 +1,61 @@
+{
+  "contract_version": "1.0",
+  "evidence": [
+    {
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "I need help paying rent for my apartment in Springfield before Friday, December 18, 2026. The rent is $850 and I can pay $300, so I need help with the rest. I need a place I can reach by bus because I do not have a car. I need help this week because I could lose my apartment if I do not pay by Friday. Please contact me by phone in the evening. I prefer to speak in Spanish if someone is available."
+        }
+      ],
+      "content_sha256": "ec16f139acf2d0bd3cf1ca1101bec962b3bbfaf3d527dcbd1ab0c460b8e5285c",
+      "evidence_id": "ev-0001",
+      "language_hint": "en",
+      "provenance": {
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "community_form",
+        "contribution_ref": "suzi-synthetic:contribution/need-0001",
+        "handling_policy_ref": "suzi-synthetic:policy/synthetic-intake",
+        "origin_kind": "community_contribution",
+        "preparation": [],
+        "record_ref": "suzi-synthetic:record/need-0001",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "verification_state": "unreviewed"
+      },
+      "retrieved_at": "2026-12-10T12:00:00Z",
+      "source_kind": "community_submission",
+      "source_ref": "suzi-synthetic:source/stated-need-0001"
+    }
+  ],
+  "governance": {
+    "consent": {
+      "basis": "subject_consent",
+      "disclosed_use": "Interpret the stated need so a community navigator can find matching help."
+    },
+    "provider_ref": "suzi-synthetic:org/springfield-intake-desk",
+    "subject_refs": [
+      "suzi-synthetic:person/stated-need-author-0001"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/springfield-intake-desk",
+      "suzi-synthetic:team/community-navigators"
+    ]
+  },
+  "request_id": "example-req-need-0001",
+  "requested_fields": [
+    "need_summary",
+    "need_category",
+    "location_constraint",
+    "timing_constraint",
+    "cost_constraint",
+    "access_constraint",
+    "urgency_signal",
+    "quantity_or_scale",
+    "contact_preference",
+    "language_preference"
+  ],
+  "target": {
+    "mode": "new_candidate",
+    "name_hint": "Help paying rent in Springfield"
+  }
+}
