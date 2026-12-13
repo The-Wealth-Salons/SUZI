@@ -4,11 +4,11 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-13T18:29:45.678Z",
-  "speedGuardTokPerSec": 3.6220597929630625,
-  "latencyMs": 130,
+  "timestamp": "2026-12-13T20:52:47.147Z",
+  "speedGuardTokPerSec": 3.793963140924506,
+  "latencyMs": 120306,
   "status": "failed",
-  "failureCode": null,
+  "failureCode": "MODEL_UNAVAILABLE",
   "exitCode": 1,
   "testSuite": {
     "command": "npm test",
@@ -23,5 +23,12 @@
     "passed": true,
     "errors": []
   },
-  "result": null
+  "result": {
+    "status": "failed",
+    "error": {
+      "code": "MODEL_UNAVAILABLE"
+    }
+  },
+  "stderr": "error: interpretation failed with MODEL_UNAVAILABLE.\n",
+  "stdoutRaw": null
 }
