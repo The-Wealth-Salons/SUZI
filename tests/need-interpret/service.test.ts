@@ -216,4 +216,81 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     );
     expect(result.status).toBe("ok");
   });
+
+  it("rejects a decimal amount whose digit groups are swapped relative to the quote (P3 unordered-numeric gate)", async () => {
+    const text = "I need help with copay. The copay is $18.50 each visit.";
+    const output: NeedInterpretationOutput = {
+      contract_version: "1.0",
+      outcome: "interpreted",
+      abstention_reason: null,
+      claims: [
+        {
+          claim_id: "c1",
+          field: "need_summary",
+          value: "I need help with copay.",
+          assertion_kind: "source_statement",
+          evidence: [{ evidence_id: "ev1", block_id: "b1", quote: "I need help with copay." }],
+        },
+        {
+          claim_id: "c2",
+          field: "cost_constraint",
+          value: "copay is $50.18",
+          assertion_kind: "source_statement",
+          evidence: [
+            { evidence_id: "ev1", block_id: "b1", quote: "The copay is $18.50 each visit." },
+          ],
+        },
+      ],
+      unknown_fields: [],
+      conflicts: [],
+      review_flags: [],
+    };
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(output),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes an exact decimal amount that matches the quote (P3 decimal exact-match)", async () => {
+    const text = "I need help with copay. The copay is $18.50 each visit.";
+    const output: NeedInterpretationOutput = {
+      contract_version: "1.0",
+      outcome: "interpreted",
+      abstention_reason: null,
+      claims: [
+        {
+          claim_id: "c1",
+          field: "need_summary",
+          value: "I need help with copay.",
+          assertion_kind: "source_statement",
+          evidence: [{ evidence_id: "ev1", block_id: "b1", quote: "I need help with copay." }],
+        },
+        {
+          claim_id: "c2",
+          field: "cost_constraint",
+          value: "copay is $18.50",
+          assertion_kind: "source_statement",
+          evidence: [
+            { evidence_id: "ev1", block_id: "b1", quote: "The copay is $18.50 each visit." },
+          ],
+        },
+      ],
+      unknown_fields: [],
+      conflicts: [],
+      review_flags: [],
+    };
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(output),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
 });

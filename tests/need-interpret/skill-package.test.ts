@@ -127,4 +127,34 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status).toBe("failed");
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("rejects a decimal amount whose digit groups are swapped relative to the quote (P3 unordered-numeric gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    // c5's genuine value is "The rent is $850 and I can pay $300 …" with quote
+    // ending "… so I need help with the".  The quote contributes numeric tokens
+    // {850, 300}.  Tamper the value to "$300.850" so the old unordered-set
+    // check sees {300, 850} (both present) and passes, while the
+    // decimal-preservation fix keeps "300.850" as one token and correctly
+    // detects it is absent from the quote set.
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? {
+              ...claim,
+              value: "The rent is $300.850 and I can pay $300, so I need help with the rest.",
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
 });
