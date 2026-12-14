@@ -311,6 +311,9 @@
             "claim_integrity": {
               "const": "passed"
             },
+            "claim_values": {
+              "const": "passed"
+            },
             "evidence_quotes": {
               "const": "passed"
             },
@@ -333,7 +336,8 @@
             "evidence_references",
             "evidence_quotes",
             "field_coverage",
-            "claim_integrity"
+            "claim_integrity",
+            "claim_values"
           ],
           "type": "object"
         }

@@ -6,6 +6,7 @@ import {
   createMockAdapter as createSkillMockAdapter,
   createNeedInterpretationService as createSkillService,
 } from "../../skills/need.interpret.v1/src/tasks/need-interpret/index.js";
+import type { NeedInterpretationOutput } from "../../src/tasks/need-interpret/types.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKILL = join(ROOT, "skills", "need.interpret.v1");
@@ -80,5 +81,26 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     });
     const result = await service.execute(input);
     expect(result).toEqual(expected);
+  });
+
+  it("rejects a packaged model output that pairs a real quote with an unsupported value", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "The person is an undocumented immigrant" }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 });
