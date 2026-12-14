@@ -103,4 +103,28 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status).toBe("failed");
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("rejects a value that shares only one word token with the quote (P1 single-token gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    // c9's genuine value is "Spanish" with quote "in Spanish with my landlord".
+    // Tamper it to a longer assertion that still shares "spanish" but adds
+    // unsupported content words.
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "Spanish-speaking undocumented immigrant" }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
 });
