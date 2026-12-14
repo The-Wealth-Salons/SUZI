@@ -201,7 +201,8 @@
         "evidence_references": "passed",
         "evidence_quotes": "passed",
         "field_coverage": "passed",
-        "claim_integrity": "passed"
+        "claim_integrity": "passed",
+        "claim_values": "passed"
       }
     }
   }

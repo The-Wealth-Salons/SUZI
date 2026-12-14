@@ -251,6 +251,7 @@ export interface ExecutionReceipt {
     evidence_quotes: "passed";
     field_coverage: "passed";
     claim_integrity: "passed";
+    claim_values: "passed";
   };
 }
 
@@ -276,6 +277,7 @@ export const FAILURE_CODES = [
   "EVIDENCE_QUOTE_INVALID",
   "FIELD_COVERAGE_INVALID",
   "CLAIM_INTEGRITY_INVALID",
+  "CLAIM_VALUE_UNSUPPORTED",
   "MODEL_OUTPUT_TRUNCATED",
   "MODEL_REFUSAL",
   "MODEL_UNAVAILABLE",

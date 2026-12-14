@@ -143,7 +143,11 @@ async function run(
   for (const flag of output.review_flags) assertReferencesExist(blocks, flag.evidence);
   const claims: ResultClaim[] = output.claims.map((claim) => {
     assertNoRepeatedQuotes(claim.evidence);
-    return { ...claim, evidence: resolveRefs(claim.evidence) };
+    const resolvedEvidence = resolveRefs(claim.evidence);
+    if (!claimValueSupportedByEvidence(claim.value, resolvedEvidence, blocks)) {
+      throw new TaskFailure("CLAIM_VALUE_UNSUPPORTED");
+    }
+    return { ...claim, evidence: resolvedEvidence };
   });
   const reviewFlags: ResultReviewFlag[] = output.review_flags.map((flag) => ({
     code: flag.code,
@@ -191,6 +195,7 @@ async function run(
         evidence_quotes: "passed",
         field_coverage: "passed",
         claim_integrity: "passed",
+        claim_values: "passed",
       },
     },
   };
@@ -474,6 +479,57 @@ function checkFieldCoverage(
       throw new TaskFailure("FIELD_COVERAGE_INVALID");
     }
   }
+}
+
+/**
+ * Deterministic evidence-support gate for claim values.
+ *
+ * A claim's `value` must be traceable to its quoted evidence. The model is
+ * allowed to paraphrase, combine or shorten the quote (for example the sample
+ * need_category quote "help paying rent" supports the value "rent and housing
+ * help"), but it may not introduce words or concepts present only in a
+ * different part of the evidence. Requiring at least one content token
+ * (alphanumeric, length >= 3 after Unicode normalization and case folding)
+ * from the normalized value to appear as a whole token in at least one
+ * normalized quote rejects unsupported inferences while keeping valid
+ * paraphrases. This is a syntactic bound, not semantic entailment, but it
+ * closes the path where a genuine quote is paired with an arbitrary value
+ * such as an unstated sensitive attribute.
+ */
+function claimValueSupportedByEvidence(
+  value: string,
+  evidence: SpannedEvidenceReference[],
+  blocks: BlockIndex,
+): boolean {
+  const valueTokens = normalizeForValueSupport(value);
+  if (valueTokens.length === 0) return false;
+  const valueSet = new Set(valueTokens);
+  for (const ref of evidence) {
+    const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
+    if (blockText === undefined) continue;
+    const quoteTokens = normalizeForValueSupport(ref.quote);
+    for (const token of quoteTokens) {
+      if (valueSet.has(token)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Normalization for the value-support check. We reuse the same compatibility
+ * folding and case folding as target-label matching, but keep shorter tokens
+ * so that short paraphrases like value "Spanish" still pass. Tokens are
+ * filtered to length >= 3 to avoid stop-word-only values.
+ */
+function normalizeForValueSupport(text: string): string[] {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter((token) => token.length >= 3);
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {
