@@ -146,10 +146,39 @@ export function valueMatches(
     };
     const goldPol = polarity(goldSubstring);
     const claimPol = polarity(claimValue);
-    // An upper-bound phrase ("not exceed", "at or below") semantically
-    // matches a plain non-bound value as long as there is no true flip.
+    // An upper-bound phrase ("not exceed", "at or below") is intrinsically
+    // negated but semantically equivalent to a plain upper-bound claim.
+    // It must not mask an unrelated negation such as "are not eligible".
     if (goldPol.boundPhrase || claimPol.boundPhrase) {
-      // fall through to numeric/temporal checks
+      // If only the intrinsic bound negation differs, fall through to
+      // numeric/temporal checks. An independent negation ("not eligible")
+      // still represents a true polarity flip and should reject the claim.
+      if (goldPol.negation !== claimPol.negation) {
+        return false;
+      } else {
+        // Both sides are negated. The bound-phrase negation is intrinsic
+        // and acceptable, but an additional independent negation such as
+        // "are not eligible" still represents a true polarity flip.
+        const independentNegation = (value: string, boundPhrase: boolean) => {
+          if (!boundPhrase) {
+            return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(
+              normalizeForComparison(value),
+            );
+          }
+          // Strip the intrinsic bound phrase and see whether any negation
+          // remains outside it.
+          const stripped = normalizeForComparison(value)
+            .replace(
+              /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/g,
+              " ",
+            )
+            .trim();
+          return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(stripped);
+        };
+        const goldIndep = independentNegation(goldSubstring, goldPol.boundPhrase);
+        const claimIndep = independentNegation(claimValue, claimPol.boundPhrase);
+        if (goldIndep !== claimIndep) return false;
+      }
     } else if (goldPol.negation !== claimPol.negation) {
       // For cost, allow a mixed free/paid claim to match a paid gold value
       // if a numeric component matches. We still keep rejections for
@@ -212,7 +241,9 @@ export function valueMatches(
   // claim ("No charge ...; follow-up sessions cost $25") can match the
   // "$25" gold component even though the wider claim contains negation.
   // A matched number must not itself be negated: "No charge of $25" is not
-  // a $25 charge.
+  // a $25 charge. The matching number must also carry monetary meaning so
+  // that quantities of free items ("4 free meals") are not mistaken for
+  // prices ("$4").
   if (field === "cost" && goldNumbers.length > 0) {
     const matchIndex = claimNumbers.findIndex((claimNumber) =>
       goldNumbers.includes(claimNumber),
@@ -223,6 +254,16 @@ export function valueMatches(
     // an unambiguous paid component.
     const marker = claimNumbers[matchIndex]!;
     if (costNumberNegated(claimValue, marker)) return false;
+    // Require a monetary marker in the clause containing the number so that
+    // generic quantities are not treated as prices.
+    const text = normalizeForComparison(claimValue);
+    const clause = text
+      .split(/[;:,](?=\s|$)/)
+      .find((part) => part.includes(marker));
+    const monetary =
+      /\$/.test(clause ?? text) ||
+      /\b(?:charge|cost|fee|pay|price|payment)\b/.test(clause ?? text);
+    if (!monetary) return false;
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".
     return true;

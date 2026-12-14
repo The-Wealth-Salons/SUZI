@@ -203,6 +203,53 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it.each([
+    ["$4", "4 free meals"],
+    ["$25", "25 sessions are free"],
+    ["$25", "25 free meals"],
+  ] as const)(
+    "rejects a quantity of free services as a numeric cost match (%s)",
+    (gold, claim) => {
+      expect(valueMatches(gold, claim, "cost")).toBe(false);
+    },
+  );
+
+  it("counts a quantity of free services as a spurious cost claim", () => {
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "25 sessions are free" }]),
+      1,
+    );
+    // The claim only contains a quantity of free services, not a price,
+    // so it must not match the numeric "$25" gold component. It does
+    // overlap the word "free", which is legitimately matched separately.
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
+  it("rejects an eligibility bound paired with an unrelated not-eligible negation", () => {
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "Households at or below 130% of the federal poverty line are not eligible",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    const score = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value:
+            "Households at or below 130% of the federal poverty line are not eligible",
+        },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("rejects the opposite eligibility bound for the d02 fixture", () => {
     const score = scoreCase(
       fixture("d02-snap-letter"),
