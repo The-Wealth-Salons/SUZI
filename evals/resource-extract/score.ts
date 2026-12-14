@@ -35,6 +35,58 @@ const numericMarkers = (value: string): string[] =>
   );
 
 /**
+ * Unit markers for eligibility bounds. Used with directional bounds
+ * to reject "18 years" matching "18 months" while allowing equivalent
+ * attribute paraphrases ("old" / "of age").
+ */
+function eligibilityUnit(value: string): string | null {
+  const text = normalizeForComparison(value);
+  // Age
+  if (/\byears?\b/.test(text) && /\bold\b/.test(text)) return "years-old";
+  if (/\byears?\b/.test(text) && /\bof\s+age\b/.test(text)) return "years-old";
+  if (/\byears?\b/.test(text)) return "years";
+  if (/\bmonths?\b/.test(text)) return "months";
+  // Percentage of a named threshold
+  const pctThreshold = /\b\d+(?:\.\d+)?%\s*(?:of\s+the\s+)?(federal\s+poverty\s+line|state\s+median\s+income|area\s+median\s+income)\b/.exec(text);
+  if (pctThreshold) return pctThreshold[1]!.replace(/\s+/g, "-");
+  if (/\b\d+(?:\.\d+)?%\b/.test(text)) return "percent";
+  return null;
+}
+
+/**
+ * Infer the broad attribute family for a bound phrasing. Generic age bounds
+ * such as "18 or older" do not name a unit, but they still describe an age
+ * measured in years, so they must not be conflated with a months-based claim.
+ */
+function eligibilityUnitFamily(unit: string | null, value: string): string | null {
+  if (unit) return unit;
+  const text = normalizeForComparison(value);
+  if (/\b(?:older|younger|old|age|and\s+older|or\s+older)\b/.test(text)) {
+    return "years";
+  }
+  return null;
+}
+
+function eligibilityUnitsCompatible(
+  goldValue: string,
+  claimValue: string,
+): boolean {
+  const goldUnit = eligibilityUnit(goldValue);
+  const claimUnit = eligibilityUnit(claimValue);
+  if (goldUnit === null || claimUnit === null) {
+    // If one side is unit-less, infer its family so generic age bounds stay
+    // compatible with explicit year claims but do not match months/percent.
+    const goldFamily = eligibilityUnitFamily(goldUnit, goldValue);
+    const claimFamily = eligibilityUnitFamily(claimUnit, claimValue);
+    if (goldFamily && claimFamily) {
+      return goldFamily === claimFamily;
+    }
+    return true;
+  }
+  return goldUnit === claimUnit;
+}
+
+/**
  * Numeric markers are compared before fuzzy prose. This deliberately
  * avoids inferring equivalent dates/times or accepting a different
  * amount merely because the surrounding words are similar.
@@ -96,14 +148,29 @@ export function valueMatches(
     if (goldBound && claimBound && goldBound !== claimBound) return false;
     // Same-direction bounds with matching numeric markers are semantically
     // equivalent even when the surrounding prose differs (e.g., "at or below"
-    // ↔ "must not exceed"). Accept without requiring token overlap.
+    // ↔ "must not exceed"). Accept without requiring token overlap, but only
+    // if the underlying attribute/units are compatible (years stay years,
+    // a named poverty-line threshold stays the same threshold).
     if (goldBound && claimBound && goldBound === claimBound) {
       const goldNums = numericMarkers(goldSubstring);
       const claimNums = numericMarkers(claimValue);
-      if (goldNums.length > 0 && JSON.stringify(goldNums) === JSON.stringify(claimNums)) {
-        return true;
+      if (
+        goldNums.length > 0 &&
+        JSON.stringify(goldNums) === JSON.stringify(claimNums)
+      ) {
+        if (eligibilityUnitsCompatible(goldSubstring, claimValue)) {
+          return true;
+        }
       }
     }
+    // Eligibility claims with explicit, differing attributes or units must not
+    // be conflated, even when token overlap (or same direction + same numbers)
+    // would otherwise accept them. A unit is explicit when the text contains
+    // a named attribute beyond the bare number and bound phrase; generic
+    // age-bound phrasings such as "18 or older" still imply years and must not
+    // match a months-based claim, while "18 years" and "18 months" directly
+    // disagree.
+    if (!eligibilityUnitsCompatible(goldSubstring, claimValue)) return false;
   }
   if (field === "application_deadline") {
     // An evidenced early-closing condition can qualify a complete date.
@@ -122,9 +189,29 @@ export function valueMatches(
   // For cost, allow numeric matching per component so a mixed free/paid
   // claim ("No charge ...; follow-up sessions cost $25") can match the
   // "$25" gold component even though the wider claim contains negation.
+  // A matched number must not itself be negated: "No charge of $25" is not
+  // a $25 charge.
   if (field === "cost" && goldNumbers.length > 0) {
-    const matchesNumber = goldNumbers.some((goldNumber) => claimNumbers.includes(goldNumber));
-    if (!matchesNumber) return false;
+    const matchIndex = claimNumbers.findIndex((claimNumber) =>
+      goldNumbers.includes(claimNumber),
+    );
+    if (matchIndex === -1) return false;
+    // Find the matched digit sequence in the original claim and inspect
+    // the preceding words for a local negation (no, not, no charge of).
+    const normalizedClaim = normalizeForComparison(claimValue);
+    const marker = claimNumbers[matchIndex]!;
+    const markerIndex = normalizedClaim.indexOf(marker);
+    if (markerIndex >= 0) {
+      const before = normalizedClaim.slice(0, markerIndex);
+      // Look back up to 30 chars for a negation attached to the amount.
+      const localContext = before.slice(-30);
+      if (
+        /\b(?:no|not)\b/.test(localContext) &&
+        /\b(?:charge|cost|fee|pay)\b/.test(localContext)
+      ) {
+        return false;
+      }
+    }
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".
     return true;

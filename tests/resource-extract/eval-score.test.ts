@@ -177,6 +177,36 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it("rejects a negated numeric cost claim as a match", () => {
+    expect(
+      valueMatches("$25", "No charge of $25", "cost"),
+    ).toBe(false);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "No charge of $25" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it("rejects eligibility claims with mismatched explicit units", () => {
+    expect(
+      valueMatches(
+        "at least 18 years old",
+        "at least 18 months old",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    const score = scoreCase(
+      fixture("d04-housing-voucher"),
+      accepted([{ field: "eligibility_description", value: "at least 18 months old" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("credits equivalent eligibility bound phrasing", () => {
     // Gold phrasing is "at or below 130%"; claim paraphrases as "must not exceed".
     // Both express the same upper bound and the same numeric value.
