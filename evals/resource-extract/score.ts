@@ -41,9 +41,10 @@ const numericMarkers = (value: string): string[] =>
  */
 function eligibilityUnit(value: string): string | null {
   const text = normalizeForComparison(value);
-  // Age
-  if (/\byears?\b/.test(text) && /\bold\b/.test(text)) return "years-old";
-  if (/\byears?\b/.test(text) && /\bof\s+age\b/.test(text)) return "years-old";
+  // Age — all year-based claims map to the same unit regardless of
+  // whether they contain "years old", "years of age", or bare "years".
+  // The unit exists to distinguish years from months/percent, not to
+  // split year-based phrasings from each other.
   if (/\byears?\b/.test(text)) return "years";
   if (/\bmonths?\b/.test(text)) return "months";
   // Percentage of a named threshold

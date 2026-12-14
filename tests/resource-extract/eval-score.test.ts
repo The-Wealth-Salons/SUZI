@@ -238,6 +238,8 @@ describe("resource extraction evaluation scoring", () => {
     ["above 130%", "at least 130%"],
     ["18 or older", "at least 18 years"],
     ["older than 60", "60 and older"],
+    ["at least 18 years old", "must be 18 years or older"],
+    ["must be 18 years or older", "at least 18 years old"],
   ] as const)("credits equivalent lower-bound phrasing %s ↔ %s", (gold, claim) => {
     expect(valueMatches(gold, claim, "eligibility_description")).toBe(true);
   });
