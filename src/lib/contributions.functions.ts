@@ -11,12 +11,15 @@ export const getContributionAvailability = createServerFn({ method: "GET" }).han
 });
 
 export const submitContribution = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => {
+  .handler(async ({ data: input }): Promise<SubmitResult> => {
+    // Inline input validation
     const parsed = contributionSchema.safeParse(input);
-    if (!parsed.success) throw new Error("Please check the form and try again.");
-    return parsed.data;
-  })
-  .handler(async ({ data }): Promise<SubmitResult> => {
+    if (!parsed.success) {
+      throw new Error("Please check the form and try again.");
+    }
+
+    const data = parsed.data;
+
     // External SUZI Supabase ONLY. No Lovable Cloud fallback. Never log content.
     const { getExternalSuziClient } = await import("./external-suzi-supabase.server");
     const { persistContribution } = await import("./contributions.server");
