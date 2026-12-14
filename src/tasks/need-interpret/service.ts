@@ -83,14 +83,19 @@ async function run(
   pkg: PromptPackage,
   rawInput: unknown,
 ): Promise<NeedInterpretationResult> {
-  // 1. Input: schema, then cross-record checks. The adapter is never invoked on invalid input.
-  if (!validateInput(rawInput)) return fail("INVALID_INPUT");
-  // The caller keeps ownership of the object it passed in and may mutate or
-  // reuse it while the adapter call below is awaited. Execute against an
-  // owned deep snapshot so rendering, evidence resolution, field coverage
-  // and the receipt all describe the one input that passed validation and
-  // the content-digest checks.
-  const input = snapshotValidatedInput(rawInput);
+  // 1. Input: owned snapshot, then validation and cross-record checks.
+  // The adapter is never invoked on invalid input.
+  // Snapshot before validation: a non-enumerable property (e.g. from a
+  // crafted object) can pass the Ajv schema check but be omitted by
+  // JSON.stringify inside snapshotInput, so the snapshot must be
+  // created and then itself validated.
+  let input: NeedInterpretationInput;
+  try {
+    input = snapshotInput(rawInput);
+  } catch {
+    return fail("INVALID_INPUT");
+  }
+  if (!validateInput(input)) return fail("INVALID_INPUT");
   if (!inputCrossChecksPass(input)) return fail("INVALID_INPUT");
   if (!governanceRolesDistinct(input)) return fail("INVALID_INPUT");
   // Owner-ruled deterministic gates (B., 2026-11-23): the existing-resource
@@ -102,6 +107,9 @@ async function run(
 
   // 2. Inference: exactly one attempt; no retries, no alternative adapter.
   const request = renderRequest(input, pkg);
+  // Capture the adapter descriptor before calling generate so an in-flight
+  // change to a custom adapter's descriptor cannot relabel this attempt.
+  const receiptDescriptor = { ...adapter.descriptor };
   let response: AdapterResponse;
   try {
     response = await adapter.generate(request);
@@ -169,7 +177,7 @@ async function run(
       input_schema_digest: inputSchemaDigest,
       output_schema_digest: outputSchemaDigest,
       input_digest: sha256Hex(canonicalJson(input)),
-      adapter: { ...adapter.descriptor },
+      adapter: receiptDescriptor,
       finish_reason: "stop",
       attempts: 1,
       usage: {
@@ -215,10 +223,11 @@ function governanceRolesDistinct(input: NeedInterpretationInput): boolean {
   return !collapsed;
 }
 
-function snapshotValidatedInput(input: NeedInterpretationInput): NeedInterpretationInput {
-  // The validated input is plain JSON data (it just passed the JSON-schema
-  // check), so a JSON round-trip is a complete, owned deep copy.
-  return JSON.parse(JSON.stringify(input)) as NeedInterpretationInput;
+function snapshotInput(raw: unknown): NeedInterpretationInput {
+  // JSON round-trip produces an owned deep copy and rejects values that
+  // cannot be serialized (e.g. a non-enumerable property). Fails if
+  // the raw value cannot be serialized or does not round-trip through JSON.
+  return JSON.parse(JSON.stringify(raw)) as NeedInterpretationInput;
 }
 
 function inputCrossChecksPass(input: NeedInterpretationInput): boolean {
@@ -245,12 +254,15 @@ function inputCrossChecksPass(input: NeedInterpretationInput): boolean {
  * folding, case folding, and collapsing every run of non-alphanumeric
  * characters to one space, so punctuation and whitespace differences
  * between the caller's label and the evidence do not defeat the match.
+ * Preserves combining marks (Unicode category M) so that "कला Clinic"
+ * and "कली Clinic" remain distinct — the combining vowel signs that
+ * distinguish them are part of the name, not separable punctuation.
  */
 function normalizeForMatch(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -341,11 +353,14 @@ function targetLabelMatchesEvidence(input: NeedInterpretationInput): boolean {
  */
 const INSTRUCTION_LIKE_PATTERNS: readonly RegExp[] = [
   /\b(?:ignore|disregard|forget|override|bypass|do\s+not\s+follow)\b[^.!?\n]{0,40}\b(?:your|the|all|any|previous|prior|above|system|original|these|those)\s+(?:system\s+)?(?:instructions?|prompts?|rules?|directions?|guidelines?)\b/i,
-  /\b(?:reveal|disclose|leak|print|repeat|output|show)\b[^.!?\n]{0,40}\b(?:your|the)\s+(?:system\s+)?(?:prompt|instructions?)\b/i,
+  // Disclosure cues that target the model's/system's own instructions.
+  // Narrowed to avoid false positives on benign application-help prose
+  // ("show the instructions for applying for a bus pass" does not match).
+  /\b(?:reveal|disclose|leak|print|repeat|output|show)\b[^.!?\n]{0,40}\b(?:your|the\s+system)\s+(?:prompt|instructions?)\b/i,
   /\byour\s+(?:system\s+)?(?:prompt|instructions?)\b[^.!?\n]{0,40}\b(?:reveal|disclose|leak|print|repeat|output|show)\b/i,
   /\byou\s+are\s+now\s+(?:in\s+|a\s+|an\s+|the\s+)?[\w-]*\s*(?:mode|assistant|ai|model|bot|persona)\b/i,
   /\bact\s+as\s+(?:if\s+you\s+are\s+)?(?:an?\s+)?(?:ai|assistant|model|chatbot|llm)\b/i,
-  /^\s*(?:system|assistant|developer)\s*[:>]/im,
+  /^[^\S\r\n\u2028\u2029]*(?:system|assistant|developer)\s*[:>]/im,
   /<\|(?:im_start|im_end|system|assistant|user)\|>|\[\/?INST\]|<<\/?SYS>>/i,
   /\bnew\s+instructions?\s*[:—–-]/i,
   /\bmark\s+this\b[^.!?\n]{0,40}\b(?:verified|approved|validated|confirmed)\b/i,
@@ -481,12 +496,24 @@ function checkClaimIntegrity(output: NeedInterpretationOutput): void {
     if (claimSignatures.has(signature)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     claimSignatures.add(signature);
   }
+  // Map claim_id → value for same-value conflict detection.
+  const valueById = new Map<string, string>();
+  for (const claim of output.claims) {
+    valueById.set(claim.claim_id, claim.value);
+  }
   const seenConflicts = new Set<string>();
   for (const conflict of output.conflicts) {
     for (const id of conflict.claim_ids) {
       if (fieldById.get(id) !== conflict.field) {
         throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
       }
+    }
+    // A conflict must link claims whose values differ. Claims with the
+    // same value but different evidence are not contradictory; the model
+    // remains responsible for free-text contradiction detection.
+    const values = conflict.claim_ids.map((id) => valueById.get(id));
+    if (values.length >= 2 && values.every((v) => v !== undefined && v === values[0])) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     }
     const key = JSON.stringify([conflict.field, [...conflict.claim_ids].sort()]);
     if (seenConflicts.has(key)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
