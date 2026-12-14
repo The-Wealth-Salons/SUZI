@@ -88,7 +88,7 @@ async function main(): Promise<number> {
   }
   const adapter = buildAdapter(values.adapter);
   const input = readJsonFile(values.input ?? DEFAULT_INPUT, "input file");
-  const service = createNeedInterpretationService({ adapter, validationEnabled: true });
+  const service = createNeedInterpretationService({ adapter });
   const result = await service.execute(input);
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (result.status === "failed") {
