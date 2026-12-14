@@ -68,6 +68,24 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
   return null;
 }
 
+/**
+ * Determine whether every clause containing a specific numeric cost amount
+ * negates that amount. Splits the claim by clause delimiters so that
+ * negation in an unrelated free-service clause does not invalidate a
+ * supported paid component.
+ */
+function costNumberNegated(claimValue: string, marker: string): boolean {
+  const text = normalizeForComparison(claimValue);
+  const clauses = text.split(/[;:,](?=\s|$)/);
+  const clausesWithMarker = clauses.filter((clause) => clause.includes(marker));
+  if (clausesWithMarker.length === 0) return false;
+  return clausesWithMarker.every(
+    (clause) =>
+      /\b(?:no|not)\b/.test(clause) &&
+      /\b(?:charge|cost|fee|pay)\b/.test(clause),
+  );
+}
+
 function eligibilityUnitsCompatible(
   goldValue: string,
   claimValue: string,
@@ -197,22 +215,11 @@ export function valueMatches(
       goldNumbers.includes(claimNumber),
     );
     if (matchIndex === -1) return false;
-    // Find the matched digit sequence in the original claim and inspect
-    // the preceding words for a local negation (no, not, no charge of).
-    const normalizedClaim = normalizeForComparison(claimValue);
+    // Determine polarity within the clause containing the matched amount so
+    // that a negation from a separate free-service clause does not invalidate
+    // an unambiguous paid component.
     const marker = claimNumbers[matchIndex]!;
-    const markerIndex = normalizedClaim.indexOf(marker);
-    if (markerIndex >= 0) {
-      const before = normalizedClaim.slice(0, markerIndex);
-      // Look back up to 30 chars for a negation attached to the amount.
-      const localContext = before.slice(-30);
-      if (
-        /\b(?:no|not)\b/.test(localContext) &&
-        /\b(?:charge|cost|fee|pay)\b/.test(localContext)
-      ) {
-        return false;
-      }
-    }
+    if (costNumberNegated(claimValue, marker)) return false;
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".
     return true;

@@ -190,6 +190,34 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(1);
   });
 
+  it("accepts a paid cost component in a separate clause from a free-service clause", () => {
+    expect(
+      valueMatches("$25", "No charge; coaching costs $25", "cost"),
+    ).toBe(true);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "No charge; coaching costs $25" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
+  it("rejects the opposite eligibility bound for the d02 fixture", () => {
+    const score = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be above 130% of the federal poverty line",
+        },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("rejects eligibility claims with mismatched explicit units", () => {
     expect(
       valueMatches(

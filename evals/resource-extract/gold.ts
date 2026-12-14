@@ -105,7 +105,7 @@ export const GOLD_CASES: GoldCase[] = [
     expect: {
       claims: {
         name: ["Supplemental Nutrition Assistance Program"],
-        eligibility_description: ["130% of the federal poverty line"],
+        eligibility_description: ["at or below 130% of the federal poverty line"],
         application_deadline: ["March 31, 2027"],
         application_requirements: ["photo ID", "proof of address", "pay stubs"],
         contact: ["555-010-7788"],
