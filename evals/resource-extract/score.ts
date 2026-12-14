@@ -34,6 +34,9 @@ const numericMarkers = (value: string): string[] =>
     String(Number(number)),
   );
 
+const arraysEqual = <T>(a: T[], b: T[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 /**
  * Unit markers for eligibility bounds. Used with directional bounds
  * to reject "18 years" matching "18 months" while allowing equivalent
@@ -175,7 +178,7 @@ export function valueMatches(
       const claimNums = numericMarkers(claimValue);
       if (
         goldNums.length > 0 &&
-        JSON.stringify(goldNums) === JSON.stringify(claimNums)
+        arraysEqual(goldNums, claimNums)
       ) {
         if (eligibilityUnitsCompatible(goldSubstring, claimValue)) {
           return true;
@@ -226,7 +229,7 @@ export function valueMatches(
   }
   if (
     (goldNumbers.length > 0 || field === "application_deadline") &&
-    JSON.stringify(goldNumbers) !== JSON.stringify(claimNumbers)
+    !arraysEqual(goldNumbers, claimNumbers)
   ) {
     return false;
   }
@@ -241,7 +244,7 @@ export function valueMatches(
       ) ?? [];
   if (
     goldNumbers.length > 0 &&
-    JSON.stringify(temporalMarkers(goldSubstring)) !== JSON.stringify(temporalMarkers(claimValue))
+    !arraysEqual(temporalMarkers(goldSubstring), temporalMarkers(claimValue))
   ) {
     return false;
   }

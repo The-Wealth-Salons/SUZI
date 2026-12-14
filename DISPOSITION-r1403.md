@@ -1,8 +1,8 @@
 # DISPOSITION-ON-FIX — r-1403 review threads (PR #18)
 
-**Head:** 057a12bd8ed2802d53ec48fa4dce2ff42a654bb4
+**Head:** a0a625e81a167e8f4b32c87b8fe16c08103ffb22
 **Branch:** ymir/pinq-model-selection-2026-12-05
-**Date:** 2026-12-13
+**Date:** 2026-12-14
 
 The r-1403 swarm fix lane was dispatched to disposition the three remaining
 live review threads on PR #18 (all from bpm-goose-writer) and to dismiss the
@@ -197,12 +197,74 @@ its fixing commit with evidence below.
 
 ---
 
+## Follow-on threads at a8877ac (pre-a0a625e)
+
+Two additional reviewer findings landed on the a8877ac head and were
+addressed by commits a8877ac and a0a625e before the final approving review.
+
+### Thread 4 — Preserve polarity for the numeric cost component
+
+**Thread ID:** PRRT_kwDOVcqe487DcfWg (comment dbId=4909944935)
+**Path:** `evals/resource-extract/score.ts`, line 225
+**Review author:** bpm-goose-writer
+
+**Disposition:** Code defect — confirmed.
+
+**Adjudication:** Fixed.
+
+**Head:** `a0a625e81a167e8f4b32c87b8fe16c08103ffb22`
+
+**Finding:** The cost-matching branch returned `true` whenever any gold
+number occurred anywhere in the claim, including when the charge itself
+was negated. Executing
+`valueMatches("$25", "No charge of $25", "cost")` returned `true`, awarding
+recall for a claim that denied the expected charge.
+
+**Evidence:**
+- Direct Bun execution at head a0a625e:
+  `valueMatches("$25", "No charge of $25", "cost")` → `false`
+  `valueMatches("$25", "No charge; coaching costs $25", "cost")` → `true`
+- Test suite passes `rejects a negated numeric cost claim as a match` and
+  `accepts a paid cost component in a separate clause from a free-service clause`.
+
+**Resolution:** ✅ FIXED in a0a625e.
+
+### Thread 5 — Do not accept equal bound numbers without checking what they measure
+
+**Thread ID:** PRRT_kwDOVcqe487DcfWg (comment dbId=4909944941)
+**Path:** `evals/resource-extract/score.ts`, line 104
+**Review author:** bpm-goose-writer
+
+**Disposition:** Code defect — confirmed.
+
+**Adjudication:** Fixed.
+
+**Head:** `a8877ac89bcd529907c3839a41aaa31b37777be8`
+
+**Finding:** Same-direction eligibility bounds with identical numbers were
+accepted without verifying that the underlying unit/attribute matched.
+Executing `valueMatches("at least 18 years old", "at least 18 months old",
+"eligibility_description")` returned `true`, conflating year-based and
+month-based eligible populations.
+
+**Evidence:**
+- Direct Bun execution at head a0a625e:
+  `valueMatches("at least 18 years old", "at least 18 months old", "eligibility_description")` → `false`
+  `valueMatches("at or below 130% of the federal poverty line", "at or below 130 years old", "eligibility_description")` → `false`
+- Test suite passes `rejects eligibility claims with mismatched explicit units`.
+
+**Resolution:** ✅ FIXED in a8877ac.
+
+---
+
 ## Verification summary
 
 | Check | Result |
 |-------|--------|
-| `bun test tests/resource-extract/eval-score.test.ts` | 41/41 pass |
-| `python3 json.load()` all 24 eval JSON files | All valid |
-| All 3 live thread reproductions | All return correct values |
-| All 4 CHANGES_REQUESTED review findings | All addressed by subsequent commits |
+| `bun test tests/resource-extract/eval-score.test.ts` | 47/47 pass |
+| `bun test tests/resource-extract/` | 216/216 pass |
+| `bun run typecheck` | Clean |
+| `python3 json.load()` all eval JSON files | All valid |
+| All named thread reproductions | All return correct values |
+| All CHANGES_REQUESTED review findings | All addressed by subsequent commits |
 | Remaining live threads | 0 |
