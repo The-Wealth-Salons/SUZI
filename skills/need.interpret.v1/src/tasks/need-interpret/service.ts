@@ -511,8 +511,8 @@ function claimValueSupportedByEvidence(
     }
   }
 
-  // Classify value tokens into numeric (all digits) and word tokens.
-  const numericRE = /^\d+$/;
+  // Classify value tokens into numeric (integer or decimal) and word tokens.
+  const numericRE = /^\d+(\.\d+)?$/;
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
@@ -541,18 +541,24 @@ function claimValueSupportedByEvidence(
  * Normalization for the value-support check. Unicode NFKC normalization,
  * case folding, and tokenisation on non-word boundaries. Numeric tokens
  * (pure digits) are kept regardless of length so that short amounts like
- * "18" or "50" are not dropped. Other tokens shorter than three characters
- * are removed to avoid stop-word-only matches.
+ * "18" or "50" are not dropped. Decimal numbers (e.g. "50.18") are kept
+ * as a single token so that swapping digit groups (e.g. value "50.18"
+ * vs quote "18.50") is detected as a mismatch rather than an unordered
+ * overlap. Other tokens shorter than three characters are removed to
+ * avoid stop-word-only matches.
  */
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    // Protect decimal dots so "50.18" stays as one token.
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000]+/gu, " ")
+    .replace(/\u0000/g, ".")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => /^\d+$/.test(token) || token.length >= 3);
+    .filter((token) => /^\d+(\.\d+)?$/.test(token) || token.length >= 3);
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {
