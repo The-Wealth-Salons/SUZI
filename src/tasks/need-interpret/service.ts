@@ -203,11 +203,14 @@ async function run(
   if (!validateResultData(data)) return fail("OUTPUT_SCHEMA_INVALID");
   if (data.outcome === "abstained") {
     // abstention_reason is non-null here: checked before the envelope is built.
-    return { status: "abstained", reason: data.abstention_reason as NonNullable<typeof data.abstention_reason>, data };
+    return {
+      status: "abstained",
+      reason: data.abstention_reason as NonNullable<typeof data.abstention_reason>,
+      data,
+    };
   }
   return { status: "ok", data };
 }
-
 
 /**
  * Governance gate: the three governance roles must stay distinct. The
@@ -411,10 +414,7 @@ type BlockIndex = Map<string, Map<string, string>>;
 function indexBlocks(input: NeedInterpretationInput): BlockIndex {
   const index: BlockIndex = new Map();
   for (const source of input.evidence) {
-    index.set(
-      source.evidence_id,
-      new Map(source.blocks.map((b) => [b.block_id, b.text])),
-    );
+    index.set(source.evidence_id, new Map(source.blocks.map((b) => [b.block_id, b.text])));
   }
   return index;
 }
@@ -449,10 +449,7 @@ function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEviden
   };
 }
 
-function checkFieldCoverage(
-  requested: NeedField[],
-  output: NeedInterpretationOutput,
-): void {
+function checkFieldCoverage(requested: NeedField[], output: NeedInterpretationOutput): void {
   const requestedSet = new Set<NeedField>(requested);
   const claimed = new Set<NeedField>();
   for (const claim of output.claims) {
