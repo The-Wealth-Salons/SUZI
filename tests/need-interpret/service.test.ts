@@ -142,7 +142,7 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     const text = "I need help paying rent. I prefer to speak in Spanish.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "Spanish preference", "I prefer to speak in Spanish."),
+        claimOutput("language_preference", "speak Spanish", "I prefer to speak in Spanish."),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
@@ -150,6 +150,24 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
     expect(result.data.receipt.validation.claim_values).toBe("passed");
+  });
+
+  it("rejects a two-word value where only one token overlaps (P1 two-token bypass)", async () => {
+    const text =
+      "I need help paying rent. I prefer to speak in Spanish if someone is available.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "language_preference",
+          "Spanish undocumented",
+          "I prefer to speak in Spanish if someone is available.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
   it("rejects a value whose only token overlap is a shared word like Spanish (P1 single-token gate)", async () => {

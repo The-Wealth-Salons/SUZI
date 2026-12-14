@@ -521,15 +521,20 @@ function claimValueSupportedByEvidence(
     if (!allQuoteTokens.has(num)) return false;
   }
 
-  // For word tokens require a majority (≥ 50 %, ceiling) to overlap so a
+  // For word tokens require a majority (≥ 50 %, ceiling) with a floor
+  // of two matches whenever there are two or more word tokens, so a
   // single shared word like "Spanish" cannot carry a full unsupported
-  // assertion (e.g. "Spanish-speaking undocumented immigrant").
+  // assertion even when the value has only two tokens
+  // (e.g. "Spanish undocumented" against a quote that has only "Spanish").
   if (valueWords.length > 0) {
     let matches = 0;
     for (const word of valueWords) {
       if (allQuoteTokens.has(word)) matches++;
     }
-    const threshold = Math.ceil(valueWords.length * 0.5);
+    const threshold =
+      valueWords.length >= 2
+        ? Math.max(2, Math.ceil(valueWords.length * 0.5))
+        : Math.ceil(valueWords.length * 0.5);
     if (matches < threshold) return false;
   }
 

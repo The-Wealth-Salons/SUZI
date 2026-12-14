@@ -104,6 +104,31 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
+  it("rejects a two-word value where only one token overlaps (P1 two-token bypass)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    // c9's genuine value is "I prefer to speak in Spanish …" with quote ending
+    // "… in Spanish if someone is available."  Tamper it to "Spanish undocumented"
+    // — two word tokens, only one ("spanish") overlaps.  Without the floor-2
+    // gate this would pass at 50 % with ceil(2 × 0.5) = 1 match.
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "Spanish undocumented" }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
   it("rejects a value that shares only one word token with the quote (P1 single-token gate)", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const base: NeedInterpretationOutput = JSON.parse(
