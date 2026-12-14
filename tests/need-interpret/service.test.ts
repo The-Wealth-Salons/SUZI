@@ -151,4 +151,69 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     if (result.status !== "ok") return;
     expect(result.data.receipt.validation.claim_values).toBe("passed");
   });
+
+  it("rejects a value whose only token overlap is a shared word like Spanish (P1 single-token gate)", async () => {
+    const text =
+      "I need help paying rent. I prefer to speak in Spanish if someone is available.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "language_preference",
+          "Spanish-speaking undocumented immigrant",
+          "I prefer to speak in Spanish if someone is available.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a changed amount that shares non-numeric tokens with the quote (P1 numeric gate)", async () => {
+    const text = "I need help paying rent. The rent is $850 and my income is $300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "cost_constraint",
+          "The rent is $9999",
+          "The rent is $850 and my income is $300.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes a short numeric value that exactly matches the quote (P2 short-literal gate)", async () => {
+    const text = "I need help paying rent. I have 3 children.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("quantity_or_scale", "3 children", "I have 3 children"),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "quantity_or_scale"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes a short dollar-amount value that exactly matches the quote (P2 short-literal gate)", async () => {
+    const text = "I need help paying rent. The copay is $50 each visit.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "copay is $50", "The copay is $50 each visit."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
 });

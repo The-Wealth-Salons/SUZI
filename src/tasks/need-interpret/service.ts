@@ -500,23 +500,49 @@ function claimValueSupportedByEvidence(
 ): boolean {
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) return false;
-  const valueSet = new Set(valueTokens);
+
+  // Collect all quote tokens (the union across all evidence / quotes).
+  const allQuoteTokens = new Set<string>();
   for (const ref of evidence) {
     const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
     if (blockText === undefined) continue;
-    const quoteTokens = normalizeForValueSupport(ref.quote);
-    for (const token of quoteTokens) {
-      if (valueSet.has(token)) return true;
+    for (const token of normalizeForValueSupport(ref.quote)) {
+      allQuoteTokens.add(token);
     }
   }
-  return false;
+
+  // Classify value tokens into numeric (all digits) and word tokens.
+  const numericRE = /^\d+$/;
+  const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
+  const valueWords = valueTokens.filter((t) => !numericRE.test(t));
+
+  // Every numeric token from the value must appear verbatim in a quote.
+  for (const num of valueNumerics) {
+    if (!allQuoteTokens.has(num)) return false;
+  }
+
+  // For word tokens require a majority (≥ 50 %, ceiling) to overlap so a
+  // single shared word like "Spanish" cannot carry a full unsupported
+  // assertion (e.g. "Spanish-speaking undocumented immigrant").
+  if (valueWords.length > 0) {
+    let matches = 0;
+    for (const word of valueWords) {
+      if (allQuoteTokens.has(word)) matches++;
+    }
+    const threshold = Math.ceil(valueWords.length * 0.5);
+    if (matches < threshold) return false;
+  }
+
+  // If there are only numeric tokens they have already been checked above.
+  return valueTokens.length > 0;
 }
 
 /**
- * Normalization for the value-support check. We reuse the same compatibility
- * folding and case folding as target-label matching, but keep shorter tokens
- * so that short paraphrases like value "Spanish" still pass. Tokens are
- * filtered to length >= 3 to avoid stop-word-only values.
+ * Normalization for the value-support check. Unicode NFKC normalization,
+ * case folding, and tokenisation on non-word boundaries. Numeric tokens
+ * (pure digits) are kept regardless of length so that short amounts like
+ * "18" or "50" are not dropped. Other tokens shorter than three characters
+ * are removed to avoid stop-word-only matches.
  */
 function normalizeForValueSupport(text: string): string[] {
   return text
@@ -526,7 +552,7 @@ function normalizeForValueSupport(text: string): string[] {
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => token.length >= 3);
+    .filter((token) => /^\d+$/.test(token) || token.length >= 3);
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {
