@@ -10,8 +10,8 @@ export const getContributionAvailability = createServerFn({ method: "GET" }).han
   return { available: getExternalSuziStatus(process.env).state === "ready" };
 });
 
-export const submitContribution = createServerFn({ method: "POST" })
-  .handler(async ({ data: input }): Promise<SubmitResult> => {
+export const submitContribution = createServerFn({ method: "POST" }).handler(
+  async ({ data: input }): Promise<SubmitResult> => {
     // Inline input validation
     const parsed = contributionSchema.safeParse(input);
     if (!parsed.success) {
@@ -25,9 +25,18 @@ export const submitContribution = createServerFn({ method: "POST" })
     const { persistContribution } = await import("./contributions.server");
     const db = await getExternalSuziClient(process.env);
     if (!db) return persistContribution(null, data, "");
-    const ip = getRequestHeader("cf-connecting-ip") || getRequestHeader("x-forwarded-for")?.split(",")[0] || "unknown";
+    const ip =
+      getRequestHeader("cf-connecting-ip") ||
+      getRequestHeader("x-forwarded-for")?.split(",")[0] ||
+      "unknown";
     const day = new Date().toISOString().slice(0, 10);
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`suzi:${day}:${ip}`));
-    const hash = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const buf = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`suzi:${day}:${ip}`),
+    );
+    const hash = Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
     return persistContribution(db, data, hash);
-  });
+  },
+);

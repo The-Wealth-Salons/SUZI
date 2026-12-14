@@ -1,12 +1,9 @@
 import type { QuoteSpan } from "./types.js";
 
-const LONE_SURROGATE =
-  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 export type QuoteResolution =
-  | { kind: "resolved"; span: QuoteSpan }
-  | { kind: "not_found" }
-  | { kind: "ambiguous" };
+  { kind: "resolved"; span: QuoteSpan } | { kind: "not_found" } | { kind: "ambiguous" };
 
 /**
  * Resolve a verbatim quotation to a UTF-16 code-unit span (exclusive end)

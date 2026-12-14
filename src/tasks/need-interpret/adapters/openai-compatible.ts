@@ -112,10 +112,7 @@ export function openAICompatibleConfigFromEnv(
 ): OpenAICompatibleAdapterConfig {
   const baseUrl = env[MODEL_ENV.baseUrl]?.trim();
   const model = env[MODEL_ENV.model]?.trim();
-  const missing = [
-    ...(baseUrl ? [] : [MODEL_ENV.baseUrl]),
-    ...(model ? [] : [MODEL_ENV.model]),
-  ];
+  const missing = [...(baseUrl ? [] : [MODEL_ENV.baseUrl]), ...(model ? [] : [MODEL_ENV.model])];
   if (!baseUrl || !model) {
     throw new ModelConfigurationError(
       `Model is not configured: set ${missing.join(" and ")}. There is no automatic fallback.`,
@@ -282,7 +279,10 @@ function parseChatCompletion(body: unknown): AdapterResponse {
   const refusal = m["refusal"];
   const content = m["content"];
   let finishReason: FinishReason;
-  if ((typeof refusal === "string" && refusal.length > 0) || c["finish_reason"] === "content_filter") {
+  if (
+    (typeof refusal === "string" && refusal.length > 0) ||
+    c["finish_reason"] === "content_filter"
+  ) {
     finishReason = "refusal";
   } else if (c["finish_reason"] === "length") {
     finishReason = "length";

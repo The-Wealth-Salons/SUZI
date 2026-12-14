@@ -103,10 +103,7 @@ export interface RenderedExtractionRequest {
   task: "need.interpret.v1";
   prompt_package: string;
   renderer: string;
-  messages: [
-    { role: "system"; content: string },
-    { role: "user"; content: string },
-  ];
+  messages: [{ role: "system"; content: string }, { role: "user"; content: string }];
   response_format: {
     type: "json_schema";
     name: "need_interpret_v1_output";
@@ -139,12 +136,8 @@ export function renderRequest(
     untrusted_evidence: input.evidence.map((source) => ({
       evidence_id: source.evidence_id,
       source_kind: source.source_kind,
-      ...(source.language_hint !== undefined
-        ? { language_hint: source.language_hint }
-        : {}),
-      ...(source.published_at !== undefined
-        ? { published_at: source.published_at }
-        : {}),
+      ...(source.language_hint !== undefined ? { language_hint: source.language_hint } : {}),
+      ...(source.published_at !== undefined ? { published_at: source.published_at } : {}),
       blocks: source.blocks.map((b) => ({ block_id: b.block_id, text: b.text })),
     })),
   };

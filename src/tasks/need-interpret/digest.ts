@@ -13,9 +13,7 @@ export function sha256Hex(data: string | Uint8Array): string {
  * Block order is significant. No Unicode normalization is applied, so the
  * digest covers the exact text the model sees and quotes are checked against.
  */
-export function computeEvidenceContentSha256(
-  blocks: readonly EvidenceBlock[],
-): string {
+export function computeEvidenceContentSha256(blocks: readonly EvidenceBlock[]): string {
   const canonical = JSON.stringify(blocks.map((b) => [b.block_id, b.text]));
   return sha256Hex(Buffer.from(canonical, "utf8"));
 }
@@ -31,8 +29,8 @@ export function canonicalJson(value: unknown): string {
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(
-      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
     );
     // Preserve every JSON key, including __proto__, as an own data property.
     const out: Record<string, unknown> = Object.create(null);

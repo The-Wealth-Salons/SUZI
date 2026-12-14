@@ -12,10 +12,7 @@ import type {
 
 const addFormats = addFormatsModule["default"];
 
-const CONTRACT_DIR = new URL(
-  "../../../contracts/tasks/need.interpret.v1/",
-  import.meta.url,
-);
+const CONTRACT_DIR = new URL("../../../contracts/tasks/need.interpret.v1/", import.meta.url);
 
 function loadSchema(name: string): Record<string, unknown> {
   const text = readFileSync(fileURLToPath(new URL(name, CONTRACT_DIR)), "utf8");
