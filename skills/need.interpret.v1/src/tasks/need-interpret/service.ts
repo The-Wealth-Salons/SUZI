@@ -522,10 +522,10 @@ function claimValueSupportedByEvidence(
   }
 
   // For word tokens require a majority (≥ 50 %, ceiling) with a floor
-  // of two matches whenever there are two or more word tokens, so a
-  // single shared word like "Spanish" cannot carry a full unsupported
-  // assertion even when the value has only two tokens
-  // (e.g. "Spanish undocumented" against a quote that has only "Spanish").
+  // of two matches whenever there are two or more word tokens. This implements
+  // the floor-2 word-token match policy (PR #30 discussion). For example, a
+  // single shared word like "Spanish" cannot validate unsupported phrases like
+  // "Spanish undocumented immigrant" when the quote contains only "Spanish."
   if (valueWords.length > 0) {
     let matches = 0;
     for (const word of valueWords) {
