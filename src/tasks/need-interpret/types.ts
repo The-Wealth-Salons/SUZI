@@ -78,12 +78,7 @@ export interface Provenance {
     | "community_form"
     | "manual_entry"
     | "documented_contact";
-  verification_state:
-    | "unreviewed"
-    | "partially_verified"
-    | "verified"
-    | "disputed"
-    | "rejected";
+  verification_state: "unreviewed" | "partially_verified" | "verified" | "disputed" | "rejected";
   verification_event_ref?: string;
   rights_record_ref: string;
   handling_policy_ref: string;
@@ -136,11 +131,7 @@ export interface Governance {
   subject_refs: string[];
   viewer_refs: string[];
   consent: {
-    basis:
-      | "public_document"
-      | "provider_consent"
-      | "subject_consent"
-      | "organizational_authority";
+    basis: "public_document" | "provider_consent" | "subject_consent" | "organizational_authority";
     disclosed_use: string;
     recorded_at?: string;
   };
@@ -233,11 +224,11 @@ export interface ResultReviewFlag {
 
 export interface AdapterDescriptor {
   /** Stable adapter implementation id, e.g. "openai-compatible-chat@1". */
-  adapter_id: string;
+  readonly adapter_id: string;
   /** Pinned model reference the adapter is configured for (or a MOCK label). */
-  model_ref: string;
+  readonly model_ref: string;
   /** True only for canned, non-inference adapters. */
-  mock: boolean;
+  readonly mock: boolean;
 }
 
 export interface ExecutionReceipt {

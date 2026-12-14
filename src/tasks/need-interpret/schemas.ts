@@ -50,5 +50,27 @@ export const validateInput: ValidateFunction<NeedInterpretationInput> =
   ajv.compile<NeedInterpretationInput>(inputSchema);
 export const validateOutput: ValidateFunction<NeedInterpretationOutput> =
   ajv.compile<NeedInterpretationOutput>(outputSchema);
-export const validateResultData: ValidateFunction<NeedInterpretationResultData> =
+const validateResultDataSchema: ValidateFunction<NeedInterpretationResultData> =
   ajv.compile<NeedInterpretationResultData>(resultSchema);
+
+/**
+ * Validates result data against the JSON schema AND enforces semantic
+ * checks the schema cannot express: each spanned reference must have
+ * span.end - span.start equal to the UTF-16 length of its quote.
+ * Callers that revalidate stored or external results get the same check.
+ */
+export function validateResultData(data: unknown): data is NeedInterpretationResultData {
+  if (!validateResultDataSchema(data)) return false;
+  const d = data as NeedInterpretationResultData;
+  for (const claim of d.claims) {
+    for (const ref of claim.evidence) {
+      if (ref.span.end - ref.span.start !== ref.quote.length) return false;
+    }
+  }
+  for (const flag of d.review_flags) {
+    for (const ref of flag.evidence) {
+      if (ref.span.end - ref.span.start !== ref.quote.length) return false;
+    }
+  }
+  return true;
+}
