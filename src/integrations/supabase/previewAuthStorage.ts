@@ -121,10 +121,18 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // principal. `supersededLocal` is what local storage held just before the
   // retained state was recorded: while local still holds exactly that, the
   // retained state is the newest known state for the key.
-  interface LatestState { value: string | null; supersededLocal: string | null | undefined }
+  interface LatestState {
+    value: string | null;
+    supersededLocal: string | null | undefined;
+    // What local storage held immediately after this state's own write attempt
+    // (the written value, or `supersededLocal` when that write failed). The
+    // setItem ack guard compares against this: any other local content at ack
+    // time means local storage advanced independently of this adapter.
+    writtenLocal: string | null | undefined;
+  }
   const latest = new Map<string, LatestState>();
-  const retain = (key: string, value: string | null, supersededLocal: string | null | undefined) => {
-    latest.set(key, { value, supersededLocal });
+  const retain = (key: string, state: LatestState) => {
+    latest.set(key, state);
   };
   // Broker-failure fallback: the retained state wins while local storage still
   // holds the value it superseded; if local has since changed on its own
@@ -155,14 +163,18 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
             try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
           }
           // Adopt the revocation unless a local write superseded it mid-flight.
-          if (latest.get(key) === startLatest) retain(key, null, local);
+          if (latest.get(key) === startLatest) {
+            retain(key, { value: null, supersededLocal: local, writtenLocal: readLocal(key) });
+          }
           return null;
         }
         // Seed this origin so a new tab, whose editor holds no session, stays signed in.
         if (local === null && readLocal(key) === null) {
           try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
         }
-        if (latest.get(key) === startLatest) retain(key, res.value, local);
+        if (latest.get(key) === startLatest) {
+          retain(key, { value: res.value, supersededLocal: local, writtenLocal: readLocal(key) });
+        }
         return res.value;
       }
       return fallback(key);
@@ -171,31 +183,53 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       // Retain the new state before touching storage: if the local write fails
       // (quota) the editor still stores it, and the retained copy is what keeps
       // a later silent-editor read from resurrecting the superseded session.
-      retain(key, value, readLocal(key));
-      try { localStorage.setItem(key, value); } catch { /* blocked storage: the editor still gets the session */ }
+      const supersededLocal = readLocal(key);
+      let writtenLocal = supersededLocal;
+      try {
+        localStorage.setItem(key, value);
+        writtenLocal = value;
+      } catch { /* blocked storage: the editor still gets the session */ }
+      const entry: LatestState = { value, supersededLocal, writtenLocal };
+      retain(key, entry);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        // Ack guard: apply the editor's returned state only while this write is
-        // still the latest state for the key — a newer set/remove that superseded
-        // it in flight must not be rolled back by a late acknowledgement.
-        if (res?.ok && res.value !== null && latest.get(key)?.value === value) {
-          try {
-            if (res.value === '') {
-              retain(key, null, readLocal(key));
-              localStorage.removeItem(key);
-            } else {
-              retain(key, res.value, readLocal(key));
-              localStorage.setItem(key, res.value);
-            }
-          } catch { /* storage full: the editor still holds the session */ }
+        if (!res?.ok || res.value === null) return;
+        // Ack guard, two prongs. (1) This write must still be the latest state
+        // recorded through this adapter — a newer set/remove that superseded it
+        // in flight must not be rolled back by a late acknowledgement.
+        if (latest.get(key) !== entry) return;
+        // (2) Local storage must still hold exactly what this write left
+        // behind. The retained map cannot observe other tabs: if local has
+        // advanced independently (another tab's sign-in, or a logout removal),
+        // applying the ack would overwrite that newer state — drop the
+        // retained entry instead and let local storage govern.
+        if (readLocal(key) !== entry.writtenLocal) {
+          latest.delete(key);
+          return;
         }
+        const before = readLocal(key);
+        let after = before;
+        try {
+          if (res.value === '') {
+            localStorage.removeItem(key);
+            after = null;
+          } else {
+            localStorage.setItem(key, res.value);
+            after = res.value;
+          }
+        } catch { /* storage full: the editor still holds the session */ }
+        retain(key, { value: res.value === '' ? null : res.value, supersededLocal: before, writtenLocal: after });
       });
     },
     removeItem: (key) => {
       const local = readLocal(key);
       // Retain the removal too: if the local delete fails, a later silent-editor
       // read must not resurrect the removed session from local storage.
-      retain(key, null, local);
-      try { localStorage.removeItem(key); } catch { /* blocked storage: the editor still revokes the session */ }
+      let writtenLocal = local;
+      try {
+        localStorage.removeItem(key);
+        writtenLocal = null;
+      } catch { /* blocked storage: the editor still revokes the session */ }
+      retain(key, { value: null, supersededLocal: local, writtenLocal });
       return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
     },
   };

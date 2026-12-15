@@ -154,6 +154,46 @@ describe("brokeredPreviewStorage", () => {
     await expect(pending).resolves.toBe(SESSION_A);
   });
 
+  it("a delayed ack does not overwrite another tab's newer session in local storage", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B); // this tab's write lands locally; its ack is held
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+    storage.setItem(KEY, SESSION_C); // another tab signs in: local storage advances independently
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the delayed B acknowledgement arrives
+    await writeB;
+    expect(storage.getItem(KEY)).toBe(SESSION_C); // not overwritten back to B
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_C);
+  });
+
+  it("a delayed ack does not recreate a session another tab removed on logout", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+    storage.removeItem(KEY); // another tab logs out: the session is removed locally
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the delayed B acknowledgement arrives
+    await writeB;
+    expect(storage.getItem(KEY)).toBeNull(); // the logged-out session is not recreated
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBeNull();
+  });
+
   it("a late ack for a superseded write does not roll back the newer session", async () => {
     vi.useFakeTimers();
     const adapter = makeAdapter();
