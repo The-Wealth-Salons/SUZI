@@ -41,7 +41,7 @@
           }
         ],
         "field": "need_category",
-        "value": "rent and housing help"
+        "value": "help paying rent"
       },
       {
         "assertion_kind": "source_statement",
