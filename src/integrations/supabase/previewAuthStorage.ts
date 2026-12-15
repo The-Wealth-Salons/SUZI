@@ -113,10 +113,34 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
 
+  // Latest per-key state this adapter has written or adopted from the editor,
+  // retained independently of local storage. A local write can fail (quota,
+  // blocked storage) after the editor has already accepted the new session; if
+  // local storage were the only fallback, a later silent-editor read would
+  // resurrect the superseded session and silently revert the signed-in
+  // principal. `supersededLocal` is what local storage held just before the
+  // retained state was recorded: while local still holds exactly that, the
+  // retained state is the newest known state for the key.
+  interface LatestState { value: string | null; supersededLocal: string | null | undefined }
+  const latest = new Map<string, LatestState>();
+  const retain = (key: string, value: string | null, supersededLocal: string | null | undefined) => {
+    latest.set(key, { value, supersededLocal });
+  };
+  // Broker-failure fallback: the retained state wins while local storage still
+  // holds the value it superseded; if local has since changed on its own
+  // (e.g. another tab wrote), local is the newer state and wins.
+  const fallback = (key: string): string | null => {
+    const mem = latest.get(key);
+    if (!mem) return readLocal(key) ?? null;
+    const local = readLocal(key);
+    return local === mem.supersededLocal ? mem.value : (local ?? null);
+  };
+
   return {
     getItem: async (key) => {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
+      const startLatest = latest.get(key);
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
@@ -130,29 +154,47 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
           if (local !== undefined && readLocal(key) === local) {
             try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
           }
+          // Adopt the revocation unless a local write superseded it mid-flight.
+          if (latest.get(key) === startLatest) retain(key, null, local);
           return null;
         }
         // Seed this origin so a new tab, whose editor holds no session, stays signed in.
         if (local === null && readLocal(key) === null) {
           try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
         }
+        if (latest.get(key) === startLatest) retain(key, res.value, local);
         return res.value;
       }
-      return readLocal(key) ?? null;
+      return fallback(key);
     },
     setItem: (key, value) => {
+      // Retain the new state before touching storage: if the local write fails
+      // (quota) the editor still stores it, and the retained copy is what keeps
+      // a later silent-editor read from resurrecting the superseded session.
+      retain(key, value, readLocal(key));
       try { localStorage.setItem(key, value); } catch { /* blocked storage: the editor still gets the session */ }
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res?.ok && res.value !== null && readLocal(key) === value) {
+        // Ack guard: apply the editor's returned state only while this write is
+        // still the latest state for the key — a newer set/remove that superseded
+        // it in flight must not be rolled back by a late acknowledgement.
+        if (res?.ok && res.value !== null && latest.get(key)?.value === value) {
           try {
-            if (res.value === '') localStorage.removeItem(key);
-            else localStorage.setItem(key, res.value);
+            if (res.value === '') {
+              retain(key, null, readLocal(key));
+              localStorage.removeItem(key);
+            } else {
+              retain(key, res.value, readLocal(key));
+              localStorage.setItem(key, res.value);
+            }
           } catch { /* storage full: the editor still holds the session */ }
         }
       });
     },
     removeItem: (key) => {
       const local = readLocal(key);
+      // Retain the removal too: if the local delete fails, a later silent-editor
+      // read must not resurrect the removed session from local storage.
+      retain(key, null, local);
       try { localStorage.removeItem(key); } catch { /* blocked storage: the editor still revokes the session */ }
       return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
     },
