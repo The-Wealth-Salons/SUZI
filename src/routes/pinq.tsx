@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PinqLogo } from "@/components/PinqMark";
 import { ContributionForm } from "@/components/ContributionForm";
 import { getContributionAvailability } from "@/lib/contributions.functions";
+import { canonicalLink } from "@/lib/seo";
 
 export const Route = createFileRoute("/pinq")({
   head: () => ({
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/pinq")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/pinq")],
   }),
   loader: async () => {
     try { return await getContributionAvailability(); } catch { return { available: false }; }
@@ -39,3 +41,4 @@ function Pinq() {
     </div>
   );
 }
+

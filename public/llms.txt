@@ -1,0 +1,50 @@
+# SUZI Labs
+
+> SUZI is the nonprofit technology arm of The Wealth Salons, building
+> human-centered, open-source AI infrastructure that makes intelligence
+> accessible to everyone. Its downloadable skills turn documents into
+> structured, evidence-quoted records: every value carries a verbatim
+> quote from the source, and anything the text does not state comes back
+> as unknown, with a reason.
+
+SUZI Labs announces on January 16, 2027. This file indexes the launch
+surface's canonical content for answer engines.
+
+## Pages
+
+- [SUZI — Intelligence for everyone](https://suzilabs.com/): what SUZI is,
+  its principles (Context, Evidence, Agency), and its tools.
+- [Free tools](https://suzilabs.com/tools): downloadable skills and free
+  directories anyone can use today, with honest status labels.
+- [pinq — early research by SUZI](https://suzilabs.com/pinq): SUZI's
+  exploratory human-intelligence research; a future model SUZI intends to
+  own, not an available trained model.
+- [Open source — SUZI on GitHub](https://suzilabs.com/github): the public
+  repository — code, task contracts, downloadable skills, and releases.
+- [Privacy](https://suzilabs.com/privacy): what suzilabs.com collects and
+  your choices (draft notice).
+
+## Tool catalog — downloadable skills (v0.1.0)
+
+Each skill is a self-contained, host-agnostic folder: download it, install
+its dependencies, and run it — the same folder also drops into The Brain
+Console unchanged. Full catalog of record:
+https://github.com/The-Wealth-Salons/SUZI/tree/main/skills
+
+- resource.extract.v1 — Evidence-quoted structured extraction from
+  community-resource documents.
+  Guide: https://github.com/The-Wealth-Salons/SUZI/blob/main/skills/resource.extract.v1/SKILL.md
+- event.extract.v1 — Evidence-quoted structured extraction from event
+  flyers and announcements.
+  Guide: https://github.com/The-Wealth-Salons/SUZI/blob/main/skills/event.extract.v1/SKILL.md
+- roster.extract.v1 — Clean attendee records from event and meeting
+  rosters, evidence-quoted.
+  Guide: https://github.com/The-Wealth-Salons/SUZI/blob/main/skills/roster.extract.v1/SKILL.md
+- impact.extract.v1 — Structured impact metrics with source quotes from
+  annual impact reports.
+  Guide: https://github.com/The-Wealth-Salons/SUZI/blob/main/skills/impact.extract.v1/SKILL.md
+
+## Also available
+
+- Groundwork — a free directory that helps people find local resources
+  and practical next steps: https://groundwork.trylumenfolk.com/
