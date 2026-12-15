@@ -149,10 +149,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
       const startLatest = latest.get(key);
-      let res = await request('lovable-preview-auth:get', key, local ?? undefined);
+      // Seed with the latest effective per-key state, not raw local storage:
+      // an editor that never cached this session answers with the seed, so
+      // seeding a superseded local value would resurrect it (e.g. session A
+      // after a quota-failing write of B, or a revoked session after a failed
+      // local delete). The fallback rule is exactly that effective state.
+      let res = await request('lovable-preview-auth:get', key, fallback(key) ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
-        res = await request('lovable-preview-auth:get', key, local ?? undefined);
+        res = await request('lovable-preview-auth:get', key, fallback(key) ?? undefined);
       }
       firstGet = false;
       // '' is the logout tombstone: clear the local copy too so it can't resurrect if
@@ -222,6 +227,9 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     },
     removeItem: (key) => {
       const local = readLocal(key);
+      // The session to check/revoke editor-side is the latest effective one,
+      // which may be newer than raw local storage after a failed local write.
+      const effective = fallback(key);
       // Retain the removal too: if the local delete fails, a later silent-editor
       // read must not resurrect the removed session from local storage.
       let writtenLocal = local;
@@ -230,7 +238,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         writtenLocal = null;
       } catch { /* blocked storage: the editor still revokes the session */ }
       retain(key, { value: null, supersededLocal: local, writtenLocal });
-      return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
+      return request('lovable-preview-auth:remove', key, effective ?? undefined).then(() => {});
     },
   };
 }

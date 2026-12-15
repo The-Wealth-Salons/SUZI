@@ -58,8 +58,10 @@ class FakeEditor {
   silent = false;
   holdReplies = false;
   held: BrokerMsg[] = [];
+  received: BrokerMsg[] = [];
   parent = {
     postMessage: (msg: BrokerMsg) => {
+      this.received.push(msg);
       if (this.silent) return;
       if (this.holdReplies) {
         this.held.push(msg);
@@ -192,6 +194,48 @@ describe("brokeredPreviewStorage", () => {
     const pending = adapter.getItem(KEY);
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(pending).resolves.toBeNull();
+  });
+
+  it("seeds broker GETs with the retained session, so an editor that forgot the key cannot resurrect the superseded one", async () => {
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: local writes now throw
+    await adapter.setItem(KEY, SESSION_B); // the editor stores B and acks; local still holds A
+    expect(editor.store.get(KEY)).toBe(SESSION_B);
+
+    editor.store.clear(); // the editor forgets the key (the never-cached-session case)
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B); // never A
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBe(SESSION_B); // the seed was the retained session, not raw local A
+  });
+
+  it("seeds broker GETs with the retained removal, so an editor that forgot the key cannot resurrect a revoked session", async () => {
+    storage.setItem(KEY, SESSION_A);
+    editor.store.set(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    storage.failRemove = true; // the local delete throws; the editor still revokes its copy
+    await adapter.removeItem(KEY);
+    expect(editor.store.has(KEY)).toBe(false);
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // local copy survived the failed delete
+
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBeNull(); // the revoked session stays revoked
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBeUndefined(); // no seed: the retained state is a removal
+  });
+
+  it("sends the latest effective session with REMOVE, not the stale local copy", async () => {
+    storage.setItem(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: the write of B lands only in the editor + retained state
+    await adapter.setItem(KEY, SESSION_B);
+    await adapter.removeItem(KEY);
+    const remove = editor.received.find((m) => m.type === "lovable-preview-auth:remove");
+    expect(remove?.value).toBe(SESSION_B); // the session actually revoked is B, not stale local A
   });
 
   it("a late ack for a superseded write does not roll back the newer session", async () => {
