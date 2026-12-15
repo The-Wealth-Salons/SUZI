@@ -141,7 +141,11 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     const mem = latest.get(key);
     if (!mem) return readLocal(key) ?? null;
     const local = readLocal(key);
-    return local === mem.supersededLocal ? mem.value : (local ?? null);
+    // An unreadable local store (blocked storage throws on read) is not
+    // evidence that local changed: the retained state is still the newest
+    // known state for the key.
+    if (local === undefined) return mem.value;
+    return local === mem.supersededLocal ? mem.value : local;
   };
 
   return {
@@ -207,11 +211,17 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         // advanced independently (another tab's sign-in, or a logout removal),
         // applying the ack would overwrite that newer state — drop the
         // retained entry instead and let local storage govern.
-        if (readLocal(key) !== entry.writtenLocal) {
+        const localAtAck = readLocal(key);
+        // An unreadable local store is not evidence of an independent local
+        // change either: keep the retained entry and skip the ack's local
+        // write, which could not be verified against local state (and a
+        // storage write would throw while reads throw).
+        if (localAtAck === undefined) return;
+        if (localAtAck !== entry.writtenLocal) {
           latest.delete(key);
           return;
         }
-        const before = readLocal(key);
+        const before = localAtAck;
         let after = before;
         try {
           if (res.value === '') {

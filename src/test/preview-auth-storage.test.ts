@@ -18,6 +18,7 @@ class FakeStorage implements Storage {
   private map = new Map<string, string>();
   failSet = false;
   failRemove = false;
+  failGet = false;
   get length() {
     return this.map.size;
   }
@@ -25,6 +26,11 @@ class FakeStorage implements Storage {
     this.map.clear();
   }
   getItem(key: string) {
+    if (this.failGet) {
+      const err = new Error("storage is blocked");
+      err.name = "SecurityError";
+      throw err;
+    }
     return this.map.has(key) ? (this.map.get(key) as string) : null;
   }
   setItem(key: string, value: string) {
@@ -261,5 +267,51 @@ describe("brokeredPreviewStorage", () => {
     const pending = adapter.getItem(KEY);
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(pending).resolves.toBe(SESSION_C);
+  });
+
+  it("returns the retained session when local storage becomes unreadable after a successful write", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    await adapter.setItem(KEY, SESSION_B); // write + ack succeed; B is retained and local
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    storage.failGet = true; // storage becomes blocked: reads now throw SecurityError
+    editor.silent = true; // the editor goes silent too
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // an unreadable read is not a local change
+  });
+
+  it("seeds broker GETs with the retained session when local storage is unreadable", async () => {
+    storage.setItem(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    await adapter.setItem(KEY, SESSION_B);
+    storage.failGet = true; // storage becomes blocked after the successful write
+    editor.store.clear(); // the editor forgets the key and will answer with the seed
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B);
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBe(SESSION_B); // the seed was the retained session, not null
+  });
+
+  it("an ack arriving while local storage is unreadable does not discard the retained session", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B); // local write lands; the ack is held
+    storage.failGet = true; // storage becomes blocked before the ack arrives
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the ack arrives while local reads throw
+    await writeB;
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // the retained session survived the ack
   });
 });
