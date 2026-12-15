@@ -311,4 +311,65 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     );
     expect(result.status).toBe("ok");
   });
+
+  it("rejects repeated token padding that meets a majority threshold (P1 dedup gate)", async () => {
+    // "Spanish Spanish undocumented" has 3 word tokens, 2 of which are
+    // the same supported word. Without dedup that's 2/3 matches; with
+    // dedup it's 1/2 — one supported, one unsupported — and must fail.
+    const text =
+      "I need help paying rent. I prefer to speak in Spanish if someone is available.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "language_preference",
+          "Spanish Spanish undocumented",
+          "I prefer to speak in Spanish if someone is available.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects an unsupported assertion masked by majority token overlap (P1 majority-bypass gate)", async () => {
+    // "I prefer to speak in Spanish and am an undocumented immigrant" has
+    // 6 distinct word tokens, 3 of which appear in the quote. A majority
+    // threshold admits it; the all-tokens-must-match rule rejects it.
+    const text =
+      "I need help paying rent. I prefer to speak in Spanish if someone is available.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "language_preference",
+          "I prefer to speak in Spanish and am an undocumented immigrant",
+          "I prefer to speak in Spanish if someone is available.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects swapped numeric amounts that share the same token set (P2 sequence gate)", async () => {
+    const text = "I need help paying rent. The rent is $850 and I can pay $300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput(
+          "cost_constraint",
+          "The rent is $300 and I can pay $850.",
+          "The rent is $850 and I can pay $300.",
+        ),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
 });

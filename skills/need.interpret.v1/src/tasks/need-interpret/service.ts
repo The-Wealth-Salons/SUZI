@@ -481,17 +481,17 @@ function checkFieldCoverage(requested: NeedField[], output: NeedInterpretationOu
 /**
  * Deterministic evidence-support gate for claim values.
  *
- * A claim's `value` must be traceable to its quoted evidence. The model is
- * allowed to paraphrase, combine or shorten the quote (for example the sample
- * need_category quote "help paying rent" supports the value "rent and housing
- * help"), but it may not introduce words or concepts present only in a
- * different part of the evidence. Requiring at least one content token
- * (alphanumeric, length >= 3 after Unicode normalization and case folding)
- * from the normalized value to appear as a whole token in at least one
- * normalized quote rejects unsupported inferences while keeping valid
- * paraphrases. This is a syntactic bound, not semantic entailment, but it
- * closes the path where a genuine quote is paired with an arbitrary value
- * such as an unstated sensitive attribute.
+ * A claim's `value` must be traceable to its quoted evidence. Every distinct
+ * word token in the normalized value must appear verbatim in at least one
+ * normalized quote, and numeric tokens must appear in the quote in the same
+ * sequence order. These requirements close three paths that token-majority
+ * and set-membership approaches leave open: repeated-token padding, majority
+ * overlap masking unsupported sensitive assertions, and numeric-sequence
+ * reassignment between facts (e.g. rent/down-payment amounts swapped).
+ *
+ * This is a syntactic bound, not semantic entailment, but it rejects the
+ * path where a genuine quote is paired with an arbitrary value such as an
+ * unstated sensitive attribute or a materially different amount.
  */
 function claimValueSupportedByEvidence(
   value: string,
@@ -516,29 +516,53 @@ function claimValueSupportedByEvidence(
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
-  // Every numeric token from the value must appear verbatim in a quote.
-  for (const num of valueNumerics) {
-    if (!allQuoteTokens.has(num)) return false;
-  }
-
-  // For word tokens require a majority (≥ 50 %, ceiling) with a floor
-  // of two matches whenever there are two or more word tokens. This implements
-  // the floor-2 word-token match policy (PR #30 discussion). For example, a
-  // single shared word like "Spanish" cannot validate unsupported phrases like
-  // "Spanish undocumented immigrant" when the quote contains only "Spanish."
-  if (valueWords.length > 0) {
+  // Every distinct word token from the value must appear verbatim in at
+  // least one quote. A majority or floor-n threshold lets unsupported
+  // sensitive content through whenever enough innocuous words also match
+  // (e.g. "I prefer to speak in Spanish and am an undocumented immigrant"
+  // against a Spanish-preference quote). Deduplicating the value tokens
+  // closes token-padding bypasses like "Spanish Spanish undocumented".
+  const distinctWords = [...new Set(valueWords)];
+  if (distinctWords.length > 0) {
     let matches = 0;
-    for (const word of valueWords) {
+    for (const word of distinctWords) {
       if (allQuoteTokens.has(word)) matches++;
     }
-    const threshold =
-      valueWords.length >= 2
-        ? Math.max(2, Math.ceil(valueWords.length * 0.5))
-        : Math.ceil(valueWords.length * 0.5);
-    if (matches < threshold) return false;
+    if (matches < distinctWords.length) return false;
   }
 
-  // If there are only numeric tokens they have already been checked above.
+  // Numeric tokens: every numeric from the value must appear verbatim in
+  // a quote, AND their sequence order in the value must be a subsequence
+  // of their order in at least one quote.  This closes the path where
+  // amounts are reassigned between facts (e.g. value "The rent is $300
+  // and I can pay $850" against a "$850 rent / $300 payment" quote).
+  if (valueNumerics.length > 0) {
+    // Gather the sequence of numeric tokens from each quote.
+    const quoteNumericSeqs: number[][] = [];
+    for (const ref of evidence) {
+      const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
+      if (blockText === undefined) continue;
+      const qt = normalizeForValueSupport(ref.quote);
+      const qn: number[] = [];
+      for (const t of qt) {
+        if (numericRE.test(t)) qn.push(parseFloat(t));
+      }
+      quoteNumericSeqs.push(qn);
+    }
+    const vn = valueNumerics.map((t) => parseFloat(t));
+    // Check each quote's numeric sequence for subsequence membership.
+    const subseqOk = quoteNumericSeqs.some((qn) => {
+      let qi = 0;
+      for (const n of vn) {
+        while (qi < qn.length && qn[qi] !== n) qi++;
+        if (qi >= qn.length) return false;
+        qi++;
+      }
+      return true;
+    });
+    if (!subseqOk) return false;
+  }
+
   return valueTokens.length > 0;
 }
 
