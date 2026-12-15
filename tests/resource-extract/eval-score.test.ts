@@ -227,6 +227,16 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it.each([
+    ["$25", "$2 for 25 sessions"],
+    ["$25", "25 sessions cost $2"],
+  ] as const)(
+    "rejects a service quantity when another dollar amount appears in the same clause (%s)",
+    (gold, claim) => {
+      expect(valueMatches(gold, claim, "cost")).toBe(false);
+    },
+  );
+
   it("rejects an eligibility bound paired with an unrelated not-eligible negation", () => {
     expect(
       valueMatches(

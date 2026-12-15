@@ -254,16 +254,31 @@ export function valueMatches(
     // an unambiguous paid component.
     const marker = claimNumbers[matchIndex]!;
     if (costNumberNegated(claimValue, marker)) return false;
-    // Require a monetary marker in the clause containing the number so that
-    // generic quantities are not treated as prices.
-    const text = normalizeForComparison(claimValue);
-    const clause = text
-      .split(/[;:,](?=\s|$)/)
-      .find((part) => part.includes(marker));
-    const monetary =
-      /\$/.test(clause ?? text) ||
-      /\b(?:charge|cost|fee|pay|price|payment)\b/.test(clause ?? text);
-    if (!monetary) return false;
+    // Require a monetary marker directly associated with the matched number
+    // rather than just anywhere in the same clause, so that quantities like
+    // "25 sessions" in "$2 for 25 sessions" or "25 sessions cost $2" are not
+    // credited as price matches for a "$25" gold value. We check the original
+    // (non-normalized) claim text to preserve "$" sigils.
+    {
+      const monetaryNumbers = new Set<string>();
+      // Numbers directly preceded by a dollar sign: "$25", "$2"
+      const dollarAmounts = [
+        ...claimValue.matchAll(/\$(\d+(?:\.\d+)?)/g),
+      ];
+      for (const m of dollarAmounts) {
+        monetaryNumbers.add(String(Number(m[1]!)));
+      }
+      // Numbers directly followed by a monetary word
+      const wordAmounts = [
+        ...claimValue.matchAll(
+          /(\d+(?:\.\d+)?)\s*(?:charge|cost|fee|pay|price|payment)/gi,
+        ),
+      ];
+      for (const m of wordAmounts) {
+        monetaryNumbers.add(String(Number(m[1]!)));
+      }
+      if (!monetaryNumbers.has(marker)) return false;
+    }
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".
     return true;
