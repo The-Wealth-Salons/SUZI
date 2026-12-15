@@ -119,24 +119,30 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // local storage were the only fallback, a later silent-editor read would
   // resurrect the superseded session and silently revert the signed-in
   // principal. `supersededLocal` is what local storage held just before the
-  // retained state was recorded: while local still holds exactly that, the
-  // retained state is the newest known state for the key.
+  // retained state was recorded (it seeds `writtenLocal` when the write
+  // itself fails); `writtenLocal` is the baseline the fallback compares
+  // against.
   interface LatestState {
     value: string | null;
     supersededLocal: string | null | undefined;
     // What local storage held immediately after this state's own write attempt
     // (the written value, or `supersededLocal` when that write failed). The
-    // setItem ack guard compares against this: any other local content at ack
-    // time means local storage advanced independently of this adapter.
+    // fallback and the setItem ack guard both compare against this: the
+    // retained state is the newest known state exactly while local still
+    // holds what the retain left behind.
     writtenLocal: string | null | undefined;
   }
   const latest = new Map<string, LatestState>();
   const retain = (key: string, state: LatestState) => {
     latest.set(key, state);
   };
-  // Broker-failure fallback: the retained state wins while local storage still
-  // holds the value it superseded; if local has since changed on its own
-  // (e.g. another tab wrote), local is the newer state and wins.
+  // Broker-failure fallback: the retained state wins exactly while local
+  // storage still holds what the retain left behind (`writtenLocal`). Any
+  // other readable local value means local moved independently of this
+  // adapter (another tab's write or removal): local is the newer state, it
+  // governs, and the retained entry is discarded — its baseline can no
+  // longer be trusted, because a later write of the superseded value would
+  // alias with it and resurrect the retained state.
   const fallback = (key: string): string | null => {
     const mem = latest.get(key);
     if (!mem) return readLocal(key) ?? null;
@@ -145,7 +151,9 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     // evidence that local changed: the retained state is still the newest
     // known state for the key.
     if (local === undefined) return mem.value;
-    return local === mem.supersededLocal ? mem.value : local;
+    if (local === mem.writtenLocal) return mem.value;
+    latest.delete(key);
+    return local;
   };
 
   return {
@@ -168,7 +176,10 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       // the broker later goes silent. A null value means never-synced -> keep local.
       if (res?.ok && res.value !== null) {
         if (res.value === '') {
-          if (local !== undefined && readLocal(key) === local) {
+          // The generation check guards the removal too: a delayed reply must
+          // not mutate local storage once a newer write through this adapter
+          // has superseded the state this GET started from.
+          if (local !== undefined && readLocal(key) === local && latest.get(key) === startLatest) {
             try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
           }
           // Adopt the revocation unless a local write superseded it mid-flight.
@@ -178,7 +189,9 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
           return null;
         }
         // Seed this origin so a new tab, whose editor holds no session, stays signed in.
-        if (local === null && readLocal(key) === null) {
+        // Same generation guard as the removal above: a delayed reply must not
+        // seed its older editor value over a newer retained write.
+        if (local === null && readLocal(key) === null && latest.get(key) === startLatest) {
           try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
         }
         if (latest.get(key) === startLatest) {
