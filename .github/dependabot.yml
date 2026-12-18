@@ -1,6 +1,11 @@
 version: 2
 updates:
-  - package-ecosystem: "bun"
+  # npm, not bun. The enrolled install is `npm ci` (README, scripts/verify.sh),
+  # which requires package-lock.json to match package.json. Dependabot's bun
+  # ecosystem rewrites package.json and bun.lock only, so a bun bump fails
+  # that install. The npm ecosystem updates the manifest and package-lock.json
+  # together. Group dependency-type is supported for npm and not for bun.
+  - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
