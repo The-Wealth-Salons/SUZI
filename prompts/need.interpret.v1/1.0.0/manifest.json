@@ -1,0 +1,14 @@
+{
+  "task": "need.interpret.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "77584e5819a501e638f4118d23e16e01fc1fe5c5e564592c4941fa5d9d119914",
+  "output_schema": "contracts/tasks/need.interpret.v1/output.schema.json",
+  "renderer": "need.interpret.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}
