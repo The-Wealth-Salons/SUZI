@@ -1,5 +1,30 @@
 version: 2
 updates:
+  # npm, not bun. The enrolled install is `npm ci` (README, scripts/verify.sh),
+  # which requires package-lock.json to match package.json. Dependabot's bun
+  # ecosystem rewrites package.json and bun.lock only, so a bun bump fails
+  # that install. The npm ecosystem updates the manifest and package-lock.json
+  # together. Group dependency-type is supported for npm and not for bun.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      production-patches:
+        applies-to: version-updates
+        dependency-type: "production"
+        update-types: ["patch", "minor"]
+      dev-dependencies:
+        applies-to: version-updates
+        dependency-type: "development"
+        update-types: ["patch", "minor"]
+    ignore:
+      # Majors are breaking by definition and never arrive unattended.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -8,4 +33,3 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-
