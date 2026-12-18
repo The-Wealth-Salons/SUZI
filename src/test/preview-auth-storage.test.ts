@@ -1,0 +1,410 @@
+// @vitest-environment-options { "url": "https://123e4567-e89b-12d3-a456-426614174000.lovable.app/" }
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { brokeredPreviewStorage } from "@/integrations/supabase/previewAuthStorage";
+
+// Regression coverage for the preview auth storage adapter's principal-revert
+// defect: a local write that fails (quota) after the editor accepted the new
+// session must not let a later silent-editor read resurrect the superseded
+// session. The adapter now retains the latest per-key state in memory and uses
+// it for the broker-failure fallback and the setItem acknowledgement guard.
+
+const KEY = "sb-preview-auth-token";
+const SESSION_A = '{"access_token":"session-a"}';
+const SESSION_B = '{"access_token":"session-b"}';
+const SESSION_C = '{"access_token":"session-c"}';
+const EDITOR_ORIGIN = "https://lovable.dev";
+
+class FakeStorage implements Storage {
+  private map = new Map<string, string>();
+  failSet = false;
+  failRemove = false;
+  failGet = false;
+  get length() {
+    return this.map.size;
+  }
+  clear() {
+    this.map.clear();
+  }
+  getItem(key: string) {
+    if (this.failGet) {
+      const err = new Error("storage is blocked");
+      err.name = "SecurityError";
+      throw err;
+    }
+    return this.map.has(key) ? (this.map.get(key) as string) : null;
+  }
+  setItem(key: string, value: string) {
+    if (this.failSet) {
+      const err = new Error("storage is full");
+      err.name = "QuotaExceededError";
+      throw err;
+    }
+    this.map.set(key, String(value));
+  }
+  removeItem(key: string) {
+    if (this.failRemove) throw new Error("storage is blocked");
+    this.map.delete(key);
+  }
+  key(index: number) {
+    return [...this.map.keys()][index] ?? null;
+  }
+}
+
+interface BrokerMsg {
+  type: string;
+  requestId: string;
+  projectId: string;
+  key: string;
+  value?: string;
+}
+
+/** Stands in for the Lovable editor on the other side of the postMessage broker. */
+class FakeEditor {
+  store = new Map<string, string>();
+  silent = false;
+  holdReplies = false;
+  held: BrokerMsg[] = [];
+  received: BrokerMsg[] = [];
+  parent = {
+    postMessage: (msg: BrokerMsg) => {
+      this.received.push(msg);
+      if (this.silent) return;
+      if (this.holdReplies) {
+        this.held.push(msg);
+        return;
+      }
+      this.answer(msg);
+    },
+  };
+  answer(msg: BrokerMsg) {
+    let value: string | null = null;
+    if (msg.type === "lovable-preview-auth:set") {
+      this.store.set(msg.key, msg.value ?? "");
+      value = msg.value ?? "";
+    } else if (msg.type === "lovable-preview-auth:get") {
+      value = this.store.has(msg.key) ? (this.store.get(msg.key) as string) : (msg.value ?? null);
+    } else if (msg.type === "lovable-preview-auth:remove") {
+      this.store.delete(msg.key);
+    }
+    const ev = new Event("message");
+    Object.defineProperties(ev, {
+      data: { value: { type: "lovable-preview-auth:result", requestId: msg.requestId, ok: true, value } },
+      origin: { value: EDITOR_ORIGIN },
+      source: { value: this.parent },
+    });
+    window.dispatchEvent(ev);
+  }
+}
+
+describe("brokeredPreviewStorage", () => {
+  let storage: FakeStorage;
+  let editor: FakeEditor;
+
+  beforeEach(() => {
+    storage = new FakeStorage();
+    editor = new FakeEditor();
+    vi.stubGlobal("localStorage", storage);
+    Object.defineProperty(window, "parent", { value: editor.parent, configurable: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "parent", { value: window, configurable: true });
+  });
+
+  const makeAdapter = () => {
+    const adapter = brokeredPreviewStorage();
+    if (!adapter || adapter === (storage as unknown)) throw new Error("expected the brokered adapter");
+    return adapter;
+  };
+
+  it("returns the newest session after a quota-failing write when the editor goes silent", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: local writes now throw
+    await adapter.setItem(KEY, SESSION_B); // local write fails; the editor stores B and acks
+    expect(editor.store.get(KEY)).toBe(SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // local still holds the superseded session
+
+    editor.silent = true; // the editor stops answering: reads hit the broker timeout
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // never A
+  });
+
+  it("does not resurrect a removed session when the local delete fails and the editor goes silent", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A);
+    editor.store.set(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    storage.failRemove = true; // the local delete throws; the editor still revokes
+    await adapter.removeItem(KEY);
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // local copy survived the failed delete
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it("falls back to local storage for keys the adapter never wrote", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A);
+    editor.silent = true;
+    const adapter = makeAdapter();
+
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_A);
+  });
+
+  it("a delayed ack does not overwrite another tab's newer session in local storage", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B); // this tab's write lands locally; its ack is held
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+    storage.setItem(KEY, SESSION_C); // another tab signs in: local storage advances independently
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the delayed B acknowledgement arrives
+    await writeB;
+    expect(storage.getItem(KEY)).toBe(SESSION_C); // not overwritten back to B
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_C);
+  });
+
+  it("a delayed ack does not recreate a session another tab removed on logout", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+    storage.removeItem(KEY); // another tab logs out: the session is removed locally
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the delayed B acknowledgement arrives
+    await writeB;
+    expect(storage.getItem(KEY)).toBeNull(); // the logged-out session is not recreated
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it("seeds broker GETs with the retained session, so an editor that forgot the key cannot resurrect the superseded one", async () => {
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: local writes now throw
+    await adapter.setItem(KEY, SESSION_B); // the editor stores B and acks; local still holds A
+    expect(editor.store.get(KEY)).toBe(SESSION_B);
+
+    editor.store.clear(); // the editor forgets the key (the never-cached-session case)
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B); // never A
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBe(SESSION_B); // the seed was the retained session, not raw local A
+  });
+
+  it("seeds broker GETs with the retained removal, so an editor that forgot the key cannot resurrect a revoked session", async () => {
+    storage.setItem(KEY, SESSION_A);
+    editor.store.set(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    storage.failRemove = true; // the local delete throws; the editor still revokes its copy
+    await adapter.removeItem(KEY);
+    expect(editor.store.has(KEY)).toBe(false);
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // local copy survived the failed delete
+
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBeNull(); // the revoked session stays revoked
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBeUndefined(); // no seed: the retained state is a removal
+  });
+
+  it("sends the latest effective session with REMOVE, not the stale local copy", async () => {
+    storage.setItem(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: the write of B lands only in the editor + retained state
+    await adapter.setItem(KEY, SESSION_B);
+    await adapter.removeItem(KEY);
+    const remove = editor.received.find((m) => m.type === "lovable-preview-auth:remove");
+    expect(remove?.value).toBe(SESSION_B); // the session actually revoked is B, not stale local A
+  });
+
+  it("a late ack for a superseded write does not roll back the newer session", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B);
+    const writeC = adapter.setItem(KEY, SESSION_C); // supersedes B while its ack is held
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    const heldC = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_C);
+    if (!heldB || !heldC) throw new Error("expected both set requests to be held");
+
+    editor.answer(heldB); // B's acknowledgement arrives late
+    await writeB;
+    expect(storage.getItem(KEY)).toBe(SESSION_C); // not rolled back to B
+
+    editor.answer(heldC);
+    await writeC;
+    expect(storage.getItem(KEY)).toBe(SESSION_C);
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_C);
+  });
+
+  it("returns the retained session when local storage becomes unreadable after a successful write", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    await adapter.setItem(KEY, SESSION_B); // write + ack succeed; B is retained and local
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    storage.failGet = true; // storage becomes blocked: reads now throw SecurityError
+    editor.silent = true; // the editor goes silent too
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // an unreadable read is not a local change
+  });
+
+  it("seeds broker GETs with the retained session when local storage is unreadable", async () => {
+    storage.setItem(KEY, SESSION_A);
+    const adapter = makeAdapter();
+
+    await adapter.setItem(KEY, SESSION_B);
+    storage.failGet = true; // storage becomes blocked after the successful write
+    editor.store.clear(); // the editor forgets the key and will answer with the seed
+    editor.received.length = 0;
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B);
+    const get = editor.received.find((m) => m.type === "lovable-preview-auth:get");
+    expect(get?.value).toBe(SESSION_B); // the seed was the retained session, not null
+  });
+
+  it("an ack arriving while local storage is unreadable does not discard the retained session", async () => {
+    vi.useFakeTimers();
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const writeB = adapter.setItem(KEY, SESSION_B); // local write lands; the ack is held
+    storage.failGet = true; // storage becomes blocked before the ack arrives
+    const heldB = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    if (!heldB) throw new Error("expected the set request to be held");
+    editor.answer(heldB); // the ack arrives while local reads throw
+    await writeB;
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // the retained session survived the ack
+  });
+
+  it("discards the retained state once local storage is observed to have moved independently", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: the write of B lands only in the editor + retained state
+    await adapter.setItem(KEY, SESSION_B);
+    storage.failSet = false;
+
+    storage.setItem(KEY, SESSION_C); // another tab signs in with a different session
+    editor.silent = true;
+    const first = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(first).resolves.toBe(SESSION_C); // local governs, and the retained B is discarded
+
+    storage.setItem(KEY, SESSION_A); // another tab later writes the superseded value again
+    const second = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(second).resolves.toBe(SESSION_A); // not resurrected B: the baseline no longer aliases
+  });
+
+  it("does not resurrect an editor-restored session another tab removed from local storage", async () => {
+    vi.useFakeTimers();
+    editor.store.set(KEY, SESSION_B); // the editor holds session B; local storage is empty
+    const adapter = makeAdapter();
+
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B); // restored + seeded locally
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    storage.removeItem(KEY); // another tab logs out: the restored session is removed locally
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBeNull(); // the removal governs, not the retained restore
+  });
+
+  it("a delayed tombstone reply does not remove the local baseline of a newer retained write", async () => {
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    editor.store.set(KEY, ""); // the editor has revoked its copy (tombstone)
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const get = adapter.getItem(KEY); // starts from A; its tombstone reply is held
+    storage.failSet = true; // quota: the write of B lands only in the editor + retained state
+    const writeB = adapter.setItem(KEY, SESSION_B);
+    storage.failSet = false; // B's local write already threw (synchronously); later writes work
+    const heldGet = editor.held.find((m) => m.type === "lovable-preview-auth:get");
+    const heldSet = editor.held.find((m) => m.type === "lovable-preview-auth:set");
+    if (!heldGet || !heldSet) throw new Error("expected both requests to be held");
+
+    editor.answer(heldGet); // the delayed tombstone reply arrives after B was retained
+    await get;
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // the removal did not run over the newer write
+
+    editor.answer(heldSet); // B's acknowledgement lands cleanly on the intact baseline
+    await writeB;
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B);
+  });
+
+  it("a delayed GET reply does not seed its older editor value over a newer retained write", async () => {
+    vi.useFakeTimers();
+    editor.store.set(KEY, SESSION_A); // the editor holds the older session A; local storage is empty
+    const adapter = makeAdapter();
+
+    editor.holdReplies = true;
+    const get = adapter.getItem(KEY); // its reply (A) is held
+    storage.failSet = true; // quota: the write of B lands only in the editor + retained state
+    const writeB = adapter.setItem(KEY, SESSION_B);
+    storage.failSet = false; // B's local write already threw (synchronously); later writes work
+    const heldGet = editor.held.find((m) => m.type === "lovable-preview-auth:get");
+    const heldSet = editor.held.find((m) => m.type === "lovable-preview-auth:set");
+    if (!heldGet || !heldSet) throw new Error("expected both requests to be held");
+
+    editor.answer(heldGet); // the delayed reply carries the older session A
+    await expect(get).resolves.toBe(SESSION_A); // the GET itself still returns what the editor said
+    expect(storage.getItem(KEY)).toBeNull(); // but A was not seeded over the retained B
+
+    editor.answer(heldSet); // B's acknowledgement applies on the untouched baseline
+    await writeB;
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    editor.silent = true;
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B);
+  });
+});
