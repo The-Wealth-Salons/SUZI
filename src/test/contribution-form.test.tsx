@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn(), createServerFn: () => ({ inputValidator: () => ({ handler: () => vi.fn() }) }) }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn(), createServerFn: () => ({ validator: () => ({ handler: () => vi.fn() }) }) }));
 vi.mock("@/lib/contributions.functions", () => ({ submitContribution: vi.fn(), getContributionAvailability: vi.fn() }));
 const trackConversion = vi.fn();
 vi.mock("@/lib/analytics", () => ({ trackConversion: (...a: unknown[]) => trackConversion(...a) }));

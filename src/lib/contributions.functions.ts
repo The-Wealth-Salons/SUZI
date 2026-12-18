@@ -11,7 +11,7 @@ export const getContributionAvailability = createServerFn({ method: "GET" }).han
 });
 
 export const submitContribution = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => {
+  .validator((input: unknown) => {
     const parsed = contributionSchema.safeParse(input);
     if (!parsed.success) throw new Error("Please check the form and try again.");
     return parsed.data;
