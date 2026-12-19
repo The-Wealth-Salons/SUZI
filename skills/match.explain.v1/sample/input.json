@@ -1,0 +1,126 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-match-0001",
+  "need": {
+    "statement": "I need help paying rent and utility bills for my apartment in Springfield this month."
+  },
+  "matches": [
+    {
+      "match_id": "match-rent",
+      "rank": 1,
+      "title": "Springfield Rental Assistance Program",
+      "supplied_features": [
+        "Helps with rent payments",
+        "For Springfield residents"
+      ],
+      "evidence": [
+        {
+          "blocks": [
+            {
+              "block_id": "b1",
+              "text": "The Springfield Rental Assistance Program helps Springfield residents pay up to two months of back rent. Applications are open now and are reviewed within ten business days. The program office is at 412 Elm Street, Springfield."
+            }
+          ],
+          "content_sha256": "df260c9a0fa9657d38d9f6230379a29a624a8aedfa8e45d8218731a81408d238",
+          "evidence_id": "ev-m1",
+          "language_hint": "en",
+          "provenance": {
+            "collected_by_ref": "suzi-synthetic:collector/example",
+            "collection_method": "manual_entry",
+            "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+            "origin_kind": "provider_publication",
+            "preparation": [],
+            "record_ref": "suzi-synthetic:record/match-0001",
+            "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+            "verification_state": "unreviewed"
+          },
+          "retrieved_at": "2026-04-02T12:00:00Z",
+          "source_kind": "provider_material",
+          "source_ref": "suzi-synthetic:source/rental-assistance-program"
+        }
+      ]
+    },
+    {
+      "match_id": "match-utility",
+      "rank": 2,
+      "title": "Bright Corners Utility Bill Help",
+      "supplied_features": [
+        "Helps with utility bills"
+      ],
+      "evidence": [
+        {
+          "blocks": [
+            {
+              "block_id": "b1",
+              "text": "Bright Corners Utility Bill Help pays part of a household's overdue electric or gas bill. Bring a photo ID and your most recent utility bill to apply. The help line is (555) 014-2200."
+            }
+          ],
+          "content_sha256": "5ce5db37836b94e747bada0440540cd369ad7e546be758b3f4ace99d217fca3d",
+          "evidence_id": "ev-m2",
+          "language_hint": "en",
+          "provenance": {
+            "collected_by_ref": "suzi-synthetic:collector/example",
+            "collection_method": "manual_entry",
+            "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+            "origin_kind": "provider_publication",
+            "preparation": [],
+            "record_ref": "suzi-synthetic:record/match-0002",
+            "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+            "verification_state": "unreviewed"
+          },
+          "retrieved_at": "2026-04-02T12:00:00Z",
+          "source_kind": "provider_material",
+          "source_ref": "suzi-synthetic:source/utility-bill-help"
+        }
+      ]
+    },
+    {
+      "match_id": "match-benefits",
+      "rank": 3,
+      "title": "Community Benefits Sign-Up Clinic",
+      "supplied_features": [
+        "Benefits sign-ups"
+      ],
+      "evidence": [
+        {
+          "blocks": [
+            {
+              "block_id": "b1",
+              "text": "The Community Benefits Sign-Up Clinic helps residents sign up for food and cash benefits programs. The clinic meets on Saturday mornings at the Elm Street Community Hall."
+            }
+          ],
+          "content_sha256": "bb85458a955d202a6b680f65330066b46dfc61792102445375c5eb7276e1d011",
+          "evidence_id": "ev-m3",
+          "language_hint": "en",
+          "provenance": {
+            "collected_by_ref": "suzi-synthetic:collector/example",
+            "collection_method": "manual_entry",
+            "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+            "origin_kind": "provider_publication",
+            "preparation": [],
+            "record_ref": "suzi-synthetic:record/match-0003",
+            "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+            "verification_state": "unreviewed"
+          },
+          "retrieved_at": "2026-04-02T12:00:00Z",
+          "source_kind": "provider_material",
+          "source_ref": "suzi-synthetic:source/benefits-sign-up-clinic"
+        }
+      ]
+    }
+  ],
+  "governance": {
+    "consent": {
+      "basis": "public_document",
+      "disclosed_use": "Explain why each supplied match was suggested for the stated need."
+    },
+    "provider_ref": "suzi-synthetic:org/bright-corners-collective",
+    "subject_refs": [
+      "suzi-synthetic:person/example-need-statement"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:person/example-need-statement",
+      "suzi-synthetic:team/resource-navigators"
+    ]
+  }
+}
