@@ -13,9 +13,7 @@ export function sha256Hex(data: string | Uint8Array): string {
  * Block order is significant. No Unicode normalization is applied, so the
  * digest covers the exact text the model sees and quotes are checked against.
  */
-export function computeEvidenceContentSha256(
-  blocks: readonly EvidenceBlock[],
-): string {
+export function computeEvidenceContentSha256(blocks: readonly EvidenceBlock[]): string {
   const canonical = JSON.stringify(blocks.map((b) => [b.block_id, b.text]));
   return sha256Hex(Buffer.from(canonical, "utf8"));
 }
@@ -40,12 +38,10 @@ function serializeSorted(value: unknown): string {
     return `[${parts.join(",")}]`;
   }
   if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(
-      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
     );
-    const parts = entries.map(
-      ([k, v]) => `${JSON.stringify(k)}:${serializeSorted(v)}`,
-    );
+    const parts = entries.map(([k, v]) => `${JSON.stringify(k)}:${serializeSorted(v)}`);
     return `{${parts.join(",")}}`;
   }
   return JSON.stringify(value);

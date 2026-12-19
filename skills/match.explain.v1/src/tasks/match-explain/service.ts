@@ -306,10 +306,7 @@ function indexBlocksByMatch(input: MatchExplainInput): Map<string, BlockIndex> {
   for (const match of input.matches) {
     const index: BlockIndex = new Map();
     for (const source of match.evidence) {
-      index.set(
-        source.evidence_id,
-        new Map(source.blocks.map((b) => [b.block_id, b.text])),
-      );
+      index.set(source.evidence_id, new Map(source.blocks.map((b) => [b.block_id, b.text])));
     }
     byMatch.set(match.match_id, index);
   }
@@ -361,10 +358,7 @@ function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEviden
  * dropped or added match reports as MATCH_COVERAGE_INVALID; a complete but
  * reordered set reports as ORDER_PRESERVATION_INVALID. Neither is repaired.
  */
-function checkMatchCoverageAndOrder(
-  input: MatchExplainInput,
-  output: MatchExplainOutput,
-): void {
+function checkMatchCoverageAndOrder(input: MatchExplainInput, output: MatchExplainOutput): void {
   const supplied = input.matches.map((m) => m.match_id);
   const explained = output.explanations.map((e) => e.match_id);
   const suppliedSet = new Set(supplied);

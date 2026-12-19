@@ -29,15 +29,9 @@ const PAIRS: [string, string][] = [
     "contracts/tasks/match.explain.v1/result.schema.json",
     "contracts/tasks/match.explain.v1/result.schema.json",
   ],
-  [
-    "prompts/match.explain.v1/1.0.0/manifest.json",
-    "prompts/match.explain.v1/1.0.0/manifest.json",
-  ],
+  ["prompts/match.explain.v1/1.0.0/manifest.json", "prompts/match.explain.v1/1.0.0/manifest.json"],
   ["prompts/match.explain.v1/1.0.0/system.md", "prompts/match.explain.v1/1.0.0/system.md"],
-  [
-    "prompts/match.explain.v1/1.0.0/CHANGELOG.md",
-    "prompts/match.explain.v1/1.0.0/CHANGELOG.md",
-  ],
+  ["prompts/match.explain.v1/1.0.0/CHANGELOG.md", "prompts/match.explain.v1/1.0.0/CHANGELOG.md"],
   ["src/tasks/match-explain/index.ts", "src/tasks/match-explain/index.ts"],
   ["src/tasks/match-explain/types.ts", "src/tasks/match-explain/types.ts"],
   ["src/tasks/match-explain/digest.ts", "src/tasks/match-explain/digest.ts"],
