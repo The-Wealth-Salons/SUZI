@@ -23,28 +23,30 @@ export function computeEvidenceContentSha256(
 /**
  * Deterministic JSON with lexicographically sorted object keys, used for
  * receipt digests (input and schema digests). Not used for evidence digests.
+ *
+ * Objects are serialized with keys in lexicographic order.  Arrays stay in
+ * their supplied order.  JSON.stringify emits array-index keys (strings that
+ * are canonical base-10 integers ≥ 0) in numeric order regardless of insertion
+ * order, even on null-prototype objects.  To prevent that, we build the JSON
+ * text ourselves so object keys honour the documented sort.
  */
 export function canonicalJson(value: unknown): string {
-  return JSON.stringify(sortKeys(value));
+  return serializeSorted(value);
 }
 
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
+function serializeSorted(value: unknown): string {
+  if (Array.isArray(value)) {
+    const parts = (value as unknown[]).map(serializeSorted);
+    return `[${parts.join(",")}]`;
+  }
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>).sort(
       ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
     );
-    // Preserve every JSON key, including __proto__, as an own data property.
-    const out: Record<string, unknown> = Object.create(null);
-    for (const [k, v] of entries) {
-      Object.defineProperty(out, k, {
-        value: sortKeys(v),
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      });
-    }
-    return out;
+    const parts = entries.map(
+      ([k, v]) => `${JSON.stringify(k)}:${serializeSorted(v)}`,
+    );
+    return `{${parts.join(",")}}`;
   }
-  return value;
+  return JSON.stringify(value);
 }

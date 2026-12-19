@@ -79,9 +79,10 @@ async function run(
   pkg: PromptPackage,
   rawInput: unknown,
 ): Promise<MatchExplainResult> {
-  // 1. Input: schema, then cross-record checks. The adapter is never invoked on invalid input.
-  if (!validateInput(rawInput)) return fail("INVALID_INPUT");
+  // 1. Input: snapshot, then schema on the snapshot, then cross-record checks.
+  // The adapter is never invoked on invalid input.
   const input = snapshotValidatedInput(rawInput);
+  if (!input || !validateInput(input)) return fail("INVALID_INPUT");
   if (!inputCrossChecksPass(input)) return fail("INVALID_INPUT");
   if (!governanceRolesDistinct(input)) return fail("INVALID_INPUT");
   if (!evidenceFreeOfInstructionLikeText(input)) return fail("INVALID_INPUT");
@@ -214,12 +215,17 @@ function governanceRolesDistinct(input: MatchExplainInput): boolean {
   return !collapsed;
 }
 
-function snapshotValidatedInput(input: MatchExplainInput): MatchExplainInput {
-  return JSON.parse(JSON.stringify(input)) as MatchExplainInput;
+function snapshotValidatedInput(input: unknown): MatchExplainInput | undefined {
+  try {
+    return JSON.parse(JSON.stringify(input)) as MatchExplainInput;
+  } catch {
+    return undefined;
+  }
 }
 
 function inputCrossChecksPass(input: MatchExplainInput): boolean {
   const matchIds = new Set<string>();
+  const contentHashByEvidenceId = new Map<string, string>();
   let total = 0;
   for (let i = 0; i < input.matches.length; i++) {
     const match = input.matches[i] as (typeof input.matches)[number];
@@ -233,6 +239,9 @@ function inputCrossChecksPass(input: MatchExplainInput): boolean {
     for (const source of match.evidence) {
       if (evidenceIds.has(source.evidence_id)) return false;
       evidenceIds.add(source.evidence_id);
+      const priorHash = contentHashByEvidenceId.get(source.evidence_id);
+      if (priorHash !== undefined && priorHash !== source.content_sha256) return false;
+      contentHashByEvidenceId.set(source.evidence_id, source.content_sha256);
       const blockIds = new Set<string>();
       for (const block of source.blocks) {
         if (blockIds.has(block.block_id)) return false;

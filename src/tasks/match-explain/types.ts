@@ -75,11 +75,7 @@ export interface Provenance {
     | "manual_entry"
     | "documented_contact";
   verification_state:
-    | "unreviewed"
-    | "partially_verified"
-    | "verified"
-    | "disputed"
-    | "rejected";
+    "unreviewed" | "partially_verified" | "verified" | "disputed" | "rejected";
   verification_event_ref?: string;
   rights_record_ref: string;
   handling_policy_ref: string;
