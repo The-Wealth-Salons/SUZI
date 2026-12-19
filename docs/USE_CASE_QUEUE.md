@@ -150,9 +150,15 @@ Problem: a person looks for benefits-enrollment help in their city and does
 not reach an answer — while verified answers exist in the corpus (the
 10:33 PT 2026-12-12 seeker pass verified published counts per city), so the
 failure is findability, not absence.
-Sources (merged): 8 benefits-enrollment × city miss cells — Santa Rosa, CA ·
-Eureka, CA · Chicago, IL · Columbus, OH · Cincinnati, OH · Cleveland, OH ·
-Denver, CO · Austin, TX.
+Sources (merged, frequency kept): 8 benefits-enrollment × city miss cells —
+Santa Rosa, CA count unrecorded in capture ·
+Eureka, CA count unrecorded in capture ·
+Chicago, IL count unrecorded in capture ·
+Columbus, OH count unrecorded in capture ·
+Cincinnati, OH count unrecorded in capture ·
+Cleveland, OH count unrecorded in capture ·
+Denver, CO count unrecorded in capture ·
+Austin, TX count unrecorded in capture.
 Implied area: semantic answering / findability for benefits enrollment.
 Catalog home: #32 Resource & Option Finder.
 State: candidate.
@@ -160,9 +166,13 @@ State: candidate.
 **UC-08 — "Find childcare where I live."**
 Problem: a person looks for childcare in their city and does not reach an
 answer, in the same semantic-miss class as UC-07.
-Sources (merged): 6 childcare × city miss cells — Cincinnati, OH ·
-Columbus, OH · Austin, TX · Dallas, TX · Colorado Springs, CO ·
-Fort Worth, TX.
+Sources (merged, frequency kept): 6 childcare × city miss cells —
+Cincinnati, OH count unrecorded in capture ·
+Columbus, OH count unrecorded in capture ·
+Austin, TX count unrecorded in capture ·
+Dallas, TX count unrecorded in capture ·
+Colorado Springs, CO count unrecorded in capture ·
+Fort Worth, TX count unrecorded in capture.
 Implied area: semantic answering for childcare.
 Catalog home: #32 Resource & Option Finder.
 State: candidate.
