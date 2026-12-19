@@ -1,0 +1,140 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "match.explain.v1",
+    "request_id": "example-req-match-0001",
+    "outcome": "explained",
+    "abstention_reason": null,
+    "explanations": [
+      {
+        "match_id": "match-rent",
+        "statements": [
+          {
+            "statement_id": "s1",
+            "aspect": "fit_to_need",
+            "text": "This match addresses the rent part of the stated need: it helps Springfield residents pay up to two months of back rent.",
+            "assertion_kind": "source_statement",
+            "evidence": [
+              {
+                "evidence_id": "ev-m1",
+                "block_id": "b1",
+                "quote": "helps Springfield residents pay up to two months of back rent",
+                "span": {
+                  "start": 42,
+                  "end": 103,
+                  "unit": "utf16_code_unit"
+                }
+              }
+            ]
+          },
+          {
+            "statement_id": "s2",
+            "aspect": "availability",
+            "text": "Applications for this match are open now.",
+            "assertion_kind": "source_statement",
+            "evidence": [
+              {
+                "evidence_id": "ev-m1",
+                "block_id": "b1",
+                "quote": "Applications are open now",
+                "span": {
+                  "start": 105,
+                  "end": 130,
+                  "unit": "utf16_code_unit"
+                }
+              }
+            ]
+          }
+        ],
+        "unknowns": [
+          {
+            "aspect": "cost",
+            "reason": "not_stated"
+          }
+        ]
+      },
+      {
+        "match_id": "match-utility",
+        "statements": [
+          {
+            "statement_id": "s3",
+            "aspect": "fit_to_need",
+            "text": "This match addresses the utility-bill part of the stated need: it pays part of an overdue electric or gas bill.",
+            "assertion_kind": "source_statement",
+            "evidence": [
+              {
+                "evidence_id": "ev-m2",
+                "block_id": "b1",
+                "quote": "pays part of a household's overdue electric or gas bill",
+                "span": {
+                  "start": 33,
+                  "end": 88,
+                  "unit": "utf16_code_unit"
+                }
+              }
+            ]
+          }
+        ],
+        "unknowns": []
+      },
+      {
+        "match_id": "match-benefits",
+        "statements": [
+          {
+            "statement_id": "s4",
+            "aspect": "supplied_features",
+            "text": "This match helps residents sign up for food and cash benefits programs.",
+            "assertion_kind": "source_statement",
+            "evidence": [
+              {
+                "evidence_id": "ev-m3",
+                "block_id": "b1",
+                "quote": "helps residents sign up for food and cash benefits programs",
+                "span": {
+                  "start": 38,
+                  "end": 97,
+                  "unit": "utf16_code_unit"
+                }
+              }
+            ]
+          }
+        ],
+        "unknowns": [
+          {
+            "aspect": "cost",
+            "reason": "not_stated"
+          }
+        ]
+      }
+    ],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "match.explain.v1@1.0.0",
+      "prompt_digest": "ad623baca555a934c657d3dad443225a683dabb3b804bff02491c2ab722325ee",
+      "input_schema_digest": "4f63aa8f733d57910d186d1f9cf2ffa3ad606e8a7de9fca9c9ddfb0b99ecb7d4",
+      "output_schema_digest": "23d5c9a788e902089676e8abc2c879a7e04d66420784dc85ee4bed85944b9af9",
+      "input_digest": "7c61ddd439649c98addc1bfa4e6d41b2497250be5cdd8cfc8eac5c8c72654686",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "match_coverage": "passed",
+        "order_preservation": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}
