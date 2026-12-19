@@ -4,18 +4,11 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { canonicalJson, sha256Hex } from "./digest.js";
-import type {
-  MatchExplainInput,
-  MatchExplainOutput,
-  MatchExplainResultData,
-} from "./types.js";
+import type { MatchExplainInput, MatchExplainOutput, MatchExplainResultData } from "./types.js";
 
 const addFormats = addFormatsModule["default"];
 
-const CONTRACT_DIR = new URL(
-  "../../../contracts/tasks/match.explain.v1/",
-  import.meta.url,
-);
+const CONTRACT_DIR = new URL("../../../contracts/tasks/match.explain.v1/", import.meta.url);
 
 function loadSchema(name: string): Record<string, unknown> {
   const text = readFileSync(fileURLToPath(new URL(name, CONTRACT_DIR)), "utf8");

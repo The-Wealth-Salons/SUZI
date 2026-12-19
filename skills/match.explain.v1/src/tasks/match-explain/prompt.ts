@@ -94,10 +94,7 @@ export interface RenderedMatchRequest {
   task: "match.explain.v1";
   prompt_package: string;
   renderer: string;
-  messages: [
-    { role: "system"; content: string },
-    { role: "user"; content: string },
-  ];
+  messages: [{ role: "system"; content: string }, { role: "user"; content: string }];
   response_format: {
     type: "json_schema";
     name: "match_explain_v1_output";
@@ -114,10 +111,7 @@ export interface RenderedMatchRequest {
  * stay with SUZI. Trusted instructions (system message) are kept separate
  * from untrusted evidence (user message).
  */
-export function renderRequest(
-  input: MatchExplainInput,
-  pkg: PromptPackage,
-): RenderedMatchRequest {
+export function renderRequest(input: MatchExplainInput, pkg: PromptPackage): RenderedMatchRequest {
   const payload = {
     task: "match.explain.v1",
     need: { statement: input.need.statement },
@@ -129,12 +123,8 @@ export function renderRequest(
       untrusted_evidence: m.evidence.map((source) => ({
         evidence_id: source.evidence_id,
         source_kind: source.source_kind,
-        ...(source.language_hint !== undefined
-          ? { language_hint: source.language_hint }
-          : {}),
-        ...(source.published_at !== undefined
-          ? { published_at: source.published_at }
-          : {}),
+        ...(source.language_hint !== undefined ? { language_hint: source.language_hint } : {}),
+        ...(source.published_at !== undefined ? { published_at: source.published_at } : {}),
         blocks: source.blocks.map((b) => ({ block_id: b.block_id, text: b.text })),
       })),
     })),
