@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { trackCta } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { GITHUB_URL } from "@/components/SiteChrome";
+import { canonicalLink } from "@/lib/seo";
 
 export const Route = createFileRoute("/github")({
   head: () => ({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/github")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/github")],
   }),
   component: Github,
 });
@@ -236,3 +238,4 @@ function Github() {
     </div>
   );
 }
+

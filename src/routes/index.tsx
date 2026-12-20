@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PinqLogo } from "@/components/PinqMark";
 import { GITHUB_URL } from "@/components/SiteChrome";
 import symbol from "@/assets/brand/suzi-symbol-color.svg";
+import { canonicalLink, jsonLdScript, suziOrganizationJsonLd, suziWebSiteJsonLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -15,6 +16,8 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/")],
+    scripts: [jsonLdScript(suziOrganizationJsonLd()), jsonLdScript(suziWebSiteJsonLd())],
   }),
   component: Home,
 });
@@ -164,3 +167,4 @@ function Home() {
     </div>
   );
 }
+

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { trackCta } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { GITHUB_URL } from "@/components/SiteChrome";
+import { canonicalLink, jsonLdScript, suziSkillCatalogJsonLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/tools")({
   head: () => ({
@@ -21,6 +22,8 @@ export const Route = createFileRoute("/tools")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [canonicalLink("/tools")],
+    scripts: [jsonLdScript(suziSkillCatalogJsonLd())],
   }),
   component: Tools,
 });
@@ -239,3 +242,4 @@ function Tools() {
     </div>
   );
 }
+
