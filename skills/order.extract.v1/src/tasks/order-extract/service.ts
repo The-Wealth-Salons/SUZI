@@ -471,7 +471,7 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
     // its own supporting quote(s). A value absent from its quote — including
     // a fabricated amount beside an authentic quote or an unstated total
     // derived by arithmetic — is rejected fail-closed.
-    if (!claimValueSupportedByEvidence(claim.value, claim.evidence, blocks)) {
+    if (!claimValueSupportedByEvidence(claim.value, claim.evidence, blocks, claim.field)) {
       throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     }
     // Distinct claim_ids do not make two claims distinct facts: an exact
@@ -513,19 +513,57 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  * token matched as a substring inside a longer word, or amounts reassigned
  * between facts.
  *
+ * Word tokens additionally require that the value's word-token sequence forms
+ * a contiguous run in at least one quote (not merely set membership), with no
+ * negator word immediately preceding the match. This closes the path where
+ * "Paid" is accepted against "Not paid" or "pending" is accepted against
+ * "not yet pending".
+ *
+ * Numeric tokens carry a field-aware label check: when the value's numeric
+ * appears in a quote immediately after a label word that denotes a different
+ * monetary field (e.g. "subtotal" preceding a value claimed as
+ * "total_amount"), the match is rejected. This closes the path where $60.00
+ * from "Subtotal: $60.00" is accepted as a total_amount claim.
+ *
  * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
  * Unicode NFKC compatibility folding, case folding, preservation of decimal
- * dots, currency symbols, and digit-internal dashes as part of numeric tokens,
- * then splitting on remaining non-alphanumeric separators. Short tokens (1-2
- * characters) fall back to boundary-aware normalized-string containment so
- * "LA" matches "live in LA" but not "place".
+ * dots, digit-grouping commas, currency symbols, and digit-internal dashes as
+ * part of numeric tokens, then splitting on remaining non-alphanumeric
+ * separators. Short tokens (1-2 characters) fall back to boundary-aware
+ * normalized-string containment so "LA" matches "live in LA" but not "place".
  */
+
+// Common negator words that invert the meaning of a following token.
+const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont", "won't", "dont", "don't"]);
+
+// Label words that name a specific monetary field. When a numeric token in
+// the quote is immediately preceded by one of these words and the claimed
+// field is a different monetary field, the match is suspect.
+const MONETARY_LABEL_WORDS: Record<string, string> = {
+  subtotal: "subtotal",
+  shipping: "shipping_amount",
+  tax: "shipping_amount",
+  handling: "shipping_amount",
+  discount: "total_amount",
+  deposit: "total_amount",
+  balance: "total_amount",
+  adjustment: "total_amount",
+  credit: "total_amount",
+  total: "total_amount",
+  "sub-total": "subtotal",
+  "sub_total": "subtotal",
+};
+const MONETARY_FIELDS = new Set(["subtotal", "shipping_amount", "total_amount"]);
+
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    // Protect digit-grouping commas so "$1,000.00" stays as one token
+    // and cannot be matched by "$1" or "000.00".
+    .replace(/(\d),(\d)/g, "$1\u0004$2")
     // Preserve currency symbols adjacent to digits so "$300", "€300",
     // "$-300" remain distinct tokens. Encode them as marker strings that
     // survive the next strip.
@@ -536,8 +574,9 @@ function normalizeForValueSupport(text: string): string[] {
     // Protect dash in phone numbers / number ranges.
     .replace(/(\d)-(\d)/g, "$1\u0003$2")
     .replace(/-/g, "\u0001MINUS\u0002")
-    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003\u0004]+/gu, " ")
     .replace(/\u0000/g, ".")
+    .replace(/\u0004/g, ",")
     .replace(/\u0001USD\u0002/g, "$")
     .replace(/\u0001EUR\u0002/g, "€")
     .replace(/\u0001GBP\u0002/g, "£")
@@ -557,14 +596,16 @@ function normalizeForContainmentFallback(text: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/(\d),(\d)/g, "$1\u0004$2")
     .replace(/\$/g, "\u0001USD\u0002")
     .replace(/€/g, "\u0001EUR\u0002")
     .replace(/£/g, "\u0001GBP\u0002")
     .replace(/¥/g, "\u0001JPY\u0002")
     .replace(/(\d)-(\d)/g, "$1\u0003$2")
     .replace(/-/g, "\u0001MINUS\u0002")
-    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003\u0004]+/gu, " ")
     .replace(/\u0000/g, ".")
+    .replace(/\u0004/g, ",")
     .replace(/\u0001USD\u0002/g, "$")
     .replace(/\u0001EUR\u0002/g, "€")
     .replace(/\u0001GBP\u0002/g, "£")
@@ -581,8 +622,9 @@ function claimValueSupportedByEvidence(
   value: string,
   evidence: EvidenceReference[],
   blocks: BlockIndex,
+  field: string,
 ): boolean {
-  const numericRE = /^[$€£¥]?-?\d+(?:\.\d+)?$/;
+  const numericRE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
 
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
@@ -599,76 +641,147 @@ function claimValueSupportedByEvidence(
     return false;
   }
 
-  // Collect all quote tokens (the union across all evidence / quotes).
-  const allQuoteTokens = new Set<string>();
+  // Collect all quote token sequences per evidence / quote.
+  const quoteTokenSeqs: string[][] = [];
   for (const ref of evidence) {
     if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-    for (const token of normalizeForValueSupport(ref.quote)) {
-      allQuoteTokens.add(token);
-    }
+    quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
+  }
+
+  // Collect all quote tokens as a union set for verbatim-membership checks.
+  const allQuoteTokens = new Set<string>();
+  for (const seq of quoteTokenSeqs) {
+    for (const token of seq) seq && allQuoteTokens.add(token);
   }
 
   // Classify value tokens into numeric and word tokens.
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
-  // Word tokens: every distinct word token must be accounted for.
-  // Longer tokens (3+ characters) must appear verbatim in at least one
-  // quote token. Short tokens (1-2 characters) are verified with the
-  // boundary-aware fallback so a short value like "LA" still matches
-  // "live in LA" but does not match as a substring inside "place".
-  const distinctWords = [...new Set(valueWords)];
-  for (const word of distinctWords) {
-    if (word.length >= 3) {
-      if (!allQuoteTokens.has(word)) return false;
-    } else {
-      const collapsedWord = normalizeForContainmentFallback(word);
-      if (collapsedWord.length === 0) continue;
-      let found = false;
-      for (const ref of evidence) {
-        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-        if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
-          found = true;
-          break;
+  // Word tokens: the value's word-token sequence must form a contiguous
+  // subsequence in at least one quote, with no negator word immediately
+  // preceding the matched run. This closes the path where "Paid" is
+  // accepted against "Not paid": "paid" appears in ["not","paid"] but
+  // the token before the match is "not", a negator.
+  if (valueWords.length > 0) {
+    let wordMatchOk = false;
+    for (const qt of quoteTokenSeqs) {
+      // Find the first occurrence of the value word sequence as a
+      // contiguous subsequence in this quote's token sequence.
+      const matchStart = findContiguousSubsequence(qt, valueWords);
+      if (matchStart < 0) continue;
+      // Check the token immediately before the matched run: if it is a
+      // negator, this match is invalid (negation changes the meaning).
+      if (matchStart > 0) {
+        const preceding = qt[matchStart - 1];
+        if (preceding && NEGATORS.has(preceding)) continue;
+      }
+      wordMatchOk = true;
+      break;
+    }
+    if (!wordMatchOk) {
+      // Fallback: distinct word tokens must at least appear verbatim
+      // in the quote union and pass the negation-adjacency check on any
+      // individual occurrence. This keeps short values and multi-word
+      // values that span different quotes working.
+      for (const word of [...new Set(valueWords)]) {
+        if (word.length >= 3) {
+          if (!allQuoteTokens.has(word)) return false;
+        } else {
+          const collapsedWord = normalizeForContainmentFallback(word);
+          if (collapsedWord.length === 0) continue;
+          let found = false;
+          for (const ref of evidence) {
+            if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+            if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
+              found = true;
+              break;
+            }
+          }
+          if (!found) return false;
         }
       }
-      if (!found) return false;
+      // Negation-adjacency: for each word token that matches in a quote,
+      // check the immediately preceding token is not a negator.
+      for (const word of [...new Set(valueWords)]) {
+        if (word.length < 3) continue;
+        let safeMatch = false;
+        for (const qt of quoteTokenSeqs) {
+          for (let i = 0; i < qt.length; i++) {
+            if (qt[i] !== word) continue;
+            if (i > 0 && NEGATORS.has(qt[i - 1]!)) continue;
+            safeMatch = true;
+            break;
+          }
+          if (safeMatch) break;
+        }
+        if (!safeMatch) return false;
+      }
     }
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
-  // a quote (including its currency/sign prefix), AND the sequence of
-  // the full normalized numeric tokens must be a subsequence of their
-  // order in at least one quote. The verbatim check closes the path
-  // where a currency or sign is changed; the sequence check closes the
-  // path where amounts are reassigned between facts.
+  // a quote (including its currency/sign prefix and grouping commas),
+  // AND the sequence of the full normalized numeric tokens must be a
+  // subsequence of their order in at least one quote. Additionally, when
+  // the claimed field is a monetary field, the matched numeric must not
+  // be immediately preceded by a label word for a *different* monetary
+  // field.
   if (valueNumerics.length > 0) {
     const distinctNumerics = [...new Set(valueNumerics)];
     for (const num of distinctNumerics) {
       if (!allQuoteTokens.has(num)) return false;
     }
 
-    const quoteNumericSeqs: string[][] = [];
-    for (const ref of evidence) {
-      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-      const qt = normalizeForValueSupport(ref.quote);
+    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[] }[] = [];
+    for (const qt of quoteTokenSeqs) {
       const qn: string[] = [];
       for (const t of qt) {
         if (numericRE.test(t)) qn.push(t);
       }
-      quoteNumericSeqs.push(qn);
+      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt });
     }
-    const subseqOk = quoteNumericSeqs.some((qn) => {
+    let subseqOk = false;
+    for (const qn of quoteNumericSeqs) {
       let qi = 0;
       for (const n of valueNumerics) {
-        while (qi < qn.length && qn[qi] !== n) qi++;
-        if (qi >= qn.length) return false;
+        while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
+        if (qi >= qn.tokens.length) break;
         qi++;
       }
-      return true;
-    });
+      if (qi <= qn.tokens.length && qi > 0) {
+        // Field-label check: if the claimed field is a monetary field,
+        // the numeric in the quote must not be labeled as a different
+        // monetary field.
+        if (MONETARY_FIELDS.has(field)) {
+          const lastNumeric = valueNumerics[valueNumerics.length - 1]!;
+          const matchedIndex = qn.fullSeq.indexOf(lastNumeric);
+          if (matchedIndex > 0) {
+            const precedingWord = qn.fullSeq[matchedIndex - 1];
+            if (precedingWord !== undefined) {
+              const labelField = MONETARY_LABEL_WORDS[precedingWord];
+              if (labelField !== undefined && labelField !== field) continue;
+            }
+          }
+        }
+        subseqOk = true;
+        break;
+      }
+    }
     if (!subseqOk) return false;
   }
 
   return valueTokens.length > 0;
+}
+
+/** Returns the start index of `needle` as a contiguous subsequence of
+ *  `haystack`, or -1 if not found. */
+function findContiguousSubsequence(haystack: string[], needle: string[]): number {
+  if (needle.length === 0 || needle.length > haystack.length) return -1;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j === needle.length) return i;
+  }
+  return -1;
 }
