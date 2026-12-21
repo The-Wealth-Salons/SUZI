@@ -1,0 +1,184 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "sender_organization",
+      "value": "Maple Street Food Pantry",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Maple Street Food Pantry"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "sender_name",
+      "value": "Ana Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Ana Ruiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "sender_role",
+      "value": "Pantry Manager",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Pantry Manager"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "recipient_name",
+      "value": "Ben Osei",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Mr. Ben Osei"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "recipient_organization",
+      "value": "Cozy Threads Retail Group",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Cozy Threads Retail Group"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "request_type",
+      "value": "in_kind",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "an in-kind donation of 200 winter coats"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "items_requested",
+      "value": "200 winter coats",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "200 winter coats"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "purpose",
+      "value": "keep unhoused neighbors warm through the winter season",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "keep unhoused neighbors warm through the winter season"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "program_or_event_name",
+      "value": "Winter Warmth Drive",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Winter Warmth Drive"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "event_date",
+      "value": "November 6, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "November 6, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "response_deadline",
+      "value": "October 9, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "answer by October 9, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "contact_name",
+      "value": "Priya Shah",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Priya Shah"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "contact_detail",
+      "value": "pshah@maplestreetpantry.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "pshah@maplestreetpantry.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "amount_requested",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}
