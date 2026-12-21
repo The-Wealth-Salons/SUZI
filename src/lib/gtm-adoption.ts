@@ -13,11 +13,7 @@ export type SampleRun = {
   claims: readonly Claim[];
   unknown_fields: readonly UnknownField[];
 };
-export function highlight(
-  blocks: readonly Block[],
-  blockId: string,
-  quote: string,
-) {
+export function highlight(blocks: readonly Block[], blockId: string, quote: string) {
   const matching = blocks.filter((b) => b.id === blockId);
   const source = matching[0]?.text;
   if (!source || matching.length !== 1 || !quote.trim()) return null;
@@ -31,9 +27,7 @@ export function highlight(
 }
 export function readingView(run: SampleRun) {
   return run.claims.map((claim) => {
-    const segments = claim.evidence.map((e) =>
-      highlight(run.blocks, e.block_id, e.quote),
-    );
+    const segments = claim.evidence.map((e) => highlight(run.blocks, e.block_id, e.quote));
     const verified = segments.length > 0 && segments.every((s) => s !== null);
     return { field: claim.field, verified, segments: verified ? segments : [] };
   });
@@ -64,15 +58,16 @@ export function exampleCard(
 }
 function fields(run: SampleRun) {
   const result = new Map<string, string[]>();
-  const add = (key: string, value: string) =>
-    result.set(key, [...(result.get(key) ?? []), value]);
+  const add = (key: string, value: string) => result.set(key, [...(result.get(key) ?? []), value]);
   for (const c of run.claims)
     add(
       c.field,
-      JSON.stringify(["claim", c.evidence.map((e) => [e.block_id, e.quote])]),
+      JSON.stringify([
+        "claim",
+        c.evidence.map((e) => JSON.stringify([e.block_id, e.quote])).sort(),
+      ]),
     );
-  for (const u of run.unknown_fields)
-    add(u.field, JSON.stringify(["unknown", u.reason]));
+  for (const u of run.unknown_fields) add(u.field, JSON.stringify(["unknown", u.reason]));
   return result;
 }
 export function compareSamples(a: SampleRun, b: SampleRun) {
@@ -86,21 +81,16 @@ export function compareSamples(a: SampleRun, b: SampleRun) {
     a.version === b.version ||
     !a.blocks.length ||
     a.blocks.length !== b.blocks.length ||
-    a.blocks.some(
-      (x, i) => x.id !== b.blocks[i]?.id || x.text !== b.blocks[i]?.text,
-    )
+    a.blocks.some((x, i) => x.id !== b.blocks[i]?.id || x.text !== b.blocks[i]?.text)
   )
     return null;
-  if ([...readingView(a), ...readingView(b)].some((r) => !r.verified))
-    return null;
+  if ([...readingView(a), ...readingView(b)].some((r) => !r.verified)) return null;
   const left = fields(a),
     right = fields(b);
   return Array.from(new Set([...left.keys(), ...right.keys()]))
     .sort()
     .map((field) => ({
       field,
-      changed:
-        JSON.stringify(left.get(field)?.sort()) !==
-        JSON.stringify(right.get(field)?.sort()),
+      changed: JSON.stringify(left.get(field)?.sort()) !== JSON.stringify(right.get(field)?.sort()),
     }));
 }
