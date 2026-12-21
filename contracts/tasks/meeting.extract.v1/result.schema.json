@@ -136,7 +136,8 @@
               },
               "required": [
                 "field"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "required": [
@@ -144,7 +145,8 @@
                 "due_date",
                 "owner_unknown_reason",
                 "due_date_unknown_reason"
-              ]
+              ],
+              "type": "object"
             }
           },
           {
@@ -158,7 +160,8 @@
               },
               "required": [
                 "field"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "not": {
@@ -184,7 +187,8 @@
                     ]
                   }
                 ]
-              }
+              },
+              "type": "object"
             }
           },
           {
@@ -196,14 +200,16 @@
               },
               "required": [
                 "owner"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "properties": {
                 "owner_unknown_reason": {
                   "type": "string"
                 }
-              }
+              },
+              "type": "object"
             }
           },
           {
@@ -215,14 +221,16 @@
               },
               "required": [
                 "owner"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "properties": {
                 "owner_unknown_reason": {
                   "const": null
                 }
-              }
+              },
+              "type": "object"
             }
           },
           {
@@ -234,14 +242,16 @@
               },
               "required": [
                 "due_date"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "properties": {
                 "due_date_unknown_reason": {
                   "type": "string"
                 }
-              }
+              },
+              "type": "object"
             }
           },
           {
@@ -253,14 +263,16 @@
               },
               "required": [
                 "due_date"
-              ]
+              ],
+              "type": "object"
             },
             "then": {
               "properties": {
                 "due_date_unknown_reason": {
                   "const": null
                 }
-              }
+              },
+              "type": "object"
             }
           }
         ]
