@@ -182,4 +182,99 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status).toBe("failed");
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("passes an exact short literal value LA that matches the quote (P2 short-literal regression)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "LA", evidence: [{ evidence_id: "ev-0001", block_id: "b1", quote: "a place I can reach" }] }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a short value NOT present in the quote (P2 short-literal regression)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "NY", evidence: [{ evidence_id: "ev-0001", block_id: "b1", quote: "in Spanish" }] }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects €300 currency change against a $300 quote (P2 currency sign gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? { ...claim, value: "The rent is $850 and I can pay €300, so I need help with the rest." }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects $-300 sign change against a $300 quote (P2 currency sign gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? { ...claim, value: "The rent is $850 and I can pay $-300, so I need help with the rest." }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes $300 vs $300 exact currency match (P2 currency sign gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(base) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });

@@ -493,13 +493,54 @@ function checkFieldCoverage(requested: NeedField[], output: NeedInterpretationOu
  * path where a genuine quote is paired with an arbitrary value such as an
  * unstated sensitive attribute or a materially different amount.
  */
+function normalizeForContainmentFallback(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function claimValueSupportedByEvidence(
   value: string,
   evidence: SpannedEvidenceReference[],
   blocks: BlockIndex,
 ): boolean {
+  const numericRE = /^[$€£¥]?-?\d+(?:\.\d+)?$/;
+
   const valueTokens = normalizeForValueSupport(value);
-  if (valueTokens.length === 0) return false;
+  if (valueTokens.length === 0) {
+    // Short content/literal values (e.g. "LA", "東京") are dropped by the
+    // length filter.  Fall back to exact normalized-string containment:
+    // the full collapsed value string must appear literally inside at
+    // least one quote's collapsed string.
+    const collapsedValue = normalizeForContainmentFallback(value);
+    if (collapsedValue.length > 0) {
+      for (const ref of evidence) {
+        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
+        if (blockText === undefined) continue;
+        if (normalizeForContainmentFallback(ref.quote).includes(collapsedValue)) return true;
+      }
+    }
+    return false;
+  }
 
   // Collect all quote tokens (the union across all evidence / quotes).
   const allQuoteTokens = new Set<string>();
@@ -511,8 +552,8 @@ function claimValueSupportedByEvidence(
     }
   }
 
-  // Classify value tokens into numeric (integer or decimal) and word tokens.
-  const numericRE = /^\d+(\.\d+)?$/;
+  // Classify value tokens into numeric (integer or decimal, possibly
+  // prefixed with currency symbol or minus sign) and word tokens.
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
@@ -532,12 +573,27 @@ function claimValueSupportedByEvidence(
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
-  // a quote, AND their sequence order in the value must be a subsequence
-  // of their order in at least one quote.  This closes the path where
-  // amounts are reassigned between facts (e.g. value "The rent is $300
-  // and I can pay $850" against a "$850 rent / $300 payment" quote).
+  // a quote (including its currency/sign prefix), AND the sequence of
+  // their numeric values must be a subsequence of their order in at least
+  // one quote.  The verbatim check closes the path where a currency or
+  // sign is changed (e.g. "$300" vs "€300").  The subsequence check
+  // closes the path where amounts are reassigned between facts
+  // (e.g. value "The rent is $300 and I can pay $850" against a
+  // "$850 rent / $300 payment" quote).
   if (valueNumerics.length > 0) {
-    // Gather the sequence of numeric tokens from each quote.
+    // Every distinct numeric token must appear verbatim in the quote set.
+    const distinctNumerics = [...new Set(valueNumerics)];
+    for (const num of distinctNumerics) {
+      if (!allQuoteTokens.has(num)) return false;
+    }
+
+    // Gather the sequence of numeric values (stripped of currency/sign)
+    // from each quote for subsequence checking.
+    const numericValueRE = /^[$€£¥]?-?(\d+(?:\.\d+)?)$/;
+    const stripPrefix = (t: string): number => {
+      const m = t.match(numericValueRE);
+      return m ? parseFloat(m[1]!) : NaN;
+    };
     const quoteNumericSeqs: number[][] = [];
     for (const ref of evidence) {
       const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
@@ -545,12 +601,11 @@ function claimValueSupportedByEvidence(
       const qt = normalizeForValueSupport(ref.quote);
       const qn: number[] = [];
       for (const t of qt) {
-        if (numericRE.test(t)) qn.push(parseFloat(t));
+        if (numericRE.test(t)) qn.push(stripPrefix(t));
       }
       quoteNumericSeqs.push(qn);
     }
-    const vn = valueNumerics.map((t) => parseFloat(t));
-    // Check each quote's numeric sequence for subsequence membership.
+    const vn = valueNumerics.map((t) => stripPrefix(t));
     const subseqOk = quoteNumericSeqs.some((qn) => {
       let qi = 0;
       for (const n of vn) {
@@ -582,12 +637,29 @@ function normalizeForValueSupport(text: string): string[] {
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
-    .replace(/[^\p{L}\p{N}\p{M}\u0000]+/gu, " ")
+    // Preserve currency symbols and minus signs adjacent to digits so
+    // that "$300", "€300", "$-300", and "-300" remain distinct tokens.
+    // Encode them as ASCII marker strings that survive the next strip.
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    .replace(/(\d)-(\d)/g, "$1\u0003$2") // protect dash in phone numbers etc.
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
     .replace(/\u0000/g, ".")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => /^\d+(\.\d+)?$/.test(token) || token.length >= 3);
+    .filter((token) => /^[$€£¥]?-?\d+(?:\.\d+)?$/.test(token) || token.length >= 3);
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {
