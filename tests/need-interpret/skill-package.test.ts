@@ -361,6 +361,85 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
+  it("rejects −300 (U+2212 minus) sign change against a $300 quote (P2 Unicode minus gate)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? { ...claim, value: "The rent is $850 and I can pay −300, so I need help with the rest." }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes −300 (U+2212 minus) value against a quote stating the negative amount (P2 Unicode minus gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-unicode-minus",
+      "I can pay −300.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? {
+              ...claim,
+              value: "I can pay −300.",
+              evidence: [{ evidence_id: "ev-unicode-minus", block_id: "b1", quote: "I can pay −300." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes ASCII -300 value against a −300 (U+2212 minus) quote (P2 Unicode minus gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-unicode-minus-ascii",
+      "I can pay −300.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? {
+              ...claim,
+              value: "I can pay -300.",
+              evidence: [
+                { evidence_id: "ev-unicode-minus-ascii", block_id: "b1", quote: "I can pay −300." },
+              ],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   it("passes $300 vs $300 exact currency match (P2 currency sign gate)", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const base: NeedInterpretationOutput = JSON.parse(

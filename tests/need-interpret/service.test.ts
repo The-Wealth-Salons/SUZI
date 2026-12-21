@@ -515,6 +515,49 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
+  it("rejects −300 (U+2212 minus) sign change against a positive 300 quote (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay 300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay −300.", "I can pay 300."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes −300 (U+2212 minus) value against a quote stating the negative amount (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay −300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay −300.", "I can pay −300."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes ASCII -300 value against a −300 (U+2212 minus) quote (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay −300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay -300.", "I can pay −300."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
+
   it("passes $300 vs $300 exact currency match (P2 currency sign gate)", async () => {
     const text = "I need help paying rent. I can pay $300.";
     const adapter = createMockAdapter({

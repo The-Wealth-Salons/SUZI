@@ -512,6 +512,10 @@ function checkFieldCoverage(requested: NeedField[], output: NeedInterpretationOu
 function normalizeForContainmentFallback(text: string): string {
   return text
     .normalize("NFKC")
+    // NFKC does not fold U+2212 MINUS SIGN to ASCII hyphen-minus; without
+    // this fold the punctuation strip below would silently drop the sign,
+    // turning "\u2212300" into the positive token "300".
+    .replace(/\u2212/g, "-")
     .toLowerCase()
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
     .replace(/\$/g, "\u0001USD\u0002")
@@ -675,6 +679,10 @@ function claimValueSupportedByEvidence(
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
+    // NFKC does not fold U+2212 MINUS SIGN to ASCII hyphen-minus; without
+    // this fold the punctuation strip below would silently drop the sign,
+    // turning "\u2212300" into the positive token "300".
+    .replace(/\u2212/g, "-")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
