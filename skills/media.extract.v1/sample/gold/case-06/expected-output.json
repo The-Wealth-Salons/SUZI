@@ -1,0 +1,62 @@
+{
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "abstention_reason": "multiple_documents",
+  "claims": [],
+  "unknown_fields": [
+    {
+      "field": "event_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "event_date",
+      "reason": "not_stated"
+    },
+    {
+      "field": "venue",
+      "reason": "not_stated"
+    },
+    {
+      "field": "record_keeper",
+      "reason": "not_stated"
+    },
+    {
+      "field": "creator_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "creator_role",
+      "reason": "not_stated"
+    },
+    {
+      "field": "creator_works",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_subject_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_media_type",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_status",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_restrictions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "usage_rights",
+      "reason": "not_stated"
+    },
+    {
+      "field": "credit_line",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

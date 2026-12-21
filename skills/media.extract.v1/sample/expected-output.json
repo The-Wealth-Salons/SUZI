@@ -1,0 +1,545 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "media.extract.v1",
+    "request_id": "example-req-media-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "claim_id": "c1",
+        "field": "event_name",
+        "value": "Spring Lantern Festival",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Spring Lantern Festival",
+            "span": {
+              "start": 0,
+              "end": 23,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "field": "event_date",
+        "value": "April 18, 2026",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "April 18, 2026",
+            "span": {
+              "start": 50,
+              "end": 64,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "field": "venue",
+        "value": "Rosewood Community Hall",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Rosewood Community Hall",
+            "span": {
+              "start": 73,
+              "end": 96,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "field": "record_keeper",
+        "value": "Maya Chen",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Maya Chen",
+            "span": {
+              "start": 113,
+              "end": 122,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c5",
+        "field": "creator_name",
+        "value": "Jordan Ellis",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Jordan Ellis",
+            "span": {
+              "start": 14,
+              "end": 26,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c6",
+        "field": "creator_role",
+        "value": "photographer",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Photographer: Jordan Ellis",
+            "span": {
+              "start": 0,
+              "end": 26,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c7",
+        "field": "creator_works",
+        "value": "photographed the opening ceremony and the lantern parade",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "photographed the opening ceremony and the lantern parade",
+            "span": {
+              "start": 27,
+              "end": 83,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c8",
+        "field": "creator_name",
+        "value": "Priya Nair",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Priya Nair",
+            "span": {
+              "start": 99,
+              "end": 109,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c9",
+        "field": "creator_role",
+        "value": "videographer",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Videographer: Priya Nair",
+            "span": {
+              "start": 85,
+              "end": 109,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c10",
+        "field": "creator_works",
+        "value": "filmed the opening ceremony and the closing remarks",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "filmed the opening ceremony and the closing remarks",
+            "span": {
+              "start": 110,
+              "end": 161,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c11",
+        "field": "creator_name",
+        "value": "Sam Ortiz",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Sam Ortiz",
+            "span": {
+              "start": 170,
+              "end": 179,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c12",
+        "field": "creator_role",
+        "value": "other",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Other: Sam Ortiz",
+            "span": {
+              "start": 163,
+              "end": 179,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c13",
+        "field": "creator_works",
+        "value": "recorded audio interviews in the lobby",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "recorded audio interviews in the lobby",
+            "span": {
+              "start": 180,
+              "end": 218,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c14",
+        "field": "consent_subject_name",
+        "value": "Elena Ruiz",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 photo \u2014 granted",
+            "span": {
+              "start": 17,
+              "end": 45,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c15",
+        "field": "consent_media_type",
+        "value": "photo",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 photo \u2014 granted",
+            "span": {
+              "start": 17,
+              "end": 45,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c16",
+        "field": "consent_status",
+        "value": "granted",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 photo \u2014 granted",
+            "span": {
+              "start": 17,
+              "end": 45,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c17",
+        "field": "consent_restrictions",
+        "value": "no restrictions",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "granted, no restrictions",
+            "span": {
+              "start": 38,
+              "end": 62,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c18",
+        "field": "consent_subject_name",
+        "value": "Elena Ruiz",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 video \u2014 denied",
+            "span": {
+              "start": 64,
+              "end": 91,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c19",
+        "field": "consent_media_type",
+        "value": "video",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 video \u2014 denied",
+            "span": {
+              "start": 64,
+              "end": 91,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c20",
+        "field": "consent_status",
+        "value": "denied",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Elena Ruiz \u2014 video \u2014 denied",
+            "span": {
+              "start": 64,
+              "end": 91,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c21",
+        "field": "consent_subject_name",
+        "value": "Marcus Lee",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Marcus Lee \u2014 photo \u2014 granted",
+            "span": {
+              "start": 93,
+              "end": 121,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c22",
+        "field": "consent_media_type",
+        "value": "photo",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Marcus Lee \u2014 photo \u2014 granted",
+            "span": {
+              "start": 93,
+              "end": 121,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c23",
+        "field": "consent_status",
+        "value": "granted",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Marcus Lee \u2014 photo \u2014 granted",
+            "span": {
+              "start": 93,
+              "end": 121,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c24",
+        "field": "consent_restrictions",
+        "value": "do not use in paid advertising",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "restriction: do not use in paid advertising",
+            "span": {
+              "start": 123,
+              "end": 166,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c25",
+        "field": "consent_subject_name",
+        "value": "Sofia Park",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "no consent entry was recorded for Sofia Park",
+            "span": {
+              "start": 206,
+              "end": 250,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c26",
+        "field": "consent_status",
+        "value": "not_recorded",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "no consent entry was recorded for Sofia Park",
+            "span": {
+              "start": 206,
+              "end": 250,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c27",
+        "field": "usage_rights",
+        "value": "publish the photos and video on the festival website and social channels",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "publish the photos and video on the festival website and social channels",
+            "span": {
+              "start": 33,
+              "end": 105,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c28",
+        "field": "credit_line",
+        "value": "Photos by Jordan Ellis; video by Priya Nair",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Photos by Jordan Ellis; video by Priya Nair",
+            "span": {
+              "start": 120,
+              "end": 163,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "unknown_fields": [],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "media.extract.v1@1.0.0",
+      "prompt_digest": "c7fcf41a4d7ac05e8eb77e900dec4f35565ded07d7b94e6f85cbfaa09eddb7cc",
+      "input_schema_digest": "b5ad79c552a934b146ee455accff8e9e504641dbb03f813dafa669718f786033",
+      "output_schema_digest": "85d331cf2a4bc286e7329e86c701386df2b0ca72a922f8bb5c7c45f93ad130ee",
+      "input_digest": "50614984c381df84bc314a67e74c0ab8d364678bd9803fd32135f9eb3d78319b",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}

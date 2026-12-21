@@ -1,0 +1,1 @@
+Harborview Night Market media record. Event date: June 6, 2026. Venue: Pier 9 Hall. Record kept by Lena Ortiz. Photographer: Ana Ruiz photographed the food stalls. Consent records: Tom Becker — photo — granted, no restrictions. Usage rights: The team may publish photos on the market website. Credit line: Photos by Ana Ruiz.

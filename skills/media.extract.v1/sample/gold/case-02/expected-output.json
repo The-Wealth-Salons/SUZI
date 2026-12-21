@@ -1,0 +1,153 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "event_name",
+      "value": "Riverbend Parade",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Riverbend Parade"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "event_date",
+      "value": "July 4, 2026",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "July 4, 2026"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "venue",
+      "value": "Main Street",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Main Street"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "record_keeper",
+      "value": "Chris Dodd",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Chris Dodd"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "creator_name",
+      "value": "Jo Park",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Jo Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "creator_role",
+      "value": "videographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Videographer: Jo Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "creator_works",
+      "value": "filmed the parade route",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "filmed the parade route"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "consent_subject_name",
+      "value": "Alex Reed",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Alex Reed \u2014 video \u2014 denied"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "consent_media_type",
+      "value": "video",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Alex Reed \u2014 video \u2014 denied"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "consent_status",
+      "value": "denied",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Alex Reed \u2014 video \u2014 denied"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "usage_rights",
+      "reason": "not_stated"
+    },
+    {
+      "field": "credit_line",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_restrictions",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

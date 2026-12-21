@@ -1,0 +1,374 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "event_name",
+      "value": "Spring Lantern Festival",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Spring Lantern Festival"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "event_date",
+      "value": "April 18, 2026",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "April 18, 2026"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "venue",
+      "value": "Rosewood Community Hall",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Rosewood Community Hall"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "record_keeper",
+      "value": "Maya Chen",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Maya Chen"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "creator_name",
+      "value": "Jordan Ellis",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Jordan Ellis"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "creator_role",
+      "value": "photographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Photographer: Jordan Ellis"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "creator_works",
+      "value": "photographed the opening ceremony and the lantern parade",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "photographed the opening ceremony and the lantern parade"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "creator_name",
+      "value": "Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "creator_role",
+      "value": "videographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Videographer: Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "creator_works",
+      "value": "filmed the opening ceremony and the closing remarks",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "filmed the opening ceremony and the closing remarks"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "creator_name",
+      "value": "Sam Ortiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Sam Ortiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "creator_role",
+      "value": "other",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Other: Sam Ortiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "creator_works",
+      "value": "recorded audio interviews in the lobby",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "recorded audio interviews in the lobby"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "consent_subject_name",
+      "value": "Elena Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c15",
+      "field": "consent_media_type",
+      "value": "photo",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c16",
+      "field": "consent_status",
+      "value": "granted",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c17",
+      "field": "consent_restrictions",
+      "value": "no restrictions",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "granted, no restrictions"
+        }
+      ]
+    },
+    {
+      "claim_id": "c18",
+      "field": "consent_subject_name",
+      "value": "Elena Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 video \u2014 denied"
+        }
+      ]
+    },
+    {
+      "claim_id": "c19",
+      "field": "consent_media_type",
+      "value": "video",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 video \u2014 denied"
+        }
+      ]
+    },
+    {
+      "claim_id": "c20",
+      "field": "consent_status",
+      "value": "denied",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Elena Ruiz \u2014 video \u2014 denied"
+        }
+      ]
+    },
+    {
+      "claim_id": "c21",
+      "field": "consent_subject_name",
+      "value": "Marcus Lee",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Marcus Lee \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c22",
+      "field": "consent_media_type",
+      "value": "photo",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Marcus Lee \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c23",
+      "field": "consent_status",
+      "value": "granted",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Marcus Lee \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c24",
+      "field": "consent_restrictions",
+      "value": "do not use in paid advertising",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "restriction: do not use in paid advertising"
+        }
+      ]
+    },
+    {
+      "claim_id": "c25",
+      "field": "consent_subject_name",
+      "value": "Sofia Park",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "no consent entry was recorded for Sofia Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c26",
+      "field": "consent_status",
+      "value": "not_recorded",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "no consent entry was recorded for Sofia Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c27",
+      "field": "usage_rights",
+      "value": "publish the photos and video on the festival website and social channels",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "publish the photos and video on the festival website and social channels"
+        }
+      ]
+    },
+    {
+      "claim_id": "c28",
+      "field": "credit_line",
+      "value": "Photos by Jordan Ellis; video by Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Photos by Jordan Ellis; video by Priya Nair"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}
