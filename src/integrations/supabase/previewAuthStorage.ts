@@ -133,7 +133,12 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     writtenLocal: string | null | undefined;
   }
   const latest = new Map<string, LatestState>();
-  const retain = (key: string, state: LatestState) => {
+  // Order GETs by request time, and mutations by the time they take effect.
+  // Completing an older read must not invalidate a later pending read.
+  let sequence = 0;
+  const applied = new Map<string, number>();
+  const retain = (key: string, state: LatestState, order = ++sequence) => {
+    applied.set(key, order);
     latest.set(key, state);
   };
   // Broker-failure fallback: the retained state wins exactly while local
@@ -161,6 +166,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
       const initial = fallback(key);
+      const readOrder = ++sequence;
       const startLatest = latest.get(key);
       // Seed with the latest effective per-key state, not raw local storage:
       // an editor that never cached this session answers with the seed, so
@@ -175,35 +181,24 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       firstGet = false;
       // A late GET cannot supersede an intervening write or a change in another tab.
       const current = readLocal(key);
-      if (latest.get(key) !== startLatest || (current !== undefined && current !== local)) {
+      const retained = latest.get(key);
+      if ((applied.get(key) ?? 0) > readOrder || (startLatest && !retained)) {
         return fallback(key);
       }
-      // '' is the logout tombstone: clear the local copy too so it can't resurrect if
-      // the broker later goes silent. A null value means never-synced -> keep local.
+      // An earlier read may itself have seeded or cleared local storage.
+      // Regaining access to empty storage is not an independent write.
+      const baseline = retained !== startLatest ? retained?.writtenLocal : local;
+      if (current !== undefined && current !== (baseline ?? null)) return fallback(key);
+
+      // The empty string is a logout tombstone. Null means never synced.
       if (res?.ok && res.value !== null) {
-        if (res.value === '') {
-          // The generation check guards the removal too: a delayed reply must
-          // not mutate local storage once a newer write through this adapter
-          // has superseded the state this GET started from.
-          if (local !== undefined && readLocal(key) === local && latest.get(key) === startLatest) {
-            try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
-          }
-          // Adopt the revocation unless a local write superseded it mid-flight.
-          if (latest.get(key) === startLatest) {
-            retain(key, { value: null, supersededLocal: local, writtenLocal: readLocal(key) });
-          }
-          return null;
-        }
-        // Seed this origin so a new tab, whose editor holds no session, stays signed in.
-        // Same generation guard as the removal above: a delayed reply must not
-        // seed its older editor value over a newer retained write.
-        if (local === null && readLocal(key) === null && latest.get(key) === startLatest) {
-          try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
-        }
-        if (latest.get(key) === startLatest) {
-          retain(key, { value: res.value, supersededLocal: local, writtenLocal: readLocal(key) });
-        }
-        return res.value;
+        const value = res.value === '' ? null : res.value;
+        try {
+          if (value === null && current !== undefined) localStorage.removeItem(key);
+          else if (value !== null && current === null) localStorage.setItem(key, value);
+        } catch { /* blocked or full storage: retain the broker's answer in memory */ }
+        retain(key, { value, supersededLocal: current, writtenLocal: readLocal(key) }, readOrder);
+        return value;
       }
       return fallback(key);
     },

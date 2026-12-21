@@ -407,4 +407,40 @@ describe("brokeredPreviewStorage", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(pending).resolves.toBe(SESSION_B);
   });
+
+  it.each([false, true])("preserves the later logout with reverse replies=%s", async (reverse) => {
+    storage.setItem(KEY, SESSION_A);
+    editor.holdReplies = true;
+    const adapter = makeAdapter();
+    const first = adapter.getItem(KEY);
+    const second = adapter.getItem(KEY);
+    const older = editor.held[0]!;
+    const newer = editor.held.find((m) => m.requestId !== older.requestId)!;
+    if (!reverse) {
+      editor.store.set(KEY, SESSION_A);
+      editor.answer(older);
+      await expect(first).resolves.toBe(SESSION_A);
+    }
+    editor.store.set(KEY, "");
+    editor.answer(newer);
+    await expect(second).resolves.toBeNull();
+    if (reverse) {
+      editor.store.set(KEY, SESSION_A);
+      editor.answer(older);
+      await expect(first).resolves.toBeNull();
+    }
+    expect(storage.getItem(KEY)).toBeNull();
+  });
+
+  it("accepts a broker reply when storage becomes readable and empty", async () => {
+    storage.failGet = true;
+    editor.holdReplies = true;
+    editor.store.set(KEY, SESSION_B);
+    const adapter = makeAdapter();
+    const pending = adapter.getItem(KEY);
+    storage.failGet = false;
+    editor.answer(editor.held[0]!);
+    await expect(pending).resolves.toBe(SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+  });
 });
