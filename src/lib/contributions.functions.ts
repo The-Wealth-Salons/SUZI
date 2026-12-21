@@ -10,33 +10,21 @@ export const getContributionAvailability = createServerFn({ method: "GET" }).han
   return { available: getExternalSuziStatus(process.env).state === "ready" };
 });
 
-export const submitContribution = createServerFn({ method: "POST" }).handler(
-  async ({ data: input }): Promise<SubmitResult> => {
-    // Inline input validation
+export const submitContribution = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
     const parsed = contributionSchema.safeParse(input);
-    if (!parsed.success) {
-      throw new Error("Please check the form and try again.");
-    }
-
-    const data = parsed.data;
-
+    if (!parsed.success) throw new Error("Please check the form and try again.");
+    return parsed.data;
+  })
+  .handler(async ({ data }): Promise<SubmitResult> => {
     // External SUZI Supabase ONLY. No Lovable Cloud fallback. Never log content.
     const { getExternalSuziClient } = await import("./external-suzi-supabase.server");
     const { persistContribution } = await import("./contributions.server");
     const db = await getExternalSuziClient(process.env);
     if (!db) return persistContribution(null, data, "");
-    const ip =
-      getRequestHeader("cf-connecting-ip") ||
-      getRequestHeader("x-forwarded-for")?.split(",")[0] ||
-      "unknown";
+    const ip = getRequestHeader("cf-connecting-ip") || getRequestHeader("x-forwarded-for")?.split(",")[0] || "unknown";
     const day = new Date().toISOString().slice(0, 10);
-    const buf = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(`suzi:${day}:${ip}`),
-    );
-    const hash = Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`suzi:${day}:${ip}`));
+    const hash = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     return persistContribution(db, data, hash);
-  },
-);
+  });
