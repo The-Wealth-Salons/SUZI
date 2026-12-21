@@ -44,6 +44,7 @@ The rules of the format:
 | [`donation.extract.v1`](donation.extract.v1/SKILL.md) | Evidence-quoted structured extraction from partner donation / support request letters | v0.1.0               |
 | [`need.interpret.v1`](need.interpret.v1/SKILL.md)       | Structured interpretation of a person's stated need, evidence-quoted, without sensitive identity inference | v0.1.0               |
 | [`checkin.extract.v1`](checkin.extract.v1/SKILL.md)   | Evidence-quoted structured extraction from event check-in / sign-in sheets | v0.1.0               |
+| [`order.extract.v1`](order.extract.v1/SKILL.md)      | Evidence-quoted structured extraction from merch order sheets and forms | v0.1.0               |
 
 The event, roster, and impact skills use the same format.
 Further document types become skills in this format as their

@@ -1,0 +1,130 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "seller_name",
+      "value": "Fern and Fable Prints",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seller: Fern and Fable Prints"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "order_date",
+      "value": "May 2, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Date: May 2, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "customer_name",
+      "value": "Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Buyer: Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "items",
+      "value": "3 x Screen Print, Sunflowers (Size: 11x14) at $25.00 each, line total $75.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "3 x Screen Print, Sunflowers (Size: 11x14) at $25.00 each, line total $75.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "total_amount",
+      "value": "$75.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Total: $75.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "payment_method",
+      "value": "Cash on pickup",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment: Cash on pickup"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "notes",
+      "value": "Ready by Friday",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Notes: Ready by Friday"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "customer_contact",
+      "reason": "not_stated"
+    },
+    {
+      "field": "subtotal",
+      "reason": "not_stated"
+    },
+    {
+      "field": "shipping_amount",
+      "reason": "not_stated"
+    },
+    {
+      "field": "currency",
+      "reason": "not_stated"
+    },
+    {
+      "field": "payment_status",
+      "reason": "not_stated"
+    },
+    {
+      "field": "fulfillment_method",
+      "reason": "not_stated"
+    },
+    {
+      "field": "delivery_address",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

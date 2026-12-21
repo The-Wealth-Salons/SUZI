@@ -1,0 +1,216 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "seller_name",
+      "value": "Solstice Ceramics Co.",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seller: Solstice Ceramics Co."
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "order_date",
+      "value": "March 3, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Order date: March 3, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "customer_name",
+      "value": "Marisol Vega",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Customer: Marisol Vega"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "customer_contact",
+      "value": "marisol.vega@example.com or (555) 014-2280",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Contact: marisol.vega@example.com or (555) 014-2280"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "items",
+      "value": "2 x Stoneware Mug (Glaze: Ocean) at $14.00 each, line total $28.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "2 x Stoneware Mug (Glaze: Ocean) at $14.00 each, line total $28.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "items",
+      "value": "1 x Stoneware Platter (Glaze: Sand) at $32.00 each, line total $32.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "1 x Stoneware Platter (Glaze: Sand) at $32.00 each, line total $32.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "subtotal",
+      "value": "$60.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Subtotal: $60.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "shipping_amount",
+      "value": "$6.50",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Shipping: $6.50"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "total_amount",
+      "value": "$66.50",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Total due: $66.50"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "currency",
+      "value": "USD",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "All amounts in USD"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "payment_method",
+      "value": "Visa card ending 4417",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Payment method: Visa card ending 4417"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "payment_status",
+      "value": "Paid in full",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Payment status: Paid in full"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "fulfillment_method",
+      "value": "Local pickup at the Solstice studio",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Fulfillment: Local pickup at the Solstice studio"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "delivery_address",
+      "value": "None - pickup only",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Delivery address: None - pickup only"
+        }
+      ]
+    },
+    {
+      "claim_id": "c15",
+      "field": "notes",
+      "value": "Gift wrap requested; include a handwritten card",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Notes: Gift wrap requested; include a handwritten card"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": [
+    {
+      "code": "possible_personal_data",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "marisol.vega@example.com or (555) 014-2280"
+        }
+      ]
+    }
+  ]
+}
