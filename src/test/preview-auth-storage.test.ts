@@ -443,4 +443,24 @@ describe("brokeredPreviewStorage", () => {
     await expect(pending).resolves.toBe(SESSION_B);
     expect(storage.getItem(KEY)).toBe(SESSION_B);
   });
+
+  it.each([false, true])("retains a blocked write when access returns before ack=%s", async (early) => {
+    vi.useFakeTimers();
+    storage.failGet = storage.failSet = true;
+    editor.holdReplies = true;
+    const adapter = makeAdapter();
+    const pending = adapter.setItem(KEY, SESSION_B);
+    if (early) storage.failGet = storage.failSet = false;
+    editor.answer(editor.held[0]!);
+    await pending;
+    storage.failGet = storage.failSet = false;
+    editor.silent = true;
+    const restored = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(restored).resolves.toBe(SESSION_B);
+    storage.setItem(KEY, SESSION_C);
+    const changed = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(changed).resolves.toBe(SESSION_C);
+  });
 });

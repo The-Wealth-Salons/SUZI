@@ -156,6 +156,10 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     // evidence that local changed: the retained state is still the newest
     // known state for the key.
     if (local === undefined) return mem.value;
+    // A previously blocked write has no readable baseline. Empty storage
+    // on recovery is consistent with that failed write. Keep the session
+    // and remember the baseline so subsequent changes still take priority.
+    if (mem.writtenLocal === undefined && local === null) mem.writtenLocal = null;
     if (local === mem.writtenLocal) return mem.value;
     latest.delete(key);
     return local;
@@ -231,6 +235,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         // write, which could not be verified against local state (and a
         // storage write would throw while reads throw).
         if (localAtAck === undefined) return;
+        if (entry.writtenLocal === undefined && localAtAck === null) entry.writtenLocal = null;
         if (localAtAck !== entry.writtenLocal) {
           latest.delete(key);
           return;
