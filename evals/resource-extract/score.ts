@@ -120,10 +120,19 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
 function costNumberNegated(claimValue: string, marker: string): boolean {
   const text = normalizeForComparison(claimValue);
   const clauses = text.split(/[;:,](?=\s|$)/);
-  const clausesWithMarker = clauses.filter((clause) => clause.includes(marker));
+  const escapedMarker = String(marker).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const markerRe = new RegExp(`\\b${escapedMarker}\\b`);
+  const clausesWithMarker = clauses.filter((clause) => markerRe.test(clause));
   if (clausesWithMarker.length === 0) return false;
+  // Reject the amount when its clause is negated or waived. This catches
+  // plurals/inflections ("fees waived", "$25 not charged") as well as
+  // explicitly free-service clauses that still contain a monetary word.
+  const negationWords =
+    /\b(?:no|not|never|without|none|waived|covered|gratis|free|exempt|optional)\b/;
+  const monetaryWords =
+    /\b(?:charge|charges|charged|cost|costs|costing|fee|fees|pay|paid|payment|payments|price|prices)\b/;
   return clausesWithMarker.every(
-    (clause) => /\b(?:no|not)\b/.test(clause) && /\b(?:charge|cost|fee|pay)\b/.test(clause),
+    (clause) => negationWords.test(clause) && monetaryWords.test(clause),
   );
 }
 
@@ -268,19 +277,26 @@ export function valueMatches(
     {
       const monetaryNumbers = new Set<string>();
       // Numbers directly preceded by a dollar sign: "$25", "$2"
-      const dollarAmounts = [...claimValue.matchAll(/\$(\d+(?:\.\d+)?)/g)];
+      const dollarAmounts = [...claimValue.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
       for (const m of dollarAmounts) {
         monetaryNumbers.add(String(Number(m[1]!)));
       }
       // Numbers directly followed by a monetary word ("25 dollars" must be
       // treated as the same dollar amount as "$25" so the scorer does not
       // penalize legitimate model paraphrases).
-      const wordAmounts = [
+      const wordAmounts = [...claimValue.matchAll(/(\d+(?:\.\d+)?)\s*(?:dollars?|cents?)\b/gi)];
+      for (const m of wordAmounts) {
+        monetaryNumbers.add(String(Number(m[1]!)));
+      }
+      // Numbers directly followed by a unit-cost word ("sessions cost 25",
+      // "25 fee"). Require a word boundary and disallow hyphenated forms so
+      // "25 cost-free sessions" is not treated as a price.
+      const unitAmounts = [
         ...claimValue.matchAll(
-          /(\d+(?:\.\d+)?)\s*(?:charge|cost|dollars?|fee|pay|price|payment)/gi,
+          /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
         ),
       ];
-      for (const m of wordAmounts) {
+      for (const m of unitAmounts) {
         monetaryNumbers.add(String(Number(m[1]!)));
       }
       if (!monetaryNumbers.has(marker)) return false;

@@ -217,6 +217,10 @@ describe("resource extraction evaluation scoring", () => {
     ["$4", "4 free meals"],
     ["$25", "25 sessions are free"],
     ["$25", "25 free meals"],
+    ["$25", "25 cost-free sessions"],
+    ["$25", "25 fees waived"],
+    ["$25", "$25 not charged"],
+    ["$25", "$25 fee waived"],
   ] as const)("rejects a quantity of free services as a numeric cost match (%s)", (gold, claim) => {
     expect(valueMatches(gold, claim, "cost")).toBe(false);
   });
