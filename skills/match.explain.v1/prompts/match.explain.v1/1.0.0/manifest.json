@@ -1,0 +1,14 @@
+{
+  "task": "match.explain.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "ad623baca555a934c657d3dad443225a683dabb3b804bff02491c2ab722325ee",
+  "output_schema": "contracts/tasks/match.explain.v1/output.schema.json",
+  "renderer": "match.explain.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 4096
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

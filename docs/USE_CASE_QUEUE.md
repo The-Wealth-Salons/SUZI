@@ -278,7 +278,7 @@ State: candidate.
 **UC-15 — Childcare find-and-verify.**
 Problem: parents cannot find licensed childcare with a real opening, and
 cannot navigate the subsidy (CCDF) process that would make it affordable.
-Source: fleet evidence — 46 open childcare miss signals across 9 cities
+Source: fleet evidence — 46 open childcare miss signals across 10 cities
 (Fort Worth 7, Austin 6, Cincinnati 6, Columbus 5, Denver 5, Chicago 4,
 Cleveland 4, Colorado Springs 4, Dallas 4, El Paso 1), read 2026-12-19.
 National evidence — Center for American Progress childcare-desert
