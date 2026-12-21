@@ -99,6 +99,38 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
 
+  it("rejects an items value whose numerics are reversed against the quote", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $30 $10 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a paid claim whose quote negates it across an intervening word", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
   it("rejects a calculated total from subtotal and shipping quotes", async () => {
     const input = orderInput({
       requested_fields: ["total_amount"],

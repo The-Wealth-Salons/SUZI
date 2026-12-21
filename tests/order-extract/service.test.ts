@@ -678,6 +678,74 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
     expect(adapter.calls).toBe(1);
   });
+
+  it("rejects an items value whose numerics appear in the quote in reversed order", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $30 $10 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a partial numeric subsequence match followed by an out-of-order numeric", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $10 $30 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts an items value whose numerics match the quote completely and in order", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug 3 $10 $30", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a paid claim whose quote negates it across an intervening word (not yet paid)", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a payment_status value that faithfully quotes the negation (not yet paid)", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "not yet paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

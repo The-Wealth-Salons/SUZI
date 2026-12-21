@@ -514,10 +514,14 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  * between facts.
  *
  * Word tokens additionally require that the value's word-token sequence forms
- * a contiguous run in at least one quote (not merely set membership), with no
- * negator word immediately preceding the match. This closes the path where
- * "Paid" is accepted against "Not paid" or "pending" is accepted against
- * "not yet pending".
+ * a contiguous run in at least one quote (not merely set membership), and the
+ * matched run must not be negated. Negation is checked across intervening
+ * modifiers (see isNegatedAt), so this closes the path where "Paid" is
+ * accepted against "Not paid" and where "paid" is accepted against "Payment
+ * is not yet paid", while a value that faithfully quotes "not yet paid"
+ * still matches. The numeric subsequence match must likewise be complete —
+ * every numeric in the value matched in order — so a value whose numerics
+ * all exist in the quote but in a different order is rejected.
  *
  * Numeric tokens carry a field-aware label check: when the value's numeric
  * appears in a quote immediately after a label word that denotes a different
@@ -535,6 +539,27 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
 
 // Common negator words that invert the meaning of a following token.
 const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont", "won't", "dont", "don't"]);
+
+// Modifier words that can intervene between a negator and the token it
+// negates without breaking the negation: "not yet paid" and "not still
+// pending" negate "paid"/"pending" even though the negator is not the
+// immediately preceding token.
+const NEGATION_INTERVENING_MODIFIERS = new Set(["yet", "still"]);
+
+/**
+ * True when the token at `index` in `tokens` is negated: scanning backwards
+ * from the token, a negator appears before any word other than an
+ * intervening modifier. This preserves negation across modifiers, so a
+ * claim of "paid" is not supported by "Payment is not yet paid".
+ */
+function isNegatedAt(tokens: string[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i--) {
+    const token = tokens[i]!;
+    if (NEGATORS.has(token)) return true;
+    if (!NEGATION_INTERVENING_MODIFIERS.has(token)) return false;
+  }
+  return false;
+}
 
 // Label words that name a specific monetary field. When a numeric token in
 // the quote is immediately preceded by one of these words and the claimed
@@ -659,10 +684,11 @@ function claimValueSupportedByEvidence(
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
   // Word tokens: the value's word-token sequence must form a contiguous
-  // subsequence in at least one quote, with no negator word immediately
-  // preceding the matched run. This closes the path where "Paid" is
-  // accepted against "Not paid": "paid" appears in ["not","paid"] but
-  // the token before the match is "not", a negator.
+  // subsequence in at least one quote, and the matched run must not be
+  // negated. Negation is preserved across intervening modifiers, so this
+  // closes both "Paid" against "Not paid" and "paid" against "Payment is
+  // not yet paid", while a faithfully quoted "not yet paid" value — whose
+  // own token sequence includes the negator — still matches.
   if (valueWords.length > 0) {
     let wordMatchOk = false;
     for (const qt of quoteTokenSeqs) {
@@ -670,12 +696,10 @@ function claimValueSupportedByEvidence(
       // contiguous subsequence in this quote's token sequence.
       const matchStart = findContiguousSubsequence(qt, valueWords);
       if (matchStart < 0) continue;
-      // Check the token immediately before the matched run: if it is a
-      // negator, this match is invalid (negation changes the meaning).
-      if (matchStart > 0) {
-        const preceding = qt[matchStart - 1];
-        if (preceding && NEGATORS.has(preceding)) continue;
-      }
+      // If the matched run is negated — a negator before it, allowing
+      // intervening modifiers such as "yet" in "not yet paid" — this
+      // match is invalid (negation changes the meaning).
+      if (matchStart > 0 && isNegatedAt(qt, matchStart)) continue;
       wordMatchOk = true;
       break;
     }
@@ -701,15 +725,16 @@ function claimValueSupportedByEvidence(
           if (!found) return false;
         }
       }
-      // Negation-adjacency: for each word token that matches in a quote,
-      // check the immediately preceding token is not a negator.
+      // Negation check: for each word token that matches in a quote, at
+      // least one occurrence must not be negated — where negation is
+      // preserved across intervening modifiers ("not yet paid").
       for (const word of [...new Set(valueWords)]) {
         if (word.length < 3) continue;
         let safeMatch = false;
         for (const qt of quoteTokenSeqs) {
           for (let i = 0; i < qt.length; i++) {
             if (qt[i] !== word) continue;
-            if (i > 0 && NEGATORS.has(qt[i - 1]!)) continue;
+            if (i > 0 && isNegatedAt(qt, i)) continue;
             safeMatch = true;
             break;
           }
@@ -744,12 +769,20 @@ function claimValueSupportedByEvidence(
     let subseqOk = false;
     for (const qn of quoteNumericSeqs) {
       let qi = 0;
+      let matchedCount = 0;
       for (const n of valueNumerics) {
         while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
         if (qi >= qn.tokens.length) break;
         qi++;
+        matchedCount++;
       }
-      if (qi <= qn.tokens.length && qi > 0) {
+      // The subsequence match must be COMPLETE: every numeric in the
+      // value matched, in order. A partial match — some numerics matched
+      // before the scan ran off the end — is not support: it would accept
+      // a value whose numerics merely exist in the quote in a different
+      // order (e.g. "Mug $30 $10 3" against "Mug 3 $10 $30"), letting
+      // quantity, unit price, and line total be exchanged.
+      if (matchedCount === valueNumerics.length && matchedCount > 0) {
         // Field-label check: if the claimed field is a monetary field,
         // the numeric in the quote must not be labeled as a different
         // monetary field.
