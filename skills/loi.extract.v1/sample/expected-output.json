@@ -1,0 +1,221 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "loi.extract.v1",
+    "request_id": "example-req-loi-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "claim_id": "c1",
+        "field": "applicant_organization",
+        "value": "Harborlight Youth Alliance",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Harborlight Youth Alliance",
+            "span": {
+              "start": 0,
+              "end": 26,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "field": "project_title",
+        "value": "Weekend Makers Studio",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Weekend Makers Studio",
+            "span": {
+              "start": 65,
+              "end": 86,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "field": "amount_requested",
+        "value": "$48,500",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "We request $48,500",
+            "span": {
+              "start": 96,
+              "end": 114,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "field": "project_period",
+        "value": "March 2027 through February 2028",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "from March 2027 through February 2028",
+            "span": {
+              "start": 134,
+              "end": 171,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c5",
+        "field": "need_statement",
+        "value": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home",
+            "span": {
+              "start": 0,
+              "end": 136,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c6",
+        "field": "project_description",
+        "value": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8",
+            "span": {
+              "start": 0,
+              "end": 126,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c7",
+        "field": "expected_outcomes",
+        "value": "at least 240 students will complete a portfolio of three maker projects",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "at least 240 students will complete a portfolio of three maker projects",
+            "span": {
+              "start": 126,
+              "end": 197,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c8",
+        "field": "population_served",
+        "value": "middle-school students living in the Bayview and Portside neighborhoods",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "middle-school students living in the Bayview and Portside neighborhoods",
+            "span": {
+              "start": 19,
+              "end": 90,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c9",
+        "field": "geographic_focus",
+        "value": "Bayview and Portside neighborhoods",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "the Bayview and Portside neighborhoods",
+            "span": {
+              "start": 52,
+              "end": 90,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c10",
+        "field": "contact",
+        "value": "Dana Whitfield, Program Director, at programs@harborlightyouth.example",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Dana Whitfield, Program Director, at programs@harborlightyouth.example",
+            "span": {
+              "start": 29,
+              "end": 99,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "unknown_fields": [],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "loi.extract.v1@1.0.0",
+      "prompt_digest": "f5f0d9ba3b2ce7862835ff1d53dcc8d2f90f902b755cf3bdf380725e0a5b7c24",
+      "input_schema_digest": "44f303d0836f137d1f98664ae26f85b383d59c1913ca61f28d035d210a7710d5",
+      "output_schema_digest": "93bff291ed9a8b9c9c3b16479cc0f6a245a07d611df912c067338cf0a3d39eba",
+      "input_digest": "9e5413594c3b633678d8b898ce9d1194a158d03a6a0c60abc269c82592cab607",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}

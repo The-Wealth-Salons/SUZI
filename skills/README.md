@@ -40,6 +40,7 @@ The rules of the format:
 | [`roster.extract.v1`](roster.extract.v1/SKILL.md)     | Clean attendee records from event and meeting rosters, evidence-quoted | v0.1.0               |
 | [`impact.extract.v1`](impact.extract.v1/SKILL.md)     | Structured impact metrics with source quotes from annual impact reports | v0.1.0               |
 | [`match.explain.v1`](match.explain.v1/SKILL.md)         | Evidence-quoted explanations of caller-supplied ranked matches for a stated need | v0.1.0               |
+| [`loi.extract.v1`](loi.extract.v1/SKILL.md)         | Evidence-quoted structured extraction from grant letters of intent (LOIs) | v0.1.0               |
 
 The event, roster, and impact skills use the same format.
 Further document types become skills in this format as their

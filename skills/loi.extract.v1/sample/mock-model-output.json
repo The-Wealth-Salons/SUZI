@@ -1,0 +1,140 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "applicant_organization",
+      "value": "Harborlight Youth Alliance",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Harborlight Youth Alliance"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "project_title",
+      "value": "Weekend Makers Studio",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Weekend Makers Studio"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "amount_requested",
+      "value": "$48,500",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "We request $48,500"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "project_period",
+      "value": "March 2027 through February 2028",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "from March 2027 through February 2028"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "need_statement",
+      "value": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "project_description",
+      "value": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "expected_outcomes",
+      "value": "at least 240 students will complete a portfolio of three maker projects",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "at least 240 students will complete a portfolio of three maker projects"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "population_served",
+      "value": "middle-school students living in the Bayview and Portside neighborhoods",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "middle-school students living in the Bayview and Portside neighborhoods"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "geographic_focus",
+      "value": "Bayview and Portside neighborhoods",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "the Bayview and Portside neighborhoods"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "contact",
+      "value": "Dana Whitfield, Program Director, at programs@harborlightyouth.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Dana Whitfield, Program Director, at programs@harborlightyouth.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}
