@@ -262,44 +262,63 @@ export function valueMatches(
   // that quantities of free items ("4 free meals") are not mistaken for
   // prices ("$4").
   if (field === "cost" && goldNumbers.length > 0) {
-    const matchIndex = claimNumbers.findIndex((claimNumber) => goldNumbers.includes(claimNumber));
-    if (matchIndex === -1) return false;
-    // Determine polarity within the clause containing the matched amount so
-    // that a negation from a separate free-service clause does not invalidate
-    // an unambiguous paid component.
-    const marker = claimNumbers[matchIndex]!;
-    if (costNumberNegated(claimValue, marker)) return false;
-    // Require a monetary marker directly associated with the matched number
-    // rather than just anywhere in the same clause, so that quantities like
-    // "25 sessions" in "$2 for 25 sessions" or "25 sessions cost $2" are not
-    // credited as price matches for a "$25" gold value. We check the original
-    // (non-normalized) claim text to preserve "$" sigils.
-    {
-      const monetaryNumbers = new Set<string>();
-      // Numbers directly preceded by a dollar sign: "$25", "$2"
-      const dollarAmounts = [...claimValue.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
-      for (const m of dollarAmounts) {
-        monetaryNumbers.add(String(Number(m[1]!)));
+    // Normalize monetary amounts to a common unit (cents as integer strings)
+    // so "$25", "25 dollars", and "2500 cents" compare equal, while "25"
+    // and "25 cents" do not. Derive denomination-aware markers from both the
+    // gold and claim texts independently.
+    const costAmountKey = (value: string): string | null => {
+      // Dollar-sign amounts take precedence; compound forms such as "$25.50" or
+      // "$25 and 50 cents" are summed to a total cent value.
+      const dollarAmounts = [...value.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
+      if (dollarAmounts.length > 0) {
+        const cents = dollarAmounts.reduce((sum, m) => sum + Math.round(Number(m[1]!) * 100), 0);
+        return String(cents);
       }
-      // Numbers directly followed by a monetary word ("25 dollars" must be
-      // treated as the same dollar amount as "$25" so the scorer does not
-      // penalize legitimate model paraphrases).
-      const wordAmounts = [...claimValue.matchAll(/(\d+(?:\.\d+)?)\s*(?:dollars?|cents?)\b/gi)];
-      for (const m of wordAmounts) {
-        monetaryNumbers.add(String(Number(m[1]!)));
+      const wordAmounts = [...value.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
+      if (wordAmounts.length > 0) {
+        const cents = wordAmounts.reduce((sum, m) => {
+          const amount = Number(m[1]!);
+          return sum + Math.round(m[2]!.toLowerCase().startsWith("cent") ? amount : amount * 100);
+        }, 0);
+        return String(cents);
       }
-      // Numbers directly followed by a unit-cost word ("sessions cost 25",
-      // "25 fee"). Require a word boundary and disallow hyphenated forms so
+      // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
+      // Require a word boundary and disallow hyphenated forms so
       // "25 cost-free sessions" is not treated as a price.
       const unitAmounts = [
-        ...claimValue.matchAll(
+        ...value.matchAll(
           /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
         ),
       ];
-      for (const m of unitAmounts) {
-        monetaryNumbers.add(String(Number(m[1]!)));
+      if (unitAmounts.length > 0) {
+        return String(Math.round(Number(unitAmounts[0]![1]!) * 100));
       }
-      if (!monetaryNumbers.has(marker)) return false;
+      return null;
+    };
+    const goldKey = costAmountKey(goldSubstring);
+    if (goldKey === null) {
+      // No parsable monetary amount in the gold value; fall back to previous
+      // numeric-set behaviour for non-monetary cost phrasings (e.g. "free").
+      const matchIndex = claimNumbers.findIndex((claimNumber) => goldNumbers.includes(claimNumber));
+      if (matchIndex === -1) return false;
+      const marker = claimNumbers[matchIndex]!;
+      if (costNumberNegated(claimValue, marker)) return false;
+    } else {
+      const claimKey = costAmountKey(claimValue);
+      if (claimKey === null || claimKey !== goldKey) return false;
+      // Determine polarity within the clause containing the matched amount so
+      // that a negation from a separate free-service clause does not invalidate
+      // an unambiguous paid component. The marker used for negation detection
+      // must be the bare numeric value associated with the matched amount.
+      const marker = claimNumbers.find((n) => costAmountKey(n) === goldKey);
+      if (!marker) {
+        // The matched amount was expressed in different units; fall back to the
+        // first number in the gold value for clause-based negation checks.
+        const fallback = goldNumbers[0];
+        if (fallback && costNumberNegated(claimValue, fallback)) return false;
+      } else if (costNumberNegated(claimValue, marker)) {
+        return false;
+      }
     }
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".

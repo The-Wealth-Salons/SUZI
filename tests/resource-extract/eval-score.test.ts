@@ -214,6 +214,9 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it.each([
+    ["$25", "25 cents"],
+    ["$25", "25 cents per session"],
+    ["$25", "2501 cents"],
     ["$4", "4 free meals"],
     ["$25", "25 sessions are free"],
     ["$25", "25 free meals"],
@@ -221,9 +224,12 @@ describe("resource extraction evaluation scoring", () => {
     ["$25", "25 fees waived"],
     ["$25", "$25 not charged"],
     ["$25", "$25 fee waived"],
-  ] as const)("rejects a quantity of free services as a numeric cost match (%s)", (gold, claim) => {
-    expect(valueMatches(gold, claim, "cost")).toBe(false);
-  });
+  ] as const)(
+    "rejects a denomination-mismatched or free-service cost claim (%s)",
+    (gold, claim) => {
+      expect(valueMatches(gold, claim, "cost")).toBe(false);
+    },
+  );
 
   it("counts a quantity of free services as a spurious cost claim", () => {
     const score = scoreCase(
@@ -234,6 +240,28 @@ describe("resource extraction evaluation scoring", () => {
     // The claim only contains a quantity of free services, not a price,
     // so it must not match the numeric "$25" gold component. It does
     // overlap the word "free", which is legitimately matched separately.
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
+  it("rejects a cents claim as a dollar cost match and counts it spurious", () => {
+    expect(valueMatches("$25", "25 cents", "cost")).toBe(false);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "25 cents" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it("keeps dollar paraphrases equivalent when comparing spelled-out dollar amounts", () => {
+    expect(valueMatches("$25", "25 dollars", "cost")).toBe(true);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "coaching costs 25 dollars" }]),
+      1,
+    );
     expect(score.matchedValues).toBe(1);
     expect(score.spuriousClaims).toBe(0);
   });
