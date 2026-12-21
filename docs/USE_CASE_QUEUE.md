@@ -193,9 +193,11 @@ Problem: community members need specific documents produced; the recurring
 document types people ask for should exist as downloadable skills they can
 just use.
 Source: Chingona Community document-type mining (B. directed 2026-12-05;
-community records in B.'s Gmail). Standing caveat from the SUZI announcement
-evidence pack: the underlying records search is still open and no derived
-skill exists yet — this candidate carries that search as its first step.
+community records in B.'s Gmail). Record ID: Chingona-43-26-types-v1
+(community records in B.'s Gmail, 2026-12-05 capture). Standing caveat from
+the SUZI announcement evidence pack: the underlying records search is still
+open and no derived skill exists yet — this candidate carries that search
+as its first step.
 Implied area: downloadable document skills (also addable to Brain Console).
 Catalog home: Chingona-derived skills family (not yet in the catalog).
 State: candidate.
@@ -237,6 +239,157 @@ Catalog home: catalog-wide property (host-agnostic format is the
 requirement).
 State: candidate.
 
+---
+
+## Candidates from the SUZI/Pinq opportunity lane — cycle 1, 2026-12-19
+
+Filed by the SUZI/Pinq opportunity lane (standing discovery lane stood up
+2026-12-19; charter and cycle record:
+`~/workspace/goals/ymir-engineering-coordination/hidden_files/
+suzi-pinq-opportunity-lane-2026-12-19.md`, tracking program
+goal_aef6eb22aa8d). Scoring per the lane charter: national scale of the
+gap × severity for the people affected × SUZI/Pinq fit × buildability
+from what the fleet already has, each 1–5, product shown.
+Evidence sources, in the lane's trust order: (a) the fleet's own unmet-need
+data — 191 open signals in `public.gap_signals` (Resources), read live
+2026-12-19 01:03 PT; (b) the Chingona Community document-type mining
+(2026-12-05, 43 messages / 26 threads in B.'s Gmail corpus); (c) national
+public evidence, web-verified 2026-12-19 with sources named per entry.
+An external Manus research pass (task 2iq6d3doAJTtZvbTbsrfT9) was still
+in flight at filing time; its findings, when they land, are scored as a
+cycle-1 addendum, not silently merged.
+
+**UC-14 — Benefits enrollment & renewal companion.**
+Problem: people who are eligible for benefits cannot find, complete, or
+keep them — enrollment is a multi-program paperwork gauntlet and renewal
+churn drops people who never stopped being eligible.
+Source: fleet evidence — 56 open benefits-enrollment miss signals across
+10 cities in `public.gap_signals` (Chicago 7, Eureka 7, Austin 6,
+Cincinnati 6, Denver 6, San Jose 6, Santa Rosa 6, Columbus 5, Cleveland 4,
+El Paso 3), read 2026-12-19; Resources DB table `public.gap_signals`, live
+read 2026-12-19 01:03 PT. National evidence — roughly $68.1B/year in cash
+and food benefits goes unclaimed across eight programs (Single Stop
+compilation of Urban Institute / IRS / USDA / FRAC estimates,
+recorded 2026-12-19): SNAP alone $32.7B with 29.4M eligible people not
+receiving (42.5%); 43.9% of eligible women and children not receiving WIC;
+EITC $8.2B unclaimed; ASPE 2018 participation rates: CCDF reaches only 15%
+of eligible persons, LIHEAP 20%.
+Implied area: cross-program eligibility pre-screen → per-program document
+checklists → renewal/churn watch with deadline tracking (a SUZI workflow;
+Pinq learns the eligibility-rule and document patterns).
+Catalog home: none yet — new family (benefits navigation). The absence is
+the expansion signal.
+Score: scale 5 × severity 5 × fit 5 × buildability 4 = 500.
+State: candidate.
+
+**UC-15 — Childcare find-and-verify.**
+Problem: parents cannot find licensed childcare with a real opening, and
+cannot navigate the subsidy (CCDF) process that would make it affordable.
+Source: fleet evidence — 46 open childcare miss signals across 10 cities
+(Fort Worth 7, Austin 6, Cincinnati 6, Columbus 5, Denver 5, Chicago 4,
+Cleveland 4, Colorado Springs 4, Dallas 4, El Paso 1), read 2026-12-19.
+National evidence — Center for American Progress childcare-desert
+research (CAP, 2018 baseline; 2025 update): 51% of Americans lived in a
+childcare desert (2018); the 2025 update puts 46% of children under 6 in
+childcare deserts, and the most remote rural areas exceed 70%. Recorded
+2026-12-19 from CAP published summaries.
+Implied area: licensed-provider find-and-verify (openings checked, not
+just listed) + subsidy navigation + waitlist tracking.
+Catalog home: none yet — pairs with UC-14's benefits family for the
+subsidy half.
+Score: scale 5 × severity 4 × fit 5 × buildability 4 = 400.
+State: candidate.
+
+**UC-16 — Place-first help navigation with freshness verification.**
+Problem: "what help exists near me?" is the most common unmet question,
+and directory searches leave these place queries unanswered — people do
+not reach a result at all, so the search itself fails them. Freshness
+verification (whether a listed place is still open, at the same address,
+and still serves the need) is proposed as the remedy to test; the
+existing evidence only supports the unanswered-query observation.
+Source: fleet evidence — roughly 89 place-level open miss signals (an
+Atlanta hub cluster of 51, full-hub 8, location pages ~30), read
+2026-12-19; this generalizes UC-06's findability slice to the whole
+place-level class. National evidence — 211 (United Way) made 19M
+referrals in 2025; housing is the largest category (6M, 31%) and the
+biggest unmet need (~95% of 211 leaders reported unmet housing needs,
+2023 survey). Source recorded 2026-12-19 from UWW / 211 published summaries.
+Implied area: place-based resource navigation with freshness
+verification as a first-class step (verify before presenting), across
+need classes including housing and utilities.
+Catalog home: #32 Resource & Option Finder / extends the Resources
+corpus/extraction family (resource.extract.v1 lineage).
+Score: scale 5 × severity 4 × fit 5 × buildability 3 = 300.
+State: candidate.
+
+**UC-19 — Flyer-to-record.**
+Problem: community organizations announce everything on flyers and
+appeal letters — unstructured paper and images — so events and campaigns
+never become records anyone can search, reuse, or follow up.
+Source: Chingona Community document-type mining, 2026-12-05 — flyer
+attested twice and partner appeal letter once among 10 document types in
+43 messages / 26 threads (18 with attachments). Record ID: Chingona-43-26-types-v1
+(community records in B.'s Gmail, 2026-12-05 capture).
+Implied area: flyer/appeal-letter → structured event/campaign record,
+feeding Resources intake; a sibling of the shipped resource.extract.v1.
+Catalog home: extraction family (resource.extract.v1 lineage).
+Score: scale 4 × severity 3 × fit 5 × buildability 5 = 300.
+State: candidate.
+
+**UC-20 — Legal-help navigation & intake pre-screen.**
+Problem: people with civil legal problems (housing, benefits, family,
+debt) mostly get no help at all, and cannot tell what kind of problem
+they have or where legal aid for it exists.
+Source: national evidence — Legal Services Corporation Justice Gap
+2022: low-income Americans received no or inadequate help for 92% of
+their substantial civil legal problems; 74% of low-income households
+had at least one civil legal problem in the prior year; LSC grantees
+turn away roughly half of requests. 211's legal/consumer/public-safety
+category is its #4 referral category (2024) — the demand reaches
+general help lines because specialist doors are hard to find. Sources
+recorded 2026-12-19 from LSC / UWW / 211 published summaries.
+Implied area: plain-language problem description → issue classification
+→ legal-aid finder → intake preparation. Navigation and preparation
+only — never legal advice.
+Catalog home: none yet — new family (civic-help navigation).
+Score: scale 5 × severity 5 × fit 4 × buildability 3 = 300.
+State: candidate.
+
+**UC-17 — Community-org roster & attendance records family.**
+Problem: small community organizations run on rosters — event/meeting
+rosters, check-in sheets, program rosters, merch order sheets — rebuilt
+by hand every time in whatever tool is nearest.
+Source: Chingona Community document-type mining, 2026-12-05 — roster
+family types 1–4 (event/meeting roster ×3, check-in sheet, program
+roster, merch order sheet) are the most-attested types in the corpus.
+Record ID: Chingona-43-26-types-v1 (community records in B.'s Gmail,
+2026-12-05 capture).
+Implied area: downloadable SUZI skills for the roster family, in the
+host-agnostic format UC-13 requires (also addable to Brain Console).
+Catalog home: document/records skills family (extends UC-10's mining
+candidate with the concrete first family).
+Score: scale 3 × severity 3 × fit 5 × buildability 5 = 225.
+State: candidate.
+
+**UC-18 — Funder-document reuse.**
+Problem: small organizations rewrite the same organizational facts into
+every grant LOI and impact report from scratch, and the versions drift.
+Source: Chingona Community document-type mining, 2026-12-05 — types 5–6
+(grant LOI narrative, annual impact report) attested in the corpus.
+Record ID: Chingona-43-26-types-v1 (community records in B.'s Gmail,
+2026-12-05 capture).
+Implied area: extract an organization's canonical facts once → reuse
+across funder documents (LOI, impact report) with the facts checked
+against the canonical record.
+Catalog home: document/records skills family, beside UC-17.
+Score: scale 3 × severity 2 × fit 5 × buildability 5 = 150.
+State: candidate.
+
+**Declined in cycle 1 (gate evidence).** A national awareness content
+series about resource deserts — declined-with-reason: it is a content
+idea, not a workflow SUZI can carry or a resource model Pinq can learn;
+the lane's charter rejects content/marketing candidates in the record.
+Filed 2026-12-19, opportunity lane cycle 1.
 ---
 
 *Queue opened 2026-12-12. Maintenance: new candidates are appended as new
