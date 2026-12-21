@@ -530,9 +530,13 @@ interface ConsentEntry {
  * "<subject> — <photo|video> — <granted|denied>" (em dash or hyphen).
  * The match span covers the whole entry; dispositionStart/End pinpoint the
  * word that must appear inside the claim's verbatim quote.
+ * The subject capture excludes sentence/label punctuation (. ; :) so a
+ * match that starts at the beginning of a block cannot swallow preceding
+ * sentences or metadata (event date, venue, "Consent records:" label, …)
+ * into the subject: the entry must start within one sentence segment.
  */
 const CONSENT_ENTRY_RE =
-  /(?:^|(?<=[.;]\s*|\n+))\s*(?:Consent records:\s*)?([^\n]+?)\s*[—\-]\s*(photo|video)\s*[—\-]\s*(granted|denied)\b/gis;
+  /(?:^|(?<=[.;]\s*|\n+))\s*(?:Consent records:\s*)?([^\n.;:]+?)\s*[—\-]\s*(photo|video)\s*[—\-]\s*(granted|denied)\b/gis;
 
 function extractConsentEntries(text: string): ConsentEntry[] {
   const entries: ConsentEntry[] = [];

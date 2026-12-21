@@ -631,4 +631,34 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
       expect(result.data.claims[0]?.value).toBe("granted");
     }
   });
+
+  it("accepts the supplied gold case-01 record with subject, media-type, and status claims together (review 6449877491)", async () => {
+    // Exact text of skills/media.extract.v1/sample/gold/case-01/input.md and
+    // the consent claims of its expected-output.json (c8/c9/c10). The consent
+    // entry sits after several metadata sentences in the same block; the
+    // subject capture must start at the entry, not at the block start.
+    const text =
+      "Harborview Night Market media record. Event date: June 6, 2026. Venue: Pier 9 Hall. Record kept by Lena Ortiz. Photographer: Ana Ruiz photographed the food stalls. Consent records: Tom Becker — photo — granted, no restrictions. Usage rights: The team may publish photos on the market website. Credit line: Photos by Ana Ruiz.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c8", "consent_subject_name", "Tom Becker — photo — granted", { value: "Tom Becker" }),
+        claim("c9", "consent_media_type", "Tom Becker — photo — granted", { value: "photo" }),
+        claim("c10", "consent_status", "Tom Becker — photo — granted", { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims.map((c) => [c.field, c.value])).toEqual([
+        ["consent_subject_name", "Tom Becker"],
+        ["consent_media_type", "photo"],
+        ["consent_status", "granted"],
+      ]);
+    }
+  });
 });
