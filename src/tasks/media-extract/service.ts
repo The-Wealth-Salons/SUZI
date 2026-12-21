@@ -19,6 +19,7 @@ import type {
   MediaExtractionResult,
   MediaExtractionResultData,
   MediaField,
+  ModelClaim,
   ResultClaim,
   ResultReviewFlag,
   SpannedEvidenceReference,
@@ -144,7 +145,7 @@ async function run(
 
   // 6. Requested-field coverage and claim/conflict integrity.
   checkFieldCoverage(input.requested_fields, output);
-  checkClaimIntegrity(output);
+  checkClaimIntegrity(output, blocks);
 
   if (output.outcome === "abstained" && output.abstention_reason === null) {
     return fail("OUTPUT_SCHEMA_INVALID");
@@ -461,7 +462,7 @@ function checkFieldCoverage(
   }
 }
 
-function checkClaimIntegrity(output: MediaExtractionOutput): void {
+function checkClaimIntegrity(output: MediaExtractionOutput, blocks: BlockIndex): void {
   const VALUE_SETS: Partial<Record<MediaField, ReadonlySet<string>>> = {
     consent_status: new Set(["granted", "denied", "not_recorded"]),
     consent_media_type: new Set(["photo", "video"]),
@@ -502,4 +503,112 @@ function checkClaimIntegrity(output: MediaExtractionOutput): void {
     if (seenConflicts.has(key)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     seenConflicts.add(key);
   }
+
+  // Affirmative/negative consent_status claims must be anchored to an explicit
+  // consent entry in the evidence, not merely to a subject mention.
+  for (const claim of output.claims) {
+    if (claim.field !== "consent_status") continue;
+    if (claim.value !== "granted" && claim.value !== "denied") continue;
+    if (!consentStatusHasEntrySupport(claim, output.claims, blocks)) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    }
+  }
+}
+
+interface ConsentEntry {
+  start: number;
+  end: number;
+  dispositionStart: number;
+  dispositionEnd: number;
+  subject: string;
+  mediaType: "photo" | "video";
+  disposition: "granted" | "denied";
+}
+
+/**
+ * Recognise explicit consent records of the form
+ * "<subject> — <photo|video> — <granted|denied>" (em dash or hyphen).
+ * The match span covers the whole entry; dispositionStart/End pinpoint the
+ * word that must appear inside the claim's verbatim quote.
+ */
+const CONSENT_ENTRY_RE =
+  /(?:^|(?<=[.;]\s*|\n+))\s*(?:Consent records:\s*)?([^\n]+?)\s*[—\-]\s*(photo|video)\s*[—\-]\s*(granted|denied)\b/gis;
+
+function extractConsentEntries(text: string): ConsentEntry[] {
+  const entries: ConsentEntry[] = [];
+  const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const subject = match[1]!.trim();
+    const mediaType = match[2]!.toLowerCase() as "photo" | "video";
+    const disposition = match[3]!.toLowerCase() as "granted" | "denied";
+    const dispositionStart = match.index + match[0].length - disposition.length;
+    const dispositionEnd = match.index + match[0].length;
+    entries.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      dispositionStart,
+      dispositionEnd,
+      subject,
+      mediaType,
+      disposition,
+    });
+  }
+  return entries;
+}
+
+function quoteSpanContainsDisposition(
+  resolution: { span: { start: number; end: number } },
+  entry: ConsentEntry,
+): boolean {
+  return (
+    resolution.span.start <= entry.dispositionStart &&
+    resolution.span.end >= entry.dispositionEnd
+  );
+}
+
+function consentStatusHasEntrySupport(
+  statusClaim: ModelClaim,
+  allClaims: ModelClaim[],
+  blocks: BlockIndex,
+): boolean {
+  return statusClaim.evidence.some((ref) => {
+    const text = blocks.get(ref.evidence_id)?.get(ref.block_id);
+    if (text === undefined) return false;
+    const resolution = resolveQuote(text, ref.quote);
+    if (resolution.kind !== "resolved") return false;
+    for (const entry of extractConsentEntries(text)) {
+      if (entry.disposition !== statusClaim.value) continue;
+      if (!quoteSpanContainsDisposition(resolution, entry)) continue;
+      if (!consentSubjectAndMediaMatchEntry(allClaims, ref.evidence_id, ref.block_id, entry, text)) {
+        continue;
+      }
+      return true;
+    }
+    return false;
+  });
+}
+
+function consentSubjectAndMediaMatchEntry(
+  allClaims: ModelClaim[],
+  evidenceId: string,
+  blockId: string,
+  entry: ConsentEntry,
+  text: string,
+): boolean {
+  for (const claim of allClaims) {
+    if (claim.field !== "consent_subject_name" && claim.field !== "consent_media_type") continue;
+    for (const ref of claim.evidence) {
+      if (ref.evidence_id !== evidenceId || ref.block_id !== blockId) continue;
+      const resolution = resolveQuote(text, ref.quote);
+      if (resolution.kind !== "resolved") continue;
+      if (resolution.span.start >= entry.end || resolution.span.end <= entry.start) continue;
+      if (claim.field === "consent_subject_name") {
+        if (claim.value.trim().toLowerCase() !== entry.subject.toLowerCase()) return false;
+      } else {
+        if (claim.value.trim().toLowerCase() !== entry.mediaType) return false;
+      }
+    }
+  }
+  return true;
 }

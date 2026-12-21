@@ -583,3 +583,52 @@ describe("media.extract.v1 service: multiple sources", () => {
     expect(result.data.claims[1]?.evidence[0]?.span).toEqual({ start: 31, end: 51, unit: "utf16_code_unit" });
   });
 });
+
+describe("media.extract.v1 service: consent evidence support (P1 regression, review 6446185547)", () => {
+  it("rejects a denial record quoted as a grant", async () => {
+    const text = "Media record. Elena Ruiz — photo — denied.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "Elena Ruiz — photo — denied", { value: "granted" })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a subject from a photo list quoted as a grant", async () => {
+    const text = "Sofia Park appears in the photo list; no consent entry was recorded for Sofia Park.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "Sofia Park appears in the photo list", { value: "granted" })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a grant supported by an explicit consent entry", async () => {
+    const text = "Consent records: Elena Ruiz — photo — granted, no restrictions.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "Elena Ruiz — photo — granted", { value: "granted" })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("granted");
+    }
+  });
+});
