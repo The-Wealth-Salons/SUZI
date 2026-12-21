@@ -184,6 +184,8 @@ describe("resource extraction evaluation scoring", () => {
     ["$25", "Initial consultation costs $10; follow-up costs $15"],
     ["$25", "$25 and 50 cents"],
     ["$25", "2500 cents fee covered by insurance"],
+    ["$25", "Intake fee 5 cents; 2500 cents fee covered by insurance"],
+    ["$25.50", "Intake fee $5; $25 and 50 cents fee covered by insurance"],
   ] as const)(
     "rejects unrelated summed or converted amounts as a cost match (%s)",
     (gold, claim) => {
