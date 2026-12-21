@@ -1,6 +1,6 @@
 # DISPOSITION — Review 6436014694 (PR #32)
 
-**Head after fix:** (populated after push)  
+**Head after fix:** 39fb2f8bcc5b1731f62bd611b474bd543ed1830e
 **Branch:** swarm-head  
 **Date:** 2026-12-21T07:30:00Z  
 **Fix round:** draft-shepherd, run 2026-12-21T0650Z
