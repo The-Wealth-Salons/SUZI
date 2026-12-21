@@ -422,6 +422,25 @@ describe("SSE streaming transport", () => {
     return "data: [DONE]\n\n";
   }
 
+  function sseDeltaChunkNoSpace(content: string) {
+    return `data:${JSON.stringify({ choices: [{ delta: { content }, index: 0 }] })}\n\n`;
+  }
+
+  function sseFinishChunkNoSpace(
+    finish_reason: string,
+    usage?: { prompt_tokens: number; completion_tokens: number },
+  ) {
+    const obj: Record<string, unknown> = {
+      choices: [{ delta: {}, finish_reason, index: 0 }],
+    };
+    if (usage) obj["usage"] = usage;
+    return `data:${JSON.stringify(obj)}\n\n`;
+  }
+
+  function sseDoneNoSpace() {
+    return "data:[DONE]\n\n";
+  }
+
   it("assembles content from multiple delta chunks", async () => {
     const lines = sseDeltaChunk("Hello") + sseDeltaChunk(" world") + sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }) + sseDone();
     const adapter = createOpenAICompatibleAdapter({
@@ -534,6 +553,103 @@ describe("SSE streaming transport", () => {
     });
     const result = await createResourceExtractionService({ adapter }).execute(careerInput());
     expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
+  });
+
+  it("terminates at [DONE] and resolves even when the stream never closes", async () => {
+    let cancelled = false;
+    const chunks = [
+      sseDeltaChunk("Hello"),
+      sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }),
+      sseDone(),
+    ];
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (index < chunks.length) {
+          controller.enqueue(new TextEncoder().encode(chunks[index]));
+          index += 1;
+        }
+        // Intentionally never close(); the consumer must cancel at [DONE].
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+    expect(cancelled).toBe(true);
+  });
+
+  it("accepts SSE data fields without the optional leading space", async () => {
+    const lines =
+      sseDeltaChunkNoSpace("Hello") +
+      sseDeltaChunkNoSpace(" world") +
+      sseFinishChunkNoSpace("stop", { prompt_tokens: 10, completion_tokens: 2 }) +
+      sseDoneNoSpace();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("terminates at no-space [DONE] and resolves even when the stream never closes", async () => {
+    let cancelled = false;
+    const chunks = [
+      sseDeltaChunkNoSpace("Hello"),
+      sseFinishChunkNoSpace("stop", { prompt_tokens: 10, completion_tokens: 2 }),
+      sseDoneNoSpace(),
+    ];
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (index < chunks.length) {
+          controller.enqueue(new TextEncoder().encode(chunks[index]));
+          index += 1;
+        }
+        // Intentionally never close(); the consumer must cancel at [DONE].
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+    expect(cancelled).toBe(true);
   });
 
   it("fallback: non-stream JSON response still works when server ignores stream:true", async () => {

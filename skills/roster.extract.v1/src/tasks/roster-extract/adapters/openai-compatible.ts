@@ -84,6 +84,18 @@ async function readBodyWithLimit(res: Response, limit: number): Promise<string> 
 }
 
 /**
+ * Extract the value of an SSE `data` field. The colon is followed by an
+ * optional single U+0020 space per the SSE spec; remove at most one leading
+ * space and return everything else. Returns `undefined` for lines that are
+ * not data fields (empty lines, comments, or other fields).
+ */
+function parseDataField(line: string): string | undefined {
+  if (!line.startsWith("data:")) return undefined;
+  const value = line.slice(5);
+  return value.startsWith(" ") ? value.slice(1) : value;
+}
+
+/**
  * Consume an SSE (text/event-stream) response body with an incremental byte
  * cap, assembling content from delta chunks and extracting finish_reason
  * and usage from the terminal chunk. Byte counting and cancellation mirrors
@@ -116,6 +128,7 @@ async function readSSEWithLimit(
   let finishReason: string | undefined;
   let usage: Record<string, unknown> | undefined;
   let doneSent = false;
+  let terminated = false;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -134,11 +147,13 @@ async function readSSEWithLimit(
         // SSE line format: "data: <json>" or comment / keep-alive (starts with ":")
         const trimmed = line.trimEnd();
         if (trimmed === "" || trimmed.startsWith(":")) continue;
-        if (trimmed.startsWith("data: ")) {
-          const data = trimmed.slice(6);
+        const data = parseDataField(trimmed);
+        if (data !== undefined) {
           if (data === "[DONE]") {
             doneSent = true;
-            continue;
+            await reader.cancel().catch(() => undefined);
+            terminated = true;
+            break;
           }
           let chunk: unknown;
           try {
@@ -172,17 +187,18 @@ async function readSSEWithLimit(
           }
         }
       }
+      if (terminated) break;
     }
   }
   // Final decode to flush any remaining bytes.
-  if (remainder.length > 0) {
+  if (!terminated && remainder.length > 0) {
     remainder += decoder.decode();
     const trimmed = remainder.trim();
     if (trimmed !== "") {
       // Acceptable: the body reader reported done but the final line may be
       // a keep-alive or empty. Process it the same way for consistency.
-      if (trimmed.startsWith("data: ")) {
-        const data = trimmed.slice(6);
+      const data = parseDataField(trimmed);
+      if (data !== undefined) {
         if (data !== "[DONE]") {
           let chunk: unknown;
           try {
@@ -270,8 +286,8 @@ function parseSSEStream(text: string): AdapterResponse {
   for (const line of lines) {
     const trimmed = line.trimEnd();
     if (trimmed === "" || trimmed.startsWith(":")) continue;
-    if (trimmed.startsWith("data: ")) {
-      const data = trimmed.slice(6);
+    const data = parseDataField(trimmed);
+    if (data !== undefined) {
       if (data === "[DONE]") {
         doneSent = true;
         continue;
