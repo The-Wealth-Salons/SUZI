@@ -34,6 +34,18 @@ function readBrokerReply(data: unknown, requestId: string): BrokerReply | null {
   };
 }
 
+/** Undefined when the browser blocks storage, so Supabase keeps the session in memory. */
+function safeLocalStorage(): Storage | undefined {
+  try {
+    const storage = localStorage;
+    // Storage at quota still holds a session to restore, so probe with a read.
+    storage.getItem('__lovable_storage_probe__');
+    return storage;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * On a Lovable preview surface, broker the auth session to the editor over
  * postMessage so the project's preview surfaces share one login; else localStorage.
@@ -48,14 +60,14 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
   const projectId = onPreviewZone
     ? (new RegExp('^(?:id-preview(?:-[a-z0-9]+)?|project)--(' + UUID + ')(?:-dev)?(?=\\.|$)', 'i').exec(host)?.[1]
-        ?? new RegExp('^live--(' + UUID + ')(?:-thr_[a-z0-9]+)?(?=\\.|$)', 'i').exec(host)?.[1]
+        ?? new RegExp('^live--(' + UUID + ')(?:-thr[_-][a-z0-9]+)?(?=\\.|$)', 'i').exec(host)?.[1]
         ?? new RegExp('^(' + UUID + ')(?=[.-])', 'i').exec(host)?.[1])
     : undefined;
   // lib.dom types window.parent and location.ancestorOrigins as always set, but a
   // detached frame has no parent and not every browser implements ancestorOrigins.
   const parentWindow = window.parent as Window | null;
   const framed = parentWindow !== null && parentWindow !== window;
-  if (!projectId || !framed) return localStorage;
+  if (!projectId || !framed) return safeLocalStorage();
 
   // Post only to the real editor ancestor, validated as a Lovable origin, so the
   // session token can never reach an untrusted embedder.
@@ -69,7 +81,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     ? [ancestor]
     : (dev ? ['https://lovable.dev', 'http://localhost:3000'] : ['https://lovable.dev']);
   const TIMEOUT = 2000;
-  const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   const request = (type: BrokerRequestType, key: string, value?: string): Promise<BrokerReply | null> =>
     new Promise((resolve) => {
@@ -83,7 +95,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         resolve(reply);
       };
       const onMessage = (e: MessageEvent<unknown>) => {
-        if (!editorOrigins.includes(e.origin)) return;
+        if (e.source !== parentWindow || !editorOrigins.includes(e.origin)) return;
         const reply = readBrokerReply(e.data, requestId);
         if (reply) finish(reply);
       };
@@ -101,44 +113,161 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
 
+  // Latest per-key state this adapter has written or adopted from the editor,
+  // retained independently of local storage. A local write can fail (quota,
+  // blocked storage) after the editor has already accepted the new session; if
+  // local storage were the only fallback, a later silent-editor read would
+  // resurrect the superseded session and silently revert the signed-in
+  // principal. `supersededLocal` is what local storage held just before the
+  // retained state was recorded (it seeds `writtenLocal` when the write
+  // itself fails); `writtenLocal` is the baseline the fallback compares
+  // against.
+  interface LatestState {
+    value: string | null;
+    supersededLocal: string | null | undefined;
+    // What local storage held immediately after this state's own write attempt
+    // (the written value, or `supersededLocal` when that write failed). The
+    // fallback and the setItem ack guard both compare against this: the
+    // retained state is the newest known state exactly while local still
+    // holds what the retain left behind.
+    writtenLocal: string | null | undefined;
+  }
+  const latest = new Map<string, LatestState>();
+  // Order GETs by request time, and mutations by the time they take effect.
+  // Completing an older read must not invalidate a later pending read.
+  let sequence = 0;
+  const applied = new Map<string, number>();
+  const retain = (key: string, state: LatestState, order = ++sequence) => {
+    applied.set(key, order);
+    latest.set(key, state);
+  };
+  // Broker-failure fallback: the retained state wins exactly while local
+  // storage still holds what the retain left behind (`writtenLocal`). Any
+  // other readable local value means local moved independently of this
+  // adapter (another tab's write or removal): local is the newer state, it
+  // governs, and the retained entry is discarded — its baseline can no
+  // longer be trusted, because a later write of the superseded value would
+  // alias with it and resurrect the retained state.
+  const fallback = (key: string): string | null => {
+    const mem = latest.get(key);
+    if (!mem) return readLocal(key) ?? null;
+    const local = readLocal(key);
+    // An unreadable local store (blocked storage throws on read) is not
+    // evidence that local changed: the retained state is still the newest
+    // known state for the key.
+    if (local === undefined) return mem.value;
+    // A previously blocked write has no readable baseline. Empty storage
+    // on recovery is consistent with that failed write. Keep the session
+    // and remember the baseline so subsequent changes still take priority.
+    if (mem.writtenLocal === undefined && local === null) mem.writtenLocal = null;
+    if (local === mem.writtenLocal) return mem.value;
+    latest.delete(key);
+    return local;
+  };
+
   return {
     getItem: async (key) => {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
-      let res = await request('lovable-preview-auth:get', key, local ?? undefined);
+      const initial = fallback(key);
+      const readOrder = ++sequence;
+      const startLatest = latest.get(key);
+      // Seed with the latest effective per-key state, not raw local storage:
+      // an editor that never cached this session answers with the seed, so
+      // seeding a superseded local value would resurrect it (e.g. session A
+      // after a quota-failing write of B, or a revoked session after a failed
+      // local delete). The fallback rule is exactly that effective state.
+      let res = await request('lovable-preview-auth:get', key, initial ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
-        res = await request('lovable-preview-auth:get', key, local ?? undefined);
+        res = await request('lovable-preview-auth:get', key, fallback(key) ?? undefined);
       }
       firstGet = false;
-      // '' is the logout tombstone: clear the local copy too so it can't resurrect if
-      // the broker later goes silent. A null value means never-synced -> keep local.
-      if (res?.ok && res.value !== null) {
-        if (res.value === '') {
-          if (local !== undefined && readLocal(key) === local) localStorage.removeItem(key);
-          return null;
-        }
-        // Seed this origin so a new tab, whose editor holds no session, stays signed in.
-        if (local === null && readLocal(key) === null) {
-          try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
-        }
-        return res.value;
+      // A late GET cannot supersede an intervening write or a change in another tab.
+      const current = readLocal(key);
+      const retained = latest.get(key);
+      if ((applied.get(key) ?? 0) > readOrder || (startLatest && !retained)) {
+        return fallback(key);
       }
-      return localStorage.getItem(key);
+      // An earlier read may itself have seeded or cleared local storage.
+      // Regaining access to empty storage is not an independent write.
+      const baseline = retained !== startLatest ? retained?.writtenLocal : local;
+      if (current !== undefined && current !== (baseline ?? null)) return fallback(key);
+
+      // The empty string is a logout tombstone. Null means never synced.
+      if (res?.ok && res.value !== null) {
+        const value = res.value === '' ? null : res.value;
+        try {
+          if (value === null && current !== undefined) localStorage.removeItem(key);
+          else if (value !== null && current === null) localStorage.setItem(key, value);
+        } catch { /* blocked or full storage: retain the broker's answer in memory */ }
+        retain(key, { value, supersededLocal: current, writtenLocal: readLocal(key) }, readOrder);
+        return value;
+      }
+      return fallback(key);
     },
     setItem: (key, value) => {
-      localStorage.setItem(key, value);
+      // Retain the new state before touching storage: if the local write fails
+      // (quota) the editor still stores it, and the retained copy is what keeps
+      // a later silent-editor read from resurrecting the superseded session.
+      const supersededLocal = readLocal(key);
+      let writtenLocal = supersededLocal;
+      try {
+        localStorage.setItem(key, value);
+        writtenLocal = value;
+      } catch { /* blocked storage: the editor still gets the session */ }
+      const entry: LatestState = { value, supersededLocal, writtenLocal };
+      retain(key, entry);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res?.ok && res.value !== null && localStorage.getItem(key) === value) {
-          if (res.value === '') localStorage.removeItem(key);
-          else localStorage.setItem(key, res.value);
+        if (!res?.ok || res.value === null) return;
+        // Ack guard, two prongs. (1) This write must still be the latest state
+        // recorded through this adapter — a newer set/remove that superseded it
+        // in flight must not be rolled back by a late acknowledgement.
+        if (latest.get(key) !== entry) return;
+        // (2) Local storage must still hold exactly what this write left
+        // behind. The retained map cannot observe other tabs: if local has
+        // advanced independently (another tab's sign-in, or a logout removal),
+        // applying the ack would overwrite that newer state — drop the
+        // retained entry instead and let local storage govern.
+        const localAtAck = readLocal(key);
+        // An unreadable local store is not evidence of an independent local
+        // change either: keep the retained entry and skip the ack's local
+        // write, which could not be verified against local state (and a
+        // storage write would throw while reads throw).
+        if (localAtAck === undefined) return;
+        if (entry.writtenLocal === undefined && localAtAck === null) entry.writtenLocal = null;
+        if (localAtAck !== entry.writtenLocal) {
+          latest.delete(key);
+          return;
         }
+        const before = localAtAck;
+        let after = before;
+        try {
+          if (res.value === '') {
+            localStorage.removeItem(key);
+            after = null;
+          } else {
+            localStorage.setItem(key, res.value);
+            after = res.value;
+          }
+        } catch { /* storage full: the editor still holds the session */ }
+        retain(key, { value: res.value === '' ? null : res.value, supersededLocal: before, writtenLocal: after });
       });
     },
     removeItem: (key) => {
       const local = readLocal(key);
-      localStorage.removeItem(key);
-      return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
+      // The session to check/revoke editor-side is the latest effective one,
+      // which may be newer than raw local storage after a failed local write.
+      const effective = fallback(key);
+      // Retain the removal too: if the local delete fails, a later silent-editor
+      // read must not resurrect the removed session from local storage.
+      let writtenLocal = local;
+      try {
+        localStorage.removeItem(key);
+        writtenLocal = null;
+      } catch { /* blocked storage: the editor still revokes the session */ }
+      retain(key, { value: null, supersededLocal: local, writtenLocal });
+      return request('lovable-preview-auth:remove', key, effective ?? undefined).then(() => {});
     },
   };
 }
