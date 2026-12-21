@@ -59,6 +59,18 @@ const fail = (code: FailureCode): MeetingExtractionResult => ({
   error: { code },
 });
 
+/**
+ * Fields whose values are single-valued by contract. If the transcript
+ * supplies two or more distinct values, the model must return a `conflicts`
+ * entry covering every claim for that field (prompt rule 7).
+ */
+const SCALAR_FIELDS: ReadonlySet<MeetingField> = new Set([
+  "meeting_title",
+  "meeting_date",
+  "facilitator",
+  "next_meeting_date",
+]);
+
 export function createMeetingExtractionService(
   options: CreateMeetingExtractionServiceOptions,
 ): MeetingExtractionService {
@@ -493,5 +505,33 @@ function checkClaimIntegrity(output: MeetingExtractionOutput): void {
     const key = JSON.stringify([conflict.field, [...conflict.claim_ids].sort()]);
     if (seenConflicts.has(key)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     seenConflicts.add(key);
+  }
+
+  // Scalar multiplicity / conflict coverage (prompt rules 3 and 7). A scalar
+  // field with two or more distinct values must have a conflict entry that
+  // names every claim for that field; otherwise the output silently carries
+  // a contradiction the caller is not warned about.
+  const scalarClaimsByField = new Map<MeetingField, Map<string, string[]>>();
+  for (const claim of output.claims) {
+    if (!SCALAR_FIELDS.has(claim.field)) continue;
+    const byValue = scalarClaimsByField.get(claim.field) ?? new Map<string, string[]>();
+    scalarClaimsByField.set(claim.field, byValue);
+    const ids = byValue.get(claim.value) ?? [];
+    ids.push(claim.claim_id);
+    byValue.set(claim.value, ids);
+  }
+  for (const [field, byValue] of scalarClaimsByField) {
+    if (byValue.size < 2) continue;
+    const expectedIds = new Set<string>();
+    for (const ids of byValue.values()) {
+      for (const id of ids) expectedIds.add(id);
+    }
+    const covered = output.conflicts.some(
+      (conflict) =>
+        conflict.field === field &&
+        conflict.claim_ids.length === expectedIds.size &&
+        conflict.claim_ids.every((id) => expectedIds.has(id)),
+    );
+    if (!covered) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
   }
 }

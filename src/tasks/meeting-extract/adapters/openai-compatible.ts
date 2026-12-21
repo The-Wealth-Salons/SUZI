@@ -164,17 +164,127 @@ function chatCompletionsEndpoint(baseUrl: string): string {
 }
 
 /**
- * The provider-facing strict schema is a subset of the contract schema:
- * the top-level `allOf` outcome conditionals use keywords strict
- * Structured-Outputs grammars do not support, and a strict endpoint can
- * reject the whole request before inference. Those conditionals stay
- * enforced after parsing by the full AJV validation and the service's
- * outcome checks; everything else is sent unchanged.
+ * The provider-facing strict schema is a transformation of the contract
+ * schema. OpenAI Structured Outputs with `strict: true` rejects schemas
+ * that use `allOf` / `if` / `then` / `not` and requires every object to
+ * list all of its properties in `required`. The canonical schema uses
+ * those conditional keywords to enforce outcome rules and the action-item
+ * shape; those rules stay enforced after parsing by the full AJV
+ * validation and the service's outcome checks. The provider schema only
+ * needs to be accepted by the runtime and permissive enough for the model
+ * to produce a value that the canonical schema can then validate.
  */
 function providerStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const copy = JSON.parse(JSON.stringify(schema)) as Record<string, unknown>;
+  // Remove the top-level outcome conditionals (enforced post-inference).
   delete copy["allOf"];
+
+  const defs = copy["$defs"] as Record<string, unknown> | undefined;
+  if (defs && typeof defs["claim"] === "object" && defs["claim"] !== null) {
+    defs["claim"] = providerStrictClaimSchema();
+  }
+
   return copy;
+}
+
+/**
+ * A strict-compatible claim schema. The canonical claim uses `allOf` with
+ * `if` / `then` / `not` to switch between action-item and non-action-item
+ * shapes and to relate `owner`/`due_date` to their unknown-reason fields.
+ * Those rules are re-validated after parsing, so the provider schema can
+ * simply offer two complete object alternatives via `anyOf`, each with all
+ * of its properties in `required` and nullable types where the canonical
+ * schema allows null.
+ */
+function providerStrictClaimSchema(): Record<string, unknown> {
+  return {
+    anyOf: [
+      {
+        type: "object",
+        additionalProperties: false,
+        required: ["claim_id", "field", "value", "assertion_kind", "evidence"],
+        properties: {
+          claim_id: { $ref: "#/$defs/id" },
+          field: {
+            enum: [
+              "meeting_title",
+              "meeting_date",
+              "facilitator",
+              "attendees",
+              "decisions",
+              "open_questions",
+              "next_meeting_date",
+            ],
+          },
+          value: {
+            type: "string",
+            minLength: 1,
+            maxLength: 2000,
+          },
+          assertion_kind: {
+            enum: ["source_statement", "reported_experience"],
+          },
+          evidence: {
+            type: "array",
+            minItems: 1,
+            maxItems: 10,
+            items: { $ref: "#/$defs/evidenceReference" },
+          },
+        },
+      },
+      {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "claim_id",
+          "field",
+          "value",
+          "assertion_kind",
+          "evidence",
+          "owner",
+          "due_date",
+          "owner_unknown_reason",
+          "due_date_unknown_reason",
+        ],
+        properties: {
+          claim_id: { $ref: "#/$defs/id" },
+          field: { enum: ["action_items"] },
+          value: {
+            type: "string",
+            minLength: 1,
+            maxLength: 2000,
+          },
+          assertion_kind: {
+            enum: ["source_statement", "reported_experience"],
+          },
+          evidence: {
+            type: "array",
+            minItems: 1,
+            maxItems: 10,
+            items: { $ref: "#/$defs/evidenceReference" },
+          },
+          owner: {
+            anyOf: [
+              { type: "string", minLength: 1, maxLength: 200 },
+              { type: "null" },
+            ],
+          },
+          due_date: {
+            anyOf: [
+              { type: "string", minLength: 1, maxLength: 64 },
+              { type: "null" },
+            ],
+          },
+          owner_unknown_reason: {
+            enum: [null, "not_stated", "ambiguous", "unreadable", "target_unclear"],
+          },
+          due_date_unknown_reason: {
+            enum: [null, "not_stated", "ambiguous", "unreadable", "target_unclear"],
+          },
+        },
+      },
+    ],
+  };
 }
 
 interface RenderedRequestShape {

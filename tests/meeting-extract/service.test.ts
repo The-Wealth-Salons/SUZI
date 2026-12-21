@@ -113,6 +113,28 @@ describe("meeting.extract.v1 service: success", () => {
     if (result.status === "ok") expect(result.data.conflicts).toHaveLength(1);
   });
 
+  it("accepts two distinct scalar values when a conflict entry covers both claims", async () => {
+    const text = "Meeting date: January 12, 2027. Correction: January 19, 2027.";
+    const input = meetingInput({
+      requested_fields: ["meeting_date"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "meeting_date", "January 12, 2027", { evidence: [ref("January 12, 2027")] }),
+        claim("c2", "meeting_date", "January 19, 2027", { evidence: [ref("January 19, 2027")] }),
+      ],
+      unknown_fields: [],
+      conflicts: [{ field: "meeting_date", claim_ids: ["c1", "c2"], description: "Contradictory meeting dates." }],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims.map((c) => c.value)).toEqual(["January 12, 2027", "January 19, 2027"]);
+      expect(result.data.conflicts).toHaveLength(1);
+    }
+  });
+
   it("keeps quoted community accounts as reported_experience", async () => {
     const text = "One attendee relayed a question from a neighbor: Do we qualify for a second refrigerator grant?";
     const input = meetingInput({
@@ -488,6 +510,25 @@ describe("meeting.extract.v1 service: model output failures", () => {
   it.each(cases)("rejects %s", async (_name, output, expected) => {
     const { result, adapter } = await run(meetingInput(), output);
     expect(code(result)).toBe(expected);
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects two distinct scalar values without a conflict (review 6448298403)", async () => {
+    const text = "Meeting date: January 12, 2027. Correction: January 19, 2027.";
+    const input = meetingInput({
+      requested_fields: ["meeting_date"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "meeting_date", "January 12, 2027", { evidence: [ref("January 12, 2027")] }),
+        claim("c2", "meeting_date", "January 19, 2027", { evidence: [ref("January 19, 2027")] }),
+      ],
+      unknown_fields: [],
+      conflicts: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
     expect(adapter.calls).toBe(1);
   });
 
