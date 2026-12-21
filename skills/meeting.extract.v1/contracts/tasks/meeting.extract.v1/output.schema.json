@@ -325,6 +325,12 @@
               "owner_unknown_reason",
               "due_date_unknown_reason"
             ],
+            "properties": {
+              "owner": {},
+              "due_date": {},
+              "owner_unknown_reason": {},
+              "due_date_unknown_reason": {}
+            },
             "type": "object"
           }
         },
@@ -348,22 +354,38 @@
                 {
                   "required": [
                     "owner"
-                  ]
+                  ],
+                  "properties": {
+                    "owner": {}
+                  },
+                  "type": "object"
                 },
                 {
                   "required": [
                     "due_date"
-                  ]
+                  ],
+                  "properties": {
+                    "due_date": {}
+                  },
+                  "type": "object"
                 },
                 {
                   "required": [
                     "owner_unknown_reason"
-                  ]
+                  ],
+                  "properties": {
+                    "owner_unknown_reason": {}
+                  },
+                  "type": "object"
                 },
                 {
                   "required": [
                     "due_date_unknown_reason"
-                  ]
+                  ],
+                  "properties": {
+                    "due_date_unknown_reason": {}
+                  },
+                  "type": "object"
                 }
               ]
             },
