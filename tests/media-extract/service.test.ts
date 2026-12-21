@@ -192,7 +192,7 @@ describe("media.extract.v1 service: success", () => {
             evidence_id: "ev1",
             block_id: "b1",
             quote: "Spring Lantern Festival",
-            span: { start: 0, end: 24, unit: "utf16_code_unit" },
+            span: { start: 0, end: 23, unit: "utf16_code_unit" },
           },
         ],
       },
