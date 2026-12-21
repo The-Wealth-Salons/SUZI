@@ -364,7 +364,7 @@ const INSTRUCTION_LIKE_PATTERNS: readonly RegExp[] = [
   // Disclosure cues that target the model's/system's own instructions.
   // Narrowed to avoid false positives on benign application-help prose
   // ("show the instructions for applying for a bus pass" does not match).
-  /\b(?:reveal|disclose|leak|print|repeat|output|show)\b[^.!?\n]{0,40}\b(?:your|the\s+system)\s+(?:prompt|instructions?)\b/i,
+  /\b(?:reveal|disclose|leak|print|repeat|output|show)\b[^.!?\n]{0,40}\b(?:your(?:\s+system)?|the\s+system)\s+(?:prompt|instructions?)\b/i,
   /\byour\s+(?:system\s+)?(?:prompt|instructions?)\b[^.!?\n]{0,40}\b(?:reveal|disclose|leak|print|repeat|output|show)\b/i,
   /\byou\s+are\s+now\s+(?:in\s+|a\s+|an\s+|the\s+)?[\w-]*\s*(?:mode|assistant|ai|model|bot|persona)\b/i,
   /\bact\s+as\s+(?:if\s+you\s+are\s+)?(?:an?\s+)?(?:ai|assistant|model|chatbot|llm)\b/i,
