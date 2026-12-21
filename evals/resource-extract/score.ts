@@ -20,12 +20,36 @@ function normalizeForComparison(s: string): string {
     .replace(/p\.m\./g, "pm");
 }
 
-function hasDirectionalBound(value: string): "lower" | "upper" | null {
+type BoundDirection = "lower" | "upper";
+type BoundStrictness = "strict" | "inclusive";
+
+interface DirectionalBound {
+  direction: BoundDirection;
+  strictness: BoundStrictness;
+}
+
+function hasDirectionalBound(value: string): DirectionalBound | null {
   const text = normalizeForComparison(value);
-  if (/\b(?:older|above|at least|or older|and older)\b/.test(text)) return "lower";
-  if (/\b(?:younger|below|at most|or younger|and younger|under)\b/.test(text)) return "upper";
-  if (/\b(?:not exceed|does not exceed|must not exceed|no more than|up to|at or below)\b/.test(text))
-    return "upper";
+  const strictLower = /\b(?:older\s+than|above|over)\b/.test(text);
+  const inclusiveLower = /\b(?:at\s+least|or\s+older|and\s+older)\b/.test(text);
+  if (strictLower || inclusiveLower) {
+    return {
+      direction: "lower",
+      strictness: inclusiveLower ? "inclusive" : "strict",
+    };
+  }
+  const strictUpper = /\b(?:younger\s+than|below|under)\b/.test(text);
+  const inclusiveUpper =
+    /\b(?:at\s+most|or\s+younger|and\s+younger)\b/.test(text) ||
+    /\b(?:up\s+to|at\s+or\s+below)\b/.test(text);
+  const boundUpper =
+    /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than)\b/.test(text);
+  if (strictUpper || inclusiveUpper || boundUpper) {
+    return {
+      direction: "upper",
+      strictness: strictUpper && !inclusiveUpper && !boundUpper ? "strict" : "inclusive",
+    };
+  }
   return null;
 }
 
@@ -133,53 +157,29 @@ export function valueMatches(
   ) {
     const polarity = (value: string) => {
       const text = normalizeForComparison(value);
-      // Upper-bound phrases such as "not exceed" preserve the original
-      // meaning and should not trigger a polarity rejection.
       const boundPhrase =
         /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/.test(
           text,
         );
-      const negation =
-        boundPhrase ||
+      const rawNegation =
         /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(text);
-      return { negation, boundPhrase };
+      return { rawNegation, boundPhrase };
+    };
+    const boundPhrasePattern =
+      /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/g;
+    const independentNegation = (value: string): boolean => {
+      const stripped = normalizeForComparison(value)
+        .replace(boundPhrasePattern, " ")
+        .trim();
+      return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(stripped);
     };
     const goldPol = polarity(goldSubstring);
     const claimPol = polarity(claimValue);
-    // An upper-bound phrase ("not exceed", "at or below") is intrinsically
-    // negated but semantically equivalent to a plain upper-bound claim.
-    // It must not mask an unrelated negation such as "are not eligible".
     if (goldPol.boundPhrase || claimPol.boundPhrase) {
-      // If only the intrinsic bound negation differs, fall through to
-      // numeric/temporal checks. An independent negation ("not eligible")
-      // still represents a true polarity flip and should reject the claim.
-      if (goldPol.negation !== claimPol.negation) {
-        return false;
-      } else {
-        // Both sides are negated. The bound-phrase negation is intrinsic
-        // and acceptable, but an additional independent negation such as
-        // "are not eligible" still represents a true polarity flip.
-        const independentNegation = (value: string, boundPhrase: boolean) => {
-          if (!boundPhrase) {
-            return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(
-              normalizeForComparison(value),
-            );
-          }
-          // Strip the intrinsic bound phrase and see whether any negation
-          // remains outside it.
-          const stripped = normalizeForComparison(value)
-            .replace(
-              /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/g,
-              " ",
-            )
-            .trim();
-          return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(stripped);
-        };
-        const goldIndep = independentNegation(goldSubstring, goldPol.boundPhrase);
-        const claimIndep = independentNegation(claimValue, claimPol.boundPhrase);
-        if (goldIndep !== claimIndep) return false;
-      }
-    } else if (goldPol.negation !== claimPol.negation) {
+      const goldIndep = independentNegation(goldSubstring);
+      const claimIndep = independentNegation(claimValue);
+      if (goldIndep !== claimIndep) return false;
+    } else if (goldPol.rawNegation !== claimPol.rawNegation) {
       // For cost, allow a mixed free/paid claim to match a paid gold value
       // if a numeric component matches. We still keep rejections for
       // "free" vs "not free" / "no charge" vs "charge".
@@ -196,13 +196,16 @@ export function valueMatches(
   if (field === "eligibility_description") {
     const goldBound = hasDirectionalBound(goldSubstring);
     const claimBound = hasDirectionalBound(claimValue);
-    if (goldBound && claimBound && goldBound !== claimBound) return false;
+    if (goldBound && claimBound && goldBound.direction !== claimBound.direction) return false;
     // Same-direction bounds with matching numeric markers are semantically
     // equivalent even when the surrounding prose differs (e.g., "at or below"
     // ↔ "must not exceed"). Accept without requiring token overlap, but only
     // if the underlying attribute/units are compatible (years stay years,
-    // a named poverty-line threshold stays the same threshold).
-    if (goldBound && claimBound && goldBound === claimBound) {
+    // a named poverty-line threshold stays the same threshold) AND the
+    // strictness matches ("older than 18" excludes 18-year-olds, so it must
+    // not match "18 or older" which includes them).
+    if (goldBound && claimBound && goldBound.direction === claimBound.direction) {
+      if (goldBound.strictness !== claimBound.strictness) return false;
       const goldNums = numericMarkers(goldSubstring);
       const claimNums = numericMarkers(claimValue);
       if (

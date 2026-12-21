@@ -320,13 +320,41 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it.each([
-    ["above 130%", "at least 130%"],
     ["18 or older", "at least 18 years"],
-    ["older than 60", "60 and older"],
     ["at least 18 years old", "must be 18 years or older"],
     ["must be 18 years or older", "at least 18 years old"],
   ] as const)("credits equivalent lower-bound phrasing %s ↔ %s", (gold, claim) => {
     expect(valueMatches(gold, claim, "eligibility_description")).toBe(true);
+  });
+
+  it.each([
+    ["above 130%", "at least 130%"],
+    ["older than 60", "60 and older"],
+  ] as const)("rejects strict-vs-inclusive lower-bound mismatch %s vs %s", (gold, claim) => {
+    expect(valueMatches(gold, claim, "eligibility_description")).toBe(false);
+  });
+
+  it("rejects inclusive-vs-strict boundary paraphrase (valueMatches must not collapse strict into inclusive)", () => {
+    expect(
+      valueMatches("18 or older", "older than 18", "eligibility_description"),
+    ).toBe(false);
+    expect(
+      valueMatches("60 and older", "above 60", "eligibility_description"),
+    ).toBe(false);
+    const score18 = scoreCase(
+      fixture("d04-housing-voucher"),
+      accepted([{ field: "eligibility_description", value: "older than 18" }]),
+      1,
+    );
+    expect(score18.matchedValues).toBe(0);
+    expect(score18.spuriousClaims).toBe(1);
+    const score60 = scoreCase(
+      fixture("d12-accessible-provider"),
+      accepted([{ field: "eligibility_description", value: "above 60" }]),
+      1,
+    );
+    expect(score60.matchedValues).toBe(0);
+    expect(score60.spuriousClaims).toBe(1);
   });
 
   it.each([
