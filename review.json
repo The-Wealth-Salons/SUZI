@@ -1,0 +1,30 @@
+{
+  "verdict": "CHANGES_REQUESTED_FIXED",
+  "findings_addressed": [
+    {
+      "id": "e691cb1c",
+      "summary": ".env not blocked by path_reason",
+      "fix": "Removed .env from the exclusion set in path_reason so plain .env files now return restricted_path (HOLD). Example/template variants (.env.example, .env.sample, .env.template) remain allowed."
+    },
+    {
+      "id": "3b842a99",
+      "summary": "README hash in manifest stale",
+      "fix": "Recomputed SHA-256 of README.md after the credential disclosure edit and updated brand/manifest.json."
+    },
+    {
+      "id": "095fde11",
+      "summary": "Credential disclosure claim too absolute",
+      "fix": "Qualified the README statement: changed 'credentials' to 'secret credentials' and added a sentence distinguishing publishable configuration from protected-resource credentials."
+    },
+    {
+      "id": "architecture-traceback",
+      "summary": "Unexpected exceptions escape as tracebacks with paths",
+      "fix": "Wrapped main() body in try/except; any unhandled exception now prints {\"result\":\"HOLD\",\"reason\":\"internal_error\"} and exits 2."
+    },
+    {
+      "id": "architecture-manifest-hashes",
+      "summary": "Manifest SHA-256 pins stale for README and publication_preflight",
+      "fix": "Recomputed both hashes from the edited files and updated brand/manifest.json."
+    }
+  ]
+}

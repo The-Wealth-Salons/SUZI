@@ -1,0 +1,214 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "impact.extract.v1",
+    "request_id": "example-req-impact-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "metrics": [
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "served 4,280 people across Springfield",
+            "span": {
+              "start": 90,
+              "end": 128,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "people_served",
+        "metric_id": "m1",
+        "numeric_value": 4280,
+        "period": "2025",
+        "unit": "people",
+        "value": "served 4,280 people"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "through 12 community sites",
+            "span": {
+              "start": 129,
+              "end": 155,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "sites_operated",
+        "metric_id": "m2",
+        "numeric_value": 12,
+        "period": "2025",
+        "unit": "sites",
+        "value": "12 community sites"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Volunteers gave 9,650 hours",
+            "span": {
+              "start": 0,
+              "end": 27,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "volunteer_hours",
+        "metric_id": "m3",
+        "numeric_value": 9650,
+        "period": "2025",
+        "unit": "hours",
+        "value": "9,650 hours"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "at 96 events",
+            "span": {
+              "start": 28,
+              "end": 40,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "events_held",
+        "metric_id": "m4",
+        "numeric_value": 96,
+        "period": "2025",
+        "unit": "events",
+        "value": "96 events"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "distributing 58,300 meals",
+            "span": {
+              "start": 42,
+              "end": 67,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "meals_distributed",
+        "metric_id": "m5",
+        "numeric_value": 58300,
+        "period": "2025",
+        "unit": "meals",
+        "value": "58,300 meals"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "to 1,940 households",
+            "span": {
+              "start": 68,
+              "end": 87,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "households_served",
+        "metric_id": "m6",
+        "numeric_value": 1940,
+        "period": "2025",
+        "unit": "households",
+        "value": "1,940 households"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "raised $412,750 in 2025",
+            "span": {
+              "start": 15,
+              "end": 38,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "funds_raised",
+        "metric_id": "m7",
+        "numeric_value": 412750,
+        "period": "2025",
+        "unit": "USD",
+        "value": "$412,750"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "37 partner organizations",
+            "span": {
+              "start": 55,
+              "end": 79,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "metric": "partner_organizations",
+        "metric_id": "m8",
+        "numeric_value": 37,
+        "period": "2025",
+        "unit": "organizations",
+        "value": "37 partner organizations"
+      }
+    ],
+    "unknown_metrics": [
+      {
+        "metric": "programs_run",
+        "reason": "not_stated"
+      }
+    ],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "impact.extract.v1@1.0.0",
+      "prompt_digest": "9fe6bbcc77bc44cacc35f6643f72bfe893795e8c13cd361f9dc645cec63974ce",
+      "input_schema_digest": "19b3672116080617800ce85009319652bf6601aefbd4da9e0a10047ae776a0ac",
+      "output_schema_digest": "ae9bd120035adb34e9cebf0c5f7e3eccabd4b61948472556fd67340f3ea63b80",
+      "input_digest": "0d9f51d4a164a3e20e9e2a89d5497f3c940af49b897fec70c7cf1560f0bc3a42",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "metric_coverage": "passed",
+        "metric_integrity": "passed"
+      }
+    }
+  }
+}

@@ -36,6 +36,44 @@ The rules of the format:
 | Skill                                                 | What it does                                                            | Status               |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------------------- |
 | [`resource.extract.v1`](resource.extract.v1/SKILL.md) | Evidence-quoted structured extraction from community-resource documents | v0.1.0 — first skill |
+| [`event.extract.v1`](event.extract.v1/SKILL.md)       | Evidence-quoted structured extraction from event flyers and announcements | v0.1.0               |
+| [`roster.extract.v1`](roster.extract.v1/SKILL.md)     | Clean attendee records from event and meeting rosters, evidence-quoted | v0.1.0               |
+| [`impact.extract.v1`](impact.extract.v1/SKILL.md)     | Structured impact metrics with source quotes from annual impact reports | v0.1.0               |
+| [`match.explain.v1`](match.explain.v1/SKILL.md)         | Evidence-quoted explanations of caller-supplied ranked matches for a stated need | v0.1.0               |
 
-Further document types become skills two, three, four in this same format as
-their contracts are proven.
+The event, roster, and impact skills use the same format.
+Further document types become skills in this format as their
+contracts are proven. Every contract carries a governance block: the
+provider of a document, its subjects, and who may view the extracted data
+are distinct roles, with the consent basis and disclosed use recorded.
+
+## The three loops
+
+The SUZI skill program runs on three named loops. A loop that is present
+but not named here counts as a miss (B., 2026-12-05).
+
+- **Open loop — what the program keeps questioning and watching:**
+  extraction quality and packaged-source drift. Are the resource extraction
+  skills still extracting what the evidence actually states, and has the
+  packaged skill copy drifted from the canonical sources
+  (`src/tasks/…`, `contracts/`, `prompts/`)? The drift-guard tests run
+  when a contributor runs the test suite; the current CI documentation
+  smoke checks do not continuously monitor this drift. A held-out gold set
+  and model evaluation scorecard are still pending.
+- **Learning loop — what improves:** the planned model bake-off, its
+  pending evaluation scorecard, and revisions to the pinned prompt package.
+  Once the held-out gold set and scorecard exist, their results can inform
+  model selection and prompt revisions. Until then, deterministic fixtures
+  and reported failures guide improvements without establishing model
+  accuracy. A learning item closes only when a preventive mechanism ships,
+  such as a regression case or packaged-source drift guard.
+- **Close loop — how work in the program finishes and is verified:**
+  current executable checks are the packaged-source drift tests and runtime
+  result validation. The validator checks quote existence and uniqueness
+  within the cited block, UTF-16 offsets, claim structure, and field coverage;
+  invalid results are rejected, never repaired. It does not establish that
+  a claim's value is supported by its quote. Returning `unknown` for
+  unstated values is a prompt rule, not a semantic guarantee of the runtime
+  validator. Verification of unsupported values against a held-out gold
+  set and evaluation scorecard remains pending; passing the existing
+  structural checks does not close that semantic-quality obligation.

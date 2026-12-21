@@ -1,6 +1,10 @@
 # SUZI
 
+**Intelligence for everyone.**
+
 Human-centered, open-source AI infrastructure making intelligence accessible to everyone.
+
+SUZI is an emerging human-centered open-source AI initiative by **The Wealth Salons**, developed with build partner **Lumenfolk**. The project explores small portable models, source-grounded answers, user-controlled personalization, and practical evaluation methods intended to help everyday people navigate information and opportunities.
 
 > **Status: v0.1.0 — the first usable release.** This repository holds the first SUZI task
 > contract, `resource.extract.v1`, a runnable demo (offline MOCK by default, a real model
@@ -8,6 +12,16 @@ Human-centered, open-source AI infrastructure making intelligence accessible to 
 > Pinq's model is being chosen by a measured bake-off of free candidates against this
 > contract, and until a winner is pinned the live adapter is bring-your-own-endpoint.
 > Nothing is deployed as a service yet.
+>
+> [`docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md`](docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md) is the design and remediation plan behind this work.
+
+- [Visual identity and usage rules](brand/README.md)
+- [Holding-page preview source](site/index.html)
+- [Public PR disclosure protocol](docs/PUBLICATION_REVIEW.md)
+
+Public contributions are welcome through asynchronous GitHub collaboration when contribution guidance is added. Internal implementation context, user data, family photographs, secret credentials, and partner-owned source material are not part of this public repository. Publishable configuration values (such as Supabase project references) are tracked so the holding page can build, but they do not grant access to protected resources.
+
+**Licensing:** Code in this repository is licensed under Apache-2.0 (see [LICENSE](LICENSE)). Apache-2.0 does not grant permission to use SUZI names, logos, or other brand/trademark assets except as required for reasonable and customary use in describing the origin of the Work and reproducing NOTICE-file content. Trademark clearance remains pending.
 > [`docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md`](docs/SUZI_LAUNCH_AND_REMEDIATION_PLAN.md) is
 > the design and remediation plan behind this work.
 
@@ -170,15 +184,22 @@ error — it never falls back to the mock.
 
 ## Downloadable skills
 
-This task also ships as SUZI's first **downloadable skill**:
-[`skills/resource.extract.v1/`](skills/resource.extract.v1/SKILL.md) — one
-self-contained folder holding the contract, the pinned prompt package, the
-implementation and adapters, a sample with its expected output, and a
-standalone runner. Download the folder, `npm install`, run it with the free
-model of your choice; nothing in it references this repository's paths. The
-same folder is the capability surface hosts like The Brain Console embed.
-See [`skills/README.md`](skills/README.md) for the format — further document
-types become skills two, three, four in the same shape.
+SUZI's tasks ship as **downloadable skills** — one self-contained folder
+each, holding the contract, the pinned prompt package, the implementation
+and adapters, a sample with its expected output, and a standalone runner.
+Download a folder, `npm install`, run it with the free model of your choice;
+nothing in it references this repository's paths. The same folder is the
+capability surface hosts like The Brain Console embed.
+
+| Skill | What it does |
+| ----- | ------------ |
+| [`resource.extract.v1`](skills/resource.extract.v1/SKILL.md) | Evidence-quoted structured extraction from community-resource documents |
+| [`event.extract.v1`](skills/event.extract.v1/SKILL.md) | Evidence-quoted structured extraction from event flyers and announcements |
+| [`roster.extract.v1`](skills/roster.extract.v1/SKILL.md) | Clean attendee records from event and meeting rosters, evidence-quoted |
+| [`impact.extract.v1`](skills/impact.extract.v1/SKILL.md) | Structured impact metrics with source quotes from annual impact reports |
+
+See [`skills/README.md`](skills/README.md) for the format and the full
+catalog.
 
 ## Help build it
 

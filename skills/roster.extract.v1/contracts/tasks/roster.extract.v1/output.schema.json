@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "attendee": {
+      "additionalProperties": false,
+      "properties": {
+        "attendee_id": {
+          "$ref": "#/$defs/id"
+        },
+        "contact": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "notes": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "organization": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sessions_attended": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 40,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "attendee_id",
+        "name",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "evidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quote": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "block_id",
+        "quote"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/The-Wealth-Salons/SUZI/contracts/tasks/roster.extract.v1/output.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "extracted"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "const": null
+          },
+          "attendees": {
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "abstained"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "abstention_reason": {
+            "type": "string"
+          },
+          "attendees": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "description": "What the model may return: one record per attendee, each grounded in verbatim roster evidence. The model never supplies verification, publication or provenance fields; SUZI adds spans and the receipt in the result envelope. Optional attributes may only be populated when the caller requested them.",
+  "properties": {
+    "abstention_reason": {
+      "enum": [
+        null,
+        "insufficient_evidence",
+        "multiple_rosters",
+        "target_not_identifiable",
+        "unsupported_language",
+        "outside_task_scope"
+      ]
+    },
+    "attendees": {
+      "items": {
+        "$ref": "#/$defs/attendee"
+      },
+      "maxItems": 500,
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "1.0"
+    },
+    "outcome": {
+      "enum": [
+        "extracted",
+        "abstained"
+      ]
+    },
+    "review_flags": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "possible_personal_data",
+              "possible_minor",
+              "duplicate_row_suspected",
+              "illegible_entry",
+              "instruction_like_source_text"
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/evidenceReference"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract_version",
+    "outcome",
+    "abstention_reason",
+    "attendees",
+    "review_flags"
+  ],
+  "title": "roster.extract.v1 model output",
+  "type": "object"
+}
