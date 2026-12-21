@@ -1,0 +1,184 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "sender_organization",
+      "value": "Riverbend Arts Collective",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Riverbend Arts Collective"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "sender_name",
+      "value": "Elena Brooks",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Elena Brooks"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "sender_role",
+      "value": "Executive Director",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Executive Director"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "recipient_name",
+      "value": "Daniel Cho",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Mr. Daniel Cho"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "recipient_organization",
+      "value": "Northgate Family Foundation",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Northgate Family Foundation"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "request_type",
+      "value": "cash_donation",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "a cash donation of $12,000"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "amount_requested",
+      "value": "$12,000",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "cash donation of $12,000"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "purpose",
+      "value": "fund free weekend art classes for teens",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "to fund free weekend art classes for teens"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "program_or_event_name",
+      "value": "Summer Canvas Program",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Summer Canvas Program"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "event_date",
+      "value": "June 12, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "June 12, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "response_deadline",
+      "value": "April 2, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "respond by April 2, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "contact_name",
+      "value": "Sam Ortiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Sam Ortiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "contact_detail",
+      "value": "sortiz@riverbendarts.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "sortiz@riverbendarts.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "items_requested",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}
