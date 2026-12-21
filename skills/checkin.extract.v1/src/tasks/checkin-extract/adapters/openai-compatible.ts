@@ -269,18 +269,28 @@ function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): Jso
     if (inferred !== undefined) copy["type"] = inferred;
   }
 
-  // Strict endpoints reject null as an enum member; represent optional null
-  // as a nullable type and an enum without null.
+  // Strict endpoints reject null as an enum member, but a nullable type
+  // plus an enum that still excludes null would be conjunctive and forbid
+  // the null case. Preserve null in the enum while also expressing the
+  // nullable type so both null and the string alternatives remain valid.
   if (Array.isArray(copy["enum"]) && (copy["enum"] as unknown[]).includes(null)) {
-    const nonNullEnum = (copy["enum"] as unknown[]).filter((v) => v !== null);
-    copy["enum"] = nonNullEnum;
+    const type = copy["type"];
+    const hadNullType = Array.isArray(type)
+      ? (type as unknown[]).includes("null")
+      : type === "null";
     if (copy["type"] === undefined) {
-      const inferred = inferType({ ...copy, enum: nonNullEnum });
-      if (inferred !== undefined) copy["type"] = [inferred, "null"];
-    } else if (!Array.isArray(copy["type"]) || !(copy["type"] as unknown[]).includes("null")) {
-      copy["type"] = Array.isArray(copy["type"])
-        ? [...(copy["type"] as unknown[]), "null"]
-        : [copy["type"], "null"];
+      const inferred = inferType(copy);
+      if (inferred !== undefined) {
+        let nonNullEnum = false;
+        for (const v of copy["enum"] as unknown[]) {
+          if (v !== null) { nonNullEnum = true; break; }
+        }
+        copy["type"] = nonNullEnum ? [inferred, "null"] : "null";
+      }
+    } else if (!hadNullType) {
+      copy["type"] = Array.isArray(type)
+        ? [...(type as unknown[]), "null"]
+        : [type, "null"];
     }
   }
 
