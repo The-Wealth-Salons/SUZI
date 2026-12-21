@@ -79,6 +79,7 @@ export const MODEL_ENV = {
   baseUrl: "SUZI_MODEL_BASE_URL",
   model: "SUZI_MODEL_ID",
   apiKey: "SUZI_MODEL_API_KEY",
+  timeoutMs: "SUZI_MODEL_TIMEOUT_MS",
 } as const;
 
 /**
@@ -123,7 +124,22 @@ export function openAICompatibleConfigFromEnv(
   }
   assertSafeModelBaseUrl(baseUrl, MODEL_ENV.baseUrl);
   const apiKey = env[MODEL_ENV.apiKey]?.trim();
-  return { baseUrl, model, ...(apiKey ? { apiKey } : {}) };
+  const timeoutRaw = env[MODEL_ENV.timeoutMs]?.trim();
+  let timeoutMs: number | undefined;
+  if (timeoutRaw) {
+    timeoutMs = Number(timeoutRaw);
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
+      throw new ModelConfigurationError(
+        `${MODEL_ENV.timeoutMs} must be a positive timer-compatible millisecond integer, got ${timeoutRaw}`,
+      );
+    }
+  }
+  return {
+    baseUrl,
+    model,
+    ...(apiKey ? { apiKey } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+  };
 }
 
 function isLoopbackHost(hostname: string): boolean {
