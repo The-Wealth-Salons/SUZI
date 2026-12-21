@@ -39,8 +39,12 @@ function readBrokerReply(data: unknown, requestId: string): BrokerReply | null {
  * Memory-backed storage used by `safeLocalStorage()` as a fallback when
  * `localStorage` is blocked or its quota is exhausted. Keeping previously
  * read values lets `_saveSession()` succeed even when writes cannot persist.
+ *
+ * When a backing persistent store is provided, delete operations also try to
+ * remove the corresponding persisted entry. This prevents a stale session that
+ * was seeded into memory from surviving a logout and being resurrected later.
  */
-function createMemoryStorage(initial: Map<string, string>): Storage {
+function createMemoryStorage(initial: Map<string, string>, backing?: Storage): Storage {
   const memory = new Map(initial);
   return {
     get length() {
@@ -57,8 +61,24 @@ function createMemoryStorage(initial: Map<string, string>): Storage {
     },
     removeItem(key: string): void {
       memory.delete(key);
+      if (backing) {
+        try {
+          backing.removeItem(key);
+        } catch {
+          /* blocked storage: memory deletion is authoritative for this runtime */
+        }
+      }
     },
     clear(): void {
+      if (backing) {
+        for (const key of memory.keys()) {
+          try {
+            backing.removeItem(key);
+          } catch {
+            /* blocked storage: memory deletion is authoritative for this runtime */
+          }
+        }
+      }
       memory.clear();
     },
   } as Storage;
@@ -99,7 +119,7 @@ function safeLocalStorage(): Storage | undefined {
         // Skip unreadable keys.
       }
     }
-    return createMemoryStorage(seed);
+    return createMemoryStorage(seed, storage);
   } catch {
     return undefined;
   }

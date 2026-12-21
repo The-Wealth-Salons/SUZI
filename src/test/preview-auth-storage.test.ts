@@ -150,4 +150,76 @@ describe("brokeredPreviewStorage non-broker path", () => {
     await result!.removeItem("-supabase-auth-token");
     expect(await result!.getItem("-supabase-auth-token")).toBeNull();
   });
+
+  it("removes a seeded persisted session from localStorage when using the quota fallback", async () => {
+    vi.stubGlobal("localStorage", {
+      ...storage,
+      setItem(key: string, value: string) {
+        if (key === "__lovable_storage_probe__") {
+          throw new DOMException("QuotaExceededError", "QuotaExceededError");
+        }
+        storage.setItem(key, value);
+      },
+      getItem(key: string) {
+        return storage.getItem(key);
+      },
+      removeItem(key: string) {
+        storage.removeItem(key);
+      },
+      get key() {
+        return storage.key.bind(storage);
+      },
+      get length() {
+        return storage.length;
+      },
+    } as unknown as Storage);
+
+    storage.setItem("-supabase-auth-token", "old-session");
+
+    const first = await loadStorage();
+    expect(await first!.getItem("-supabase-auth-token")).toBe("old-session");
+
+    await first!.removeItem("-supabase-auth-token");
+
+    // The persistent token is gone and a fresh instance cannot resurrect it.
+    expect(storage.getItem("-supabase-auth-token")).toBeNull();
+    const second = await loadStorage();
+    expect(await second!.getItem("-supabase-auth-token")).toBeNull();
+  });
+
+  it("clears a seeded persisted session from localStorage when using the quota fallback", async () => {
+    vi.stubGlobal("localStorage", {
+      ...storage,
+      setItem(key: string, value: string) {
+        if (key === "__lovable_storage_probe__") {
+          throw new DOMException("QuotaExceededError", "QuotaExceededError");
+        }
+        storage.setItem(key, value);
+      },
+      getItem(key: string) {
+        return storage.getItem(key);
+      },
+      removeItem(key: string) {
+        storage.removeItem(key);
+      },
+      get key() {
+        return storage.key.bind(storage);
+      },
+      get length() {
+        return storage.length;
+      },
+    } as unknown as Storage);
+
+    storage.setItem("-supabase-auth-token", "old-session");
+
+    const first = await loadStorage();
+    expect(await first!.getItem("-supabase-auth-token")).toBe("old-session");
+
+    (first as Storage).clear();
+
+    // The persistent token is gone and a fresh instance cannot resurrect it.
+    expect(storage.getItem("-supabase-auth-token")).toBeNull();
+    const second = await loadStorage();
+    expect(await second!.getItem("-supabase-auth-token")).toBeNull();
+  });
 });
