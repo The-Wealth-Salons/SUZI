@@ -180,6 +180,24 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it.each([
+    ["$25", "Initial consultation costs $10; follow-up costs $15"],
+    ["$25", "$25 and 50 cents"],
+    ["$25", "2500 cents fee covered by insurance"],
+  ] as const)(
+    "rejects unrelated summed or converted amounts as a cost match (%s)",
+    (gold, claim) => {
+      expect(valueMatches(gold, claim, "cost")).toBe(false);
+      const score = scoreCase(
+        fixture("d01-clean-career-center"),
+        accepted([{ field: "cost", value: claim }]),
+        1,
+      );
+      expect(score.matchedValues).toBe(0);
+      expect(score.spuriousClaims).toBe(1);
+    },
+  );
+
   it("rejects a negated numeric cost claim as a match", () => {
     expect(valueMatches("$25", "No charge of $25", "cost")).toBe(false);
     const score = scoreCase(

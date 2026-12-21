@@ -266,37 +266,60 @@ export function valueMatches(
     // so "$25", "25 dollars", and "2500 cents" compare equal, while "25"
     // and "25 cents" do not. Derive denomination-aware markers from both the
     // gold and claim texts independently.
-    const costAmountKey = (value: string): string | null => {
-      // Dollar-sign amounts take precedence; compound forms such as "$25.50" or
-      // "$25 and 50 cents" are summed to a total cent value.
-      const dollarAmounts = [...value.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
-      if (dollarAmounts.length > 0) {
-        const cents = dollarAmounts.reduce((sum, m) => sum + Math.round(Number(m[1]!) * 100), 0);
-        return String(cents);
-      }
-      const wordAmounts = [...value.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
-      if (wordAmounts.length > 0) {
-        const cents = wordAmounts.reduce((sum, m) => {
-          const amount = Number(m[1]!);
-          return sum + Math.round(m[2]!.toLowerCase().startsWith("cent") ? amount : amount * 100);
-        }, 0);
-        return String(cents);
-      }
-      // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
-      // Require a word boundary and disallow hyphenated forms so
-      // "25 cost-free sessions" is not treated as a price.
-      const unitAmounts = [
-        ...value.matchAll(
-          /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
-        ),
-      ];
-      if (unitAmounts.length > 0) {
-        return String(Math.round(Number(unitAmounts[0]![1]!) * 100));
-      }
-      return null;
+    /**
+     * Enumerate each denomination-aware monetary amount in `value` with
+     * its original clause(s). A component is either a single "$X.Y" / "X
+     * dollars" / "X cents" token, or a phrase that combines a dollar or word
+     * amount with an explicit cents phrase ("$25 and 50 cents", "25 dollars
+     * and 50 cents"). Independent service prices separated by clause
+     * delimiters are returned as separate keys so they are never summed.
+     */
+    const costAmountKeys = (value: string): string[] => {
+      const clauses = normalizeForComparison(value).split(/[;:,](?=\s|$)/);
+      return clauses
+        .map((clause) => {
+          // Explicit word-boundary dollar token(s). Combine a primary
+          // dollar amount with an attached "and N cents" phrase only.
+          const dollarAmounts = [...clause.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
+          if (dollarAmounts.length > 0) {
+            const baseCents = dollarAmounts.reduce(
+              (sum, m) => sum + Math.round(Number(m[1]!) * 100),
+              0,
+            );
+            // Only one "and N cents" adjuster is expected for a total.
+            const centsAddon = clause.match(/\band\s+(\d+)\s+cents?\b/);
+            const total = centsAddon ? baseCents + Number(centsAddon[1]!) : baseCents;
+            return String(total);
+          }
+          // Spelled-out dollars / cents. Same attached-cents handling.
+          const wordAmounts = [...clause.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
+          if (wordAmounts.length > 0) {
+            const first = wordAmounts[0]!;
+            const isCentsWord = first[2]!.toLowerCase().startsWith("cent");
+            let total = isCentsWord ? Math.round(Number(first[1]!)) : Math.round(Number(first[1]!) * 100);
+            const centsAddon = clause.match(/\band\s+(\d+)\s+cents?\b/);
+            if (centsAddon) {
+              total += Number(centsAddon[1]!);
+            }
+            return String(total);
+          }
+          // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
+          // Require a word boundary and disallow hyphenated forms so
+          // "25 cost-free sessions" is not treated as a price.
+          const unitAmounts = [
+            ...clause.matchAll(
+              /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
+            ),
+          ];
+          if (unitAmounts.length > 0) {
+            return String(Math.round(Number(unitAmounts[0]![1]!) * 100));
+          }
+          return null;
+        })
+        .filter((k): k is string => k !== null);
     };
-    const goldKey = costAmountKey(goldSubstring);
-    if (goldKey === null) {
+    const goldKeys = costAmountKeys(goldSubstring);
+    if (goldKeys.length === 0) {
       // No parsable monetary amount in the gold value; fall back to previous
       // numeric-set behaviour for non-monetary cost phrasings (e.g. "free").
       const matchIndex = claimNumbers.findIndex((claimNumber) => goldNumbers.includes(claimNumber));
@@ -304,20 +327,47 @@ export function valueMatches(
       const marker = claimNumbers[matchIndex]!;
       if (costNumberNegated(claimValue, marker)) return false;
     } else {
-      const claimKey = costAmountKey(claimValue);
-      if (claimKey === null || claimKey !== goldKey) return false;
+      const claimKeys = costAmountKeys(claimValue);
+      if (!goldKeys.some((goldKey) => claimKeys.includes(goldKey))) return false;
       // Determine polarity within the clause containing the matched amount so
       // that a negation from a separate free-service clause does not invalidate
       // an unambiguous paid component. The marker used for negation detection
-      // must be the bare numeric value associated with the matched amount.
-      const marker = claimNumbers.find((n) => costAmountKey(n) === goldKey);
-      if (!marker) {
-        // The matched amount was expressed in different units; fall back to the
-        // first number in the gold value for clause-based negation checks.
-        const fallback = goldNumbers[0];
-        if (fallback && costNumberNegated(claimValue, fallback)) return false;
-      } else if (costNumberNegated(claimValue, marker)) {
-        return false;
+      // must be the bare numeric value of the *claim* amount that matched the
+      // gold. For unit-converted matches we still test the original claim
+      // clause that contains the corresponding normalized amount.
+      const matchedGoldKey = goldKeys.find((goldKey) => claimKeys.includes(goldKey));
+      const matchedClaimKey = claimKeys.find((claimKey) => claimKey === matchedGoldKey);
+      if (matchedClaimKey) {
+        // Find the actual original amount token(s) in `claimValue` whose
+        // normalized key is `matchedClaimKey`, to keep clause-level tests
+        // anchored to the matching component. The first numeric marker that
+        // participates in the key is enough to identify the clause.
+        const clauses = normalizeForComparison(claimValue).split(/[;:,](?=\s|$)/);
+        const clauseWithMatch = clauses.find((clause) => {
+          const hasDollar = [...clause.matchAll(/\$(\d+(?:\.\d+)?)\b/g)].some(
+            (m) => String(Math.round(Number(m[1]!) * 100)) === matchedClaimKey,
+          );
+          if (hasDollar) return true;
+          const hasWord = [...clause.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)].some((m) => {
+            const cents = m[2]!.toLowerCase().startsWith("cent")
+              ? Math.round(Number(m[1]!))
+              : Math.round(Number(m[1]!) * 100);
+            return String(cents) === matchedClaimKey;
+          });
+          if (hasWord) return true;
+          const hasUnit = [...clause.matchAll(/\d+(?:\.\d+)?/g)].some(
+            (m) => String(Math.round(Number(m[0]!) * 100)) === matchedClaimKey,
+          );
+          return hasUnit;
+        });
+        const markerNumber = clauseWithMatch ?
+          [...clauseWithMatch.matchAll(/\d+(?:\.\d+)?/g)].map((m) => m[0]!).find((n) => {
+            const asCents = String(Math.round(Number(n) * 100));
+            return asCents === matchedClaimKey;
+          })
+          : claimNumbers.find((n) => costAmountKeys(n).includes(matchedClaimKey));
+        const marker = markerNumber ?? claimNumbers.find((n) => costAmountKeys(n).includes(matchedClaimKey)) ?? claimNumbers[0];
+        if (marker && costNumberNegated(claimValue, marker)) return false;
       }
     }
     // A numeric match is sufficient for cost; do not fall through to
