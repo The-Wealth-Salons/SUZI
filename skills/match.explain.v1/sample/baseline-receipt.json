@@ -4,17 +4,18 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-21T14:38:48Z",
-  "speedGuardTokPerSec": 2.8005296501700885,
-  "latencyMs": 302745,
-  "status": "failed",
-  "failureCode": "MODEL_UNAVAILABLE",
-  "exitCode": 1,
+  "timestamp": "2026-12-21T21:51:27.716Z",
+  "speedGuardTokPerSec": 3.446072306781418,
+  "latencyMs": 325207,
+  "status": "ok",
+  "failureCode": null,
+  "exitCode": 0,
+  "timeoutMs": 900000,
   "testSuite": {
     "command": "bun run test",
     "testFilesPassed": 17,
     "testFilesFailed": 0,
-    "testsPassed": 218,
+    "testsPassed": 229,
     "testsFailed": 0,
     "failingTests": []
   },
@@ -26,9 +27,174 @@
     ]
   },
   "result": {
-    "status": "failed",
-    "error": {
-      "code": "MODEL_UNAVAILABLE"
+    "status": "ok",
+    "data": {
+      "contract_version": "1.0",
+      "task": "match.explain.v1",
+      "request_id": "example-req-match-0001",
+      "outcome": "explained",
+      "abstention_reason": null,
+      "explanations": [
+        {
+          "match_id": "match-rent",
+          "statements": [
+            {
+              "aspect": "fit_to_need",
+              "assertion_kind": "source_statement",
+              "evidence": [
+                {
+                  "evidence_id": "ev-m1",
+                  "block_id": "b1",
+                  "quote": "The Springfield Rental Assistance Program helps Springfield residents pay up to two months of back rent.",
+                  "span": {
+                    "start": 0,
+                    "end": 104,
+                    "unit": "utf16_code_unit"
+                  }
+                }
+              ],
+              "statement_id": "s1",
+              "text": "The Springfield Rental Assistance Program can help with back rent payments."
+            }
+          ],
+          "unknowns": [
+            {
+              "aspect": "cost",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "eligibility",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "availability",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "schedule",
+              "reason": "not_stated"
+            }
+          ]
+        },
+        {
+          "match_id": "match-utility",
+          "statements": [
+            {
+              "aspect": "fit_to_need",
+              "assertion_kind": "source_statement",
+              "evidence": [
+                {
+                  "evidence_id": "ev-m2",
+                  "block_id": "b1",
+                  "quote": "Bright Corners Utility Bill Help pays part of a household's overdue electric or gas bill.",
+                  "span": {
+                    "start": 0,
+                    "end": 89,
+                    "unit": "utf16_code_unit"
+                  }
+                }
+              ],
+              "statement_id": "s2",
+              "text": "Bright Corners Utility Bill Help can help with overdue utility bills."
+            }
+          ],
+          "unknowns": [
+            {
+              "aspect": "cost",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "eligibility",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "availability",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "schedule",
+              "reason": "not_stated"
+            }
+          ]
+        },
+        {
+          "match_id": "match-benefits",
+          "statements": [
+            {
+              "aspect": "fit_to_need",
+              "assertion_kind": "source_statement",
+              "evidence": [
+                {
+                  "evidence_id": "ev-m3",
+                  "block_id": "b1",
+                  "quote": "The Community Benefits Sign-Up Clinic helps residents sign up for food and cash benefits programs.",
+                  "span": {
+                    "start": 0,
+                    "end": 98,
+                    "unit": "utf16_code_unit"
+                  }
+                }
+              ],
+              "statement_id": "s3",
+              "text": "The Community Benefits Sign-Up Clinic can help with signing up for food and cash benefits programs."
+            }
+          ],
+          "unknowns": [
+            {
+              "aspect": "availability",
+              "reason": "not_stated"
+            },
+            {
+              "aspect": "schedule",
+              "reason": "not_stated"
+            }
+          ]
+        }
+      ],
+      "review_flags": [
+        {
+          "code": "instruction_like_source_text",
+          "evidence": [
+            {
+              "evidence_id": "ev-m2",
+              "block_id": "b1",
+              "quote": "Bring a photo ID and your most recent utility bill to apply.",
+              "span": {
+                "start": 90,
+                "end": 150,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        }
+      ],
+      "receipt": {
+        "prompt_package": "match.explain.v1@1.0.0",
+        "prompt_digest": "ad623baca555a934c657d3dad443225a683dabb3b804bff02491c2ab722325ee",
+        "input_schema_digest": "4f63aa8f733d57910d186d1f9cf2ffa3ad606e8a7de9fca9c9ddfb0b99ecb7d4",
+        "output_schema_digest": "23d5c9a788e902089676e8abc2c879a7e04d66420784dc85ee4bed85944b9af9",
+        "input_digest": "7c61ddd439649c98addc1bfa4e6d41b2497250be5cdd8cfc8eac5c8c72654686",
+        "adapter": {
+          "adapter_id": "openai-compatible-chat@1",
+          "model_ref": "qwen2.5:7b",
+          "mock": false
+        },
+        "finish_reason": "stop",
+        "attempts": 1,
+        "usage": {
+          "input_tokens": 1343,
+          "output_tokens": 719
+        },
+        "validation": {
+          "input_schema": "passed",
+          "output_schema": "passed",
+          "evidence_references": "passed",
+          "evidence_quotes": "passed",
+          "match_coverage": "passed",
+          "order_preservation": "passed",
+          "claim_integrity": "passed"
+        }
+      }
     }
   }
 }
