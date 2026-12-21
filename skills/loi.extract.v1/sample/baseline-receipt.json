@@ -4,24 +4,26 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-21T14:40:38.555Z",
-  "speedGuardTokPerSec": 3.15,
-  "latencyMs": 121174,
+  "timestamp": "2026-12-21T14:56:08Z",
+  "speedGuardTokPerSec": 3.5811388133336988,
+  "latencyMs": 303695,
   "status": "failed",
   "failureCode": "MODEL_UNAVAILABLE",
   "exitCode": 1,
   "testSuite": {
     "command": "bun run test",
-    "testFilesPassed": 21,
-    "testFilesFailed": 1,
-    "testsPassed": 370,
-    "testsFailed": 1,
-    "failingTests": ["npm run example: exits 0 and prints exactly the expected JSON on stdout"]
+    "testFilesPassed": 22,
+    "testFilesFailed": 0,
+    "testsPassed": 371,
+    "testsFailed": 0,
+    "failingTests": []
   },
   "typecheck": {
     "command": "bun run typecheck",
     "passed": false,
-    "errors": ["src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."]
+    "errors": [
+      "src/routes/sitemap[.]xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+    ]
   },
   "result": {
     "status": "failed",
