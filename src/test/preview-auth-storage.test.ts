@@ -367,7 +367,7 @@ describe("brokeredPreviewStorage", () => {
     if (!heldGet || !heldSet) throw new Error("expected both requests to be held");
 
     editor.answer(heldGet); // the delayed tombstone reply arrives after B was retained
-    await get;
+    await expect(get).resolves.toBe(SESSION_B);
     expect(storage.getItem(KEY)).toBe(SESSION_A); // the removal did not run over the newer write
 
     editor.answer(heldSet); // B's acknowledgement lands cleanly on the intact baseline
@@ -395,7 +395,7 @@ describe("brokeredPreviewStorage", () => {
     if (!heldGet || !heldSet) throw new Error("expected both requests to be held");
 
     editor.answer(heldGet); // the delayed reply carries the older session A
-    await expect(get).resolves.toBe(SESSION_A); // the GET itself still returns what the editor said
+    await expect(get).resolves.toBe(SESSION_B); // the newer retained write wins
     expect(storage.getItem(KEY)).toBeNull(); // but A was not seeded over the retained B
 
     editor.answer(heldSet); // B's acknowledgement applies on the untouched baseline

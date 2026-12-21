@@ -160,18 +160,24 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     getItem: async (key) => {
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
+      const initial = fallback(key);
       const startLatest = latest.get(key);
       // Seed with the latest effective per-key state, not raw local storage:
       // an editor that never cached this session answers with the seed, so
       // seeding a superseded local value would resurrect it (e.g. session A
       // after a quota-failing write of B, or a revoked session after a failed
       // local delete). The fallback rule is exactly that effective state.
-      let res = await request('lovable-preview-auth:get', key, fallback(key) ?? undefined);
+      let res = await request('lovable-preview-auth:get', key, initial ?? undefined);
       if (!res && firstGet) {
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
         res = await request('lovable-preview-auth:get', key, fallback(key) ?? undefined);
       }
       firstGet = false;
+      // A late GET cannot supersede an intervening write or a change in another tab.
+      const current = readLocal(key);
+      if (latest.get(key) !== startLatest || (current !== undefined && current !== local)) {
+        return fallback(key);
+      }
       // '' is the logout tombstone: clear the local copy too so it can't resurrect if
       // the broker later goes silent. A null value means never-synced -> keep local.
       if (res?.ok && res.value !== null) {
