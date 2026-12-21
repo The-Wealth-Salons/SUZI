@@ -4,24 +4,21 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-21T18:44:23Z",
-  "speedGuardTokPerSec": 3.7585359140145647,
-  "latencyMs": 1067,
+  "timestamp": "2026-12-21T20:24:58Z",
+  "speedGuardTokPerSec": 3.9349438197618656,
+  "latencyMs": null,
   "status": "failed",
-  "failureCode": "SCHEMA_COMPILATION_ERROR",
+  "failureCode": "MODEL_UNAVAILABLE",
   "exitCode": 1,
   "testSuite": {
     "command": "bun run test",
-    "testFilesPassed": 16,
-    "testFilesFailed": 6,
-    "testsPassed": 217,
-    "testsFailed": 1,
+    "testFilesPassed": 19,
+    "testFilesFailed": 3,
+    "testsPassed": 368,
+    "testsFailed": 3,
     "failingTests": [
-      "tests/meeting-extract/contracts.test.ts",
-      "tests/meeting-extract/live-adapter.test.ts",
-      "tests/meeting-extract/openai-compatible-adapter.test.ts",
-      "tests/meeting-extract/service.test.ts",
-      "tests/meeting-extract/skill-package.test.ts",
+      "tests/meeting-extract/service.test.ts > meeting.extract.v1 service: existing-submission target label (owner ruling, B. 2026-11-23) > matches the label through case and punctuation differences",
+      "tests/meeting-extract/skill-package.test.ts > downloadable skill package (skills/meeting.extract.v1) > runs standalone: the packaged copy reproduces the sample's expected output",
       "tests/resource-extract/example.test.ts > offline MOCK example (spawned subprocess, no model, no network) > npm run example: exits 0 and prints exactly the expected JSON on stdout"
     ]
   },
@@ -32,5 +29,10 @@
       "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
     ]
   },
-  "result": null
+  "result": {
+    "status": "failed",
+    "error": {
+      "code": "MODEL_UNAVAILABLE"
+    }
+  }
 }
