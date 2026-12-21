@@ -4,17 +4,18 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-21T14:38:48Z",
-  "speedGuardTokPerSec": 2.8005296501700885,
-  "latencyMs": 304136,
+  "timestamp": "2026-12-21T21:05:01.412Z",
+  "speedGuardTokPerSec": 3.093899538208264,
+  "latencyMs": 505322,
   "status": "failed",
-  "failureCode": "MODEL_UNAVAILABLE",
+  "failureCode": "OUTPUT_SCHEMA_INVALID",
   "exitCode": 1,
+  "timeoutMs": 900000,
   "testSuite": {
     "command": "bun run test",
     "testFilesPassed": 17,
     "testFilesFailed": 0,
-    "testsPassed": 218,
+    "testsPassed": 229,
     "testsFailed": 0,
     "failingTests": []
   },
@@ -28,7 +29,7 @@
   "result": {
     "status": "failed",
     "error": {
-      "code": "MODEL_UNAVAILABLE"
+      "code": "OUTPUT_SCHEMA_INVALID"
     }
   }
 }
