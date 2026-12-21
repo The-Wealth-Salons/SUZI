@@ -202,6 +202,17 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(0);
   });
 
+  it("credits a spelled-out dollar amount as a cost match", () => {
+    expect(valueMatches("$25", "Follow-up coaching sessions cost 25 dollars", "cost")).toBe(true);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "Follow-up coaching sessions cost 25 dollars" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
+  });
+
   it.each([
     ["$4", "4 free meals"],
     ["$25", "25 sessions are free"],

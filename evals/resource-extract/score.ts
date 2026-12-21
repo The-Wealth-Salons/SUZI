@@ -272,9 +272,13 @@ export function valueMatches(
       for (const m of dollarAmounts) {
         monetaryNumbers.add(String(Number(m[1]!)));
       }
-      // Numbers directly followed by a monetary word
+      // Numbers directly followed by a monetary word ("25 dollars" must be
+      // treated as the same dollar amount as "$25" so the scorer does not
+      // penalize legitimate model paraphrases).
       const wordAmounts = [
-        ...claimValue.matchAll(/(\d+(?:\.\d+)?)\s*(?:charge|cost|fee|pay|price|payment)/gi),
+        ...claimValue.matchAll(
+          /(\d+(?:\.\d+)?)\s*(?:charge|cost|dollars?|fee|pay|price|payment)/gi,
+        ),
       ];
       for (const m of wordAmounts) {
         monetaryNumbers.add(String(Number(m[1]!)));
