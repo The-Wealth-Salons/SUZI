@@ -382,4 +382,118 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status).toBe("failed");
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("rejects a mixed-length value whose short token is not in the quote (P3 mixed-length gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-mixed-la-ny",
+      "I need housing in NY.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c3"
+          ? {
+              ...claim,
+              value: "housing in LA",
+              evidence: [{ evidence_id: "ev-mixed-la-ny", block_id: "b1", quote: "I need housing in NY." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a mixed-length value that adds an unsupported short negation (P3 mixed-length gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-mixed-no-housing",
+      "I need housing.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c2"
+          ? {
+              ...claim,
+              value: "no housing",
+              evidence: [{ evidence_id: "ev-mixed-no-housing", block_id: "b1", quote: "I need housing." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes a mixed-length value whose short token is present in the quote (P3 mixed-length control)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-mixed-la-ok",
+      "I need housing in LA.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c3"
+          ? {
+              ...claim,
+              value: "housing in LA",
+              evidence: [{ evidence_id: "ev-mixed-la-ok", block_id: "b1", quote: "I need housing in LA." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes a value whose short negation token is genuinely present in the quote (P3 mixed-length control)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-mixed-no-ok",
+      "I need no housing.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c2"
+          ? {
+              ...claim,
+              value: "no housing",
+              evidence: [{ evidence_id: "ev-mixed-no-ok", block_id: "b1", quote: "I need no housing." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });

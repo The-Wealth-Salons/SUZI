@@ -534,4 +534,62 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(result.status).toBe("failed");
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("rejects a mixed-length value whose short token is not in the quote (P3 mixed-length gate)", async () => {
+    const text = "I need help paying rent. I need housing in NY.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("location_constraint", "housing in LA", "I need housing in NY."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "location_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a mixed-length value that adds an unsupported short negation (P3 mixed-length gate)", async () => {
+    const text = "I need help paying rent. I need housing.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("need_category", "no housing", "I need housing."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "need_category"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("passes a mixed-length value whose short token is present in the quote (P3 mixed-length control)", async () => {
+    const text = "I need help paying rent. I need housing in LA.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("location_constraint", "housing in LA", "I need housing in LA."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "location_constraint"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes a value whose short negation token is genuinely present in the quote (P3 mixed-length control)", async () => {
+    const text = "I need help paying rent. I need no housing.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("need_category", "no housing", "I need no housing."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "need_category"] }),
+    );
+    expect(result.status).toBe("ok");
+  });
 });

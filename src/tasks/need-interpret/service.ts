@@ -561,19 +561,32 @@ function claimValueSupportedByEvidence(
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
-  // Every distinct word token from the value must appear verbatim in at
-  // least one quote. A majority or floor-n threshold lets unsupported
-  // sensitive content through whenever enough innocuous words also match
-  // (e.g. "I prefer to speak in Spanish and am an undocumented immigrant"
-  // against a Spanish-preference quote). Deduplicating the value tokens
-  // closes token-padding bypasses like "Spanish Spanish undocumented".
+  // Word tokens: every distinct word token must be accounted for.
+  // Longer tokens (3+ characters) must appear verbatim in at least one
+  // quote token. Short tokens (1-2 characters) are verified with the
+  // boundary-aware fallback so a short value like "LA" still matches
+  // "live in LA" but does not match as a substring inside "place".  This
+  // closes the mixed-length bypass where a surviving longer word such as
+  // "housing" hid the fact that a short token like "LA" or "no" was
+  // unsupported.
   const distinctWords = [...new Set(valueWords)];
-  if (distinctWords.length > 0) {
-    let matches = 0;
-    for (const word of distinctWords) {
-      if (allQuoteTokens.has(word)) matches++;
+  for (const word of distinctWords) {
+    if (word.length >= 3) {
+      if (!allQuoteTokens.has(word)) return false;
+    } else {
+      const collapsedWord = normalizeForContainmentFallback(word);
+      if (collapsedWord.length === 0) continue;
+      let found = false;
+      for (const ref of evidence) {
+        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
+        if (blockText === undefined) continue;
+        if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
     }
-    if (matches < distinctWords.length) return false;
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
@@ -624,12 +637,13 @@ function claimValueSupportedByEvidence(
 /**
  * Normalization for the value-support check. Unicode NFKC normalization,
  * case folding, and tokenisation on non-word boundaries. Numeric tokens
- * (pure digits) are kept regardless of length so that short amounts like
- * "18" or "50" are not dropped. Decimal numbers (e.g. "50.18") are kept
- * as a single token so that swapping digit groups (e.g. value "50.18"
- * vs quote "18.50") is detected as a mismatch rather than an unordered
- * overlap. Other tokens shorter than three characters are removed to
- * avoid stop-word-only matches.
+ * (amounts, decimals, or currency-prefixed numbers) are kept as single
+ * tokens so that "$300", "€300", "$-300", and "50.18" remain distinct.
+ * All other letter/digit tokens are also kept, including short location
+ * codes like "LA" and negations like "no": discarding them whenever a
+ * longer token survived let unsupported short content bypass the gate.
+ * Callers must apply boundary-aware matching to short word tokens so they
+ * do not match as substrings inside longer words.
  */
 function normalizeForValueSupport(text: string): string[] {
   return text
@@ -659,7 +673,7 @@ function normalizeForValueSupport(text: string): string[] {
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => /^[$€£¥]?-?\d+(?:\.\d+)?$/.test(token) || token.length >= 3);
+    .filter((token) => token.length > 0);
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {
