@@ -227,6 +227,43 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
     expect(rf.json_schema.schema["properties"]).toHaveProperty("claims");
   });
 
+  it("sends a provider schema that is fully strict-compatible: no conditional keywords and every object is complete", async () => {
+    const { impl, calls } = fakeFetch(completion(JSON.stringify(meetingOutput())));
+    const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: impl });
+    await createMeetingExtractionService({ adapter }).execute(meetingInput());
+    const sent = JSON.parse(String(calls[0]?.[1]?.body)) as Record<string, unknown>;
+    const schema = ((sent["response_format"] as Record<string, unknown>)["json_schema"] as Record<string, unknown>)[
+      "schema"
+    ] as Record<string, unknown>;
+
+    function* walk(value: unknown): Generator<Record<string, unknown>> {
+      if (value === null || typeof value !== "object") return;
+      if (Array.isArray(value)) {
+        for (const item of value) yield* walk(item);
+        return;
+      }
+      const obj = value as Record<string, unknown>;
+      yield obj;
+      for (const v of Object.values(obj)) {
+        yield* walk(v);
+      }
+    }
+
+    for (const obj of walk(schema)) {
+      expect(obj).not.toHaveProperty("allOf");
+      expect(obj).not.toHaveProperty("if");
+      expect(obj).not.toHaveProperty("then");
+      expect(obj).not.toHaveProperty("not");
+      if (obj["type"] === "object" && obj["properties"] !== undefined) {
+        const properties = Object.keys(obj["properties"] as Record<string, unknown>);
+        const required = new Set(obj["required"] as string[] | undefined);
+        for (const key of properties) {
+          expect(required.has(key), `object property ${key} must be required`).toBe(true);
+        }
+      }
+    }
+  });
+
   it("rejects a streamed body whose UTF-8 bytes exceed the limit while its string length does not", async () => {
     // "é" is one UTF-16 code unit but two UTF-8 bytes: this finite body's
     // string length stays under the cap while its encoded size exceeds it.
