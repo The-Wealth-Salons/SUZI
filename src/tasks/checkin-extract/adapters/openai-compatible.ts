@@ -163,18 +163,222 @@ function chatCompletionsEndpoint(baseUrl: string): string {
   }
 }
 
+type JsonSchemaNode = Record<string, unknown> | unknown[] | string | number | boolean | null;
+
 /**
- * The provider-facing strict schema is a subset of the contract schema:
- * the top-level `allOf` outcome conditionals use keywords strict
- * Structured-Outputs grammars do not support, and a strict endpoint can
- * reject the whole request before inference. Those conditionals stay
- * enforced after parsing by the full AJV validation and the service's
- * outcome checks; everything else is sent unchanged.
+ * Keywords that OpenAI-style strict Structured Outputs do not support.
+ * Removing them loses provider-side enforcement, but the full canonical
+ * schema is still applied by the service after normalization.
+ */
+const UNSUPPORTED_STRICT_KEYWORDS = new Set([
+  "allOf",
+  "anyOf",
+  "oneOf",
+  "if",
+  "then",
+  "else",
+  "not",
+  "dependentRequired",
+  "dependentSchemas",
+  "unevaluatedProperties",
+  "propertyNames",
+  "patternProperties",
+  "contains",
+  "minContains",
+  "maxContains",
+]);
+
+function resolveRef(root: Record<string, unknown>, ref: string): Record<string, unknown> | undefined {
+  if (!ref.startsWith("#/")) return undefined;
+  const parts = ref.slice(2).split("/");
+  let node: unknown = root;
+  for (const part of parts) {
+    if (node === null || typeof node !== "object") return undefined;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === "object" && node !== null ? (node as Record<string, unknown>) : undefined;
+}
+
+function isSchemaObject(node: unknown): node is Record<string, unknown> {
+  return node !== null && typeof node === "object" && !Array.isArray(node);
+}
+
+function inferType(node: Record<string, unknown>): string | undefined {
+  if ("const" in node) {
+    const c = node["const"];
+    if (c === null) return "null";
+    const t = typeof c;
+    if (t === "string" || t === "number" || t === "boolean") return t;
+    if (Array.isArray(c)) return "array";
+    if (t === "object") return "object";
+  }
+  if ("enum" in node && Array.isArray(node["enum"])) {
+    const types = new Set<string | undefined>(
+      node["enum"].map((v) => {
+        if (v === null) return "null";
+        if (Array.isArray(v)) return "array";
+        const t = typeof v;
+        if (t === "string" || t === "number" || t === "boolean") return t;
+        if (t === "object") return "object";
+        return undefined;
+      }),
+    );
+    types.delete(undefined);
+    if (types.size === 1) {
+      const t = Array.from(types)[0];
+      if (t !== undefined) return t;
+    }
+  }
+  return undefined;
+}
+
+function makeNullable(node: Record<string, unknown>): Record<string, unknown> {
+  const type = node["type"];
+  if (Array.isArray(type)) {
+    if (type.includes("null")) return node;
+    return { ...node, type: [...type, "null"] };
+  }
+  if (type === undefined) {
+    return { ...node, type: ["object", "null"] };
+  }
+  return { ...node, type: [type, "null"] };
+}
+
+function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): JsonSchemaNode {
+  if (node === null || typeof node !== "object") return node as JsonSchemaNode;
+  if (Array.isArray(node)) return node.map((item) => makeStrictSchemaCopy(item, root));
+
+  const obj = node as Record<string, unknown>;
+  const ref = obj["$ref"];
+  if (typeof ref === "string") {
+    const resolved = resolveRef(root, ref);
+    if (resolved !== undefined) {
+      const { $ref: _, ...adjacent } = obj;
+      return makeStrictSchemaCopy({ ...resolved, ...adjacent }, root);
+    }
+  }
+
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (UNSUPPORTED_STRICT_KEYWORDS.has(key)) continue;
+    copy[key] = makeStrictSchemaCopy(value, root);
+  }
+
+  if (copy["type"] === undefined) {
+    const inferred = inferType(copy);
+    if (inferred !== undefined) copy["type"] = inferred;
+  }
+
+  // Strict endpoints reject null as an enum member; represent optional null
+  // as a nullable type and an enum without null.
+  if (Array.isArray(copy["enum"]) && (copy["enum"] as unknown[]).includes(null)) {
+    const nonNullEnum = (copy["enum"] as unknown[]).filter((v) => v !== null);
+    copy["enum"] = nonNullEnum;
+    if (copy["type"] === undefined) {
+      const inferred = inferType({ ...copy, enum: nonNullEnum });
+      if (inferred !== undefined) copy["type"] = [inferred, "null"];
+    } else if (!Array.isArray(copy["type"]) || !(copy["type"] as unknown[]).includes("null")) {
+      copy["type"] = Array.isArray(copy["type"])
+        ? [...(copy["type"] as unknown[]), "null"]
+        : [copy["type"], "null"];
+    }
+  }
+
+  if (copy["type"] === "object" && isSchemaObject(copy["properties"])) {
+    const properties = copy["properties"] as Record<string, unknown>;
+    const originalRequired = new Set(
+      Array.isArray(copy["required"]) ? (copy["required"] as string[]) : [],
+    );
+    const strictProperties: Record<string, unknown> = {};
+    const strictRequired: string[] = [];
+    for (const key of Object.keys(properties)) {
+      strictRequired.push(key);
+      let prop = makeStrictSchemaCopy(properties[key], root) as Record<string, unknown>;
+      if (!originalRequired.has(key)) {
+        prop = makeNullable(prop);
+      }
+      strictProperties[key] = prop;
+    }
+    copy["properties"] = strictProperties;
+    copy["required"] = strictRequired;
+    copy["additionalProperties"] = false;
+  }
+
+  return copy;
+}
+
+/**
+ * The provider-facing strict schema is a strict-compatible variant of the
+ * contract schema: unsupported conditional keywords are dropped and every
+ * object property is listed in `required`. Canonically-optional scalar
+ * properties are made nullable so absent values are represented as `null`
+ * rather than omitted. These provider-side relaxations stay compensated by
+ * the full AJV validation and the service's outcome checks on the normalized
+ * response.
  */
 function providerStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  const copy = JSON.parse(JSON.stringify(schema)) as Record<string, unknown>;
-  delete copy["allOf"];
-  return copy;
+  return makeStrictSchemaCopy(schema, schema) as Record<string, unknown>;
+}
+
+function resolveEffectiveSchema(
+  node: unknown,
+  root: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!isSchemaObject(node)) return undefined;
+  const ref = node["$ref"];
+  if (typeof ref === "string") {
+    const resolved = resolveRef(root, ref);
+    if (resolved === undefined) return undefined;
+    const { $ref: _, ...adjacent } = node;
+    return { ...resolved, ...adjacent } as Record<string, unknown>;
+  }
+  return node;
+}
+
+/**
+ * Convert the model's strict response back to the canonical optional-property
+ * representation: a property that is not required by the canonical schema and
+ * whose value is `null` is removed. Required properties (including
+ * `abstention_reason`, which may be `null`) are preserved.
+ */
+function normalizeStrictToCanonical(
+  schema: unknown,
+  root: Record<string, unknown>,
+  value: unknown,
+): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const arrSchema = resolveEffectiveSchema(schema, root);
+    if (isSchemaObject(arrSchema) && arrSchema["type"] === "array" && arrSchema["items"]) {
+      const itemSchema = resolveEffectiveSchema(arrSchema["items"], root);
+      return value.map((item) =>
+        normalizeStrictToCanonical(itemSchema ?? arrSchema["items"], root, item),
+      );
+    }
+    return value;
+  }
+
+  const objSchema = resolveEffectiveSchema(schema, root);
+  const result: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  if (
+    isSchemaObject(objSchema) &&
+    objSchema["type"] === "object" &&
+    isSchemaObject(objSchema["properties"])
+  ) {
+    const properties = objSchema["properties"] as Record<string, unknown>;
+    const required = new Set(
+      Array.isArray(objSchema["required"]) ? (objSchema["required"] as string[]) : [],
+    );
+    for (const key of Object.keys(properties)) {
+      if (!required.has(key) && result[key] === null) {
+        delete result[key];
+      } else {
+        const propSchema = resolveEffectiveSchema(properties[key], root);
+        result[key] = normalizeStrictToCanonical(propSchema ?? properties[key], root, result[key]);
+      }
+    }
+  }
+  return result;
 }
 
 interface RenderedRequestShape {
@@ -272,6 +476,16 @@ export function createOpenAICompatibleAdapter(
           throw new Error("bad response");
         }
         const parsed = parseChatCompletion(body);
+        if (parsed.finishReason === "stop") {
+          const canonicalSchema = request.response_format.schema;
+          const strictOutput = JSON.parse(parsed.outputText);
+          const normalized = normalizeStrictToCanonical(
+            canonicalSchema,
+            canonicalSchema,
+            strictOutput,
+          );
+          parsed.outputText = JSON.stringify(normalized);
+        }
         completed = true;
         return parsed;
       } finally {
