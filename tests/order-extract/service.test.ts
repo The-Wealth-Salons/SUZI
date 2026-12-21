@@ -552,6 +552,64 @@ describe("order.extract.v1 service: model output failures", () => {
   });
 });
 
+describe("order.extract.v1 service: claim values must be grounded in their supporting quotes", () => {
+  it("rejects a fabricated amount that reuses an authentic total quote", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: ORDER_TEXT }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$999999.00", { evidence: [ref("Total due: $66.50")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a calculated total not stated in the evidence", async () => {
+    const text = "Merch Order Sheet. Subtotal: $60.00. Shipping: $6.50.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$66.50", { evidence: [ref("Subtotal: $60.00. Shipping: $6.50.")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a short token matched as a substring inside a longer word", async () => {
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "place" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "notes", "LA", { evidence: [ref("place")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a bounded short token that really appears in the quote", async () => {
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Customer lives in LA." }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "LA")],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+});
+
 describe("order.extract.v1 service: multiple sources", () => {
   it("resolves quotes per source and block", async () => {
     const input = orderInput({

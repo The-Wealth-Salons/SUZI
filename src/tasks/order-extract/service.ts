@@ -144,7 +144,7 @@ async function run(
 
   // 6. Requested-field coverage and claim/conflict integrity.
   checkFieldCoverage(input.requested_fields, output);
-  checkClaimIntegrity(output);
+  checkClaimIntegrity(output, blocks);
 
   if (output.outcome === "abstained" && output.abstention_reason === null) {
     return fail("OUTPUT_SCHEMA_INVALID");
@@ -461,12 +461,19 @@ function checkFieldCoverage(
   }
 }
 
-function checkClaimIntegrity(output: OrderExtractionOutput): void {
+function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex): void {
   const fieldById = new Map<string, OrderField>();
   const claimSignatures = new Set<string>();
   for (const claim of output.claims) {
     if (fieldById.has(claim.claim_id)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     fieldById.set(claim.claim_id, claim.field);
+    // Verbatim-transcription contract: every claim value must be grounded in
+    // its own supporting quote(s). A value absent from its quote — including
+    // a fabricated amount beside an authentic quote or an unstated total
+    // derived by arithmetic — is rejected fail-closed.
+    if (!claimValueSupportedByEvidence(claim.value, claim.evidence, blocks)) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    }
     // Distinct claim_ids do not make two claims distinct facts: an exact
     // repeat (same field, value, assertion kind and evidence) would be
     // double-counted downstream, so reject it like a repeated id.
@@ -492,4 +499,176 @@ function checkClaimIntegrity(output: OrderExtractionOutput): void {
     if (seenConflicts.has(key)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     seenConflicts.add(key);
   }
+}
+
+/**
+ * Deterministic evidence-support gate for claim values.
+ *
+ * A claim's `value` must be traceable to its quoted evidence. Every distinct
+ * word token in the normalized value must appear verbatim in at least one
+ * normalized quote, and numeric tokens must appear in the quote as that exact
+ * amount and in the same sequence order. These requirements close the paths
+ * where a genuine quote is paired with an arbitrary value: a fabricated amount
+ * beside an authentic quote, an unstated total derived by arithmetic, a short
+ * token matched as a substring inside a longer word, or amounts reassigned
+ * between facts.
+ *
+ * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
+ * Unicode NFKC compatibility folding, case folding, preservation of decimal
+ * dots, currency symbols, and digit-internal dashes as part of numeric tokens,
+ * then splitting on remaining non-alphanumeric separators. Short tokens (1-2
+ * characters) fall back to boundary-aware normalized-string containment so
+ * "LA" matches "live in LA" but not "place".
+ */
+function normalizeForValueSupport(text: string): string[] {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    // Protect decimal dots so "50.18" stays as one token.
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    // Preserve currency symbols adjacent to digits so "$300", "€300",
+    // "$-300" remain distinct tokens. Encode them as marker strings that
+    // survive the next strip.
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    // Protect dash in phone numbers / number ranges.
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter((token) => token.length > 0);
+}
+
+function normalizeForContainmentFallback(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function claimValueSupportedByEvidence(
+  value: string,
+  evidence: EvidenceReference[],
+  blocks: BlockIndex,
+): boolean {
+  const numericRE = /^[$€£¥]?-?\d+(?:\.\d+)?$/;
+
+  const valueTokens = normalizeForValueSupport(value);
+  if (valueTokens.length === 0) {
+    // Short content/literal values (e.g. "LA", "東京") are dropped by the
+    // length filter. Fall back to boundary-aware normalized-string
+    // containment: the collapsed value must occur inside at least one
+    // quote's collapsed string with a real token boundary on both sides.
+    const collapsedValue = normalizeForContainmentFallback(value);
+    if (collapsedValue.length === 0) return false;
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
+    }
+    return false;
+  }
+
+  // Collect all quote tokens (the union across all evidence / quotes).
+  const allQuoteTokens = new Set<string>();
+  for (const ref of evidence) {
+    if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+    for (const token of normalizeForValueSupport(ref.quote)) {
+      allQuoteTokens.add(token);
+    }
+  }
+
+  // Classify value tokens into numeric and word tokens.
+  const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
+  const valueWords = valueTokens.filter((t) => !numericRE.test(t));
+
+  // Word tokens: every distinct word token must be accounted for.
+  // Longer tokens (3+ characters) must appear verbatim in at least one
+  // quote token. Short tokens (1-2 characters) are verified with the
+  // boundary-aware fallback so a short value like "LA" still matches
+  // "live in LA" but does not match as a substring inside "place".
+  const distinctWords = [...new Set(valueWords)];
+  for (const word of distinctWords) {
+    if (word.length >= 3) {
+      if (!allQuoteTokens.has(word)) return false;
+    } else {
+      const collapsedWord = normalizeForContainmentFallback(word);
+      if (collapsedWord.length === 0) continue;
+      let found = false;
+      for (const ref of evidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
+    }
+  }
+
+  // Numeric tokens: every numeric from the value must appear verbatim in
+  // a quote (including its currency/sign prefix), AND the sequence of
+  // the full normalized numeric tokens must be a subsequence of their
+  // order in at least one quote. The verbatim check closes the path
+  // where a currency or sign is changed; the sequence check closes the
+  // path where amounts are reassigned between facts.
+  if (valueNumerics.length > 0) {
+    const distinctNumerics = [...new Set(valueNumerics)];
+    for (const num of distinctNumerics) {
+      if (!allQuoteTokens.has(num)) return false;
+    }
+
+    const quoteNumericSeqs: string[][] = [];
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      const qt = normalizeForValueSupport(ref.quote);
+      const qn: string[] = [];
+      for (const t of qt) {
+        if (numericRE.test(t)) qn.push(t);
+      }
+      quoteNumericSeqs.push(qn);
+    }
+    const subseqOk = quoteNumericSeqs.some((qn) => {
+      let qi = 0;
+      for (const n of valueNumerics) {
+        while (qi < qn.length && qn[qi] !== n) qi++;
+        if (qi >= qn.length) return false;
+        qi++;
+      }
+      return true;
+    });
+    if (!subseqOk) return false;
+  }
+
+  return valueTokens.length > 0;
 }

@@ -6,6 +6,7 @@ import {
   createMockAdapter as createSkillMockAdapter,
   createOrderExtractionService as createSkillService,
 } from "../../skills/order.extract.v1/src/tasks/order-extract/index.js";
+import { claim, orderInput, orderOutput, ref, source } from "./fixtures/builders.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKILL = join(ROOT, "skills", "order.extract.v1");
@@ -80,5 +81,37 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     });
     const result = await service.execute(input);
     expect(result).toEqual(expected);
+  });
+
+  it("rejects a fabricated amount beside an authentic quote", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Total due: $66.50" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$999999.00", { evidence: [ref("Total due: $66.50")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a calculated total from subtotal and shipping quotes", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal: $60.00. Shipping: $6.50." }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$66.50", { evidence: [ref("Subtotal: $60.00. Shipping: $6.50.")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
 });
