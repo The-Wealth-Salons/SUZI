@@ -25,6 +25,7 @@ model:
     - SUZI_MODEL_BASE_URL
     - SUZI_MODEL_ID
     - SUZI_MODEL_API_KEY
+    - SUZI_MODEL_TIMEOUT_MS
 sample:
   input: sample/input.json
   expected_output: sample/expected-output.json
