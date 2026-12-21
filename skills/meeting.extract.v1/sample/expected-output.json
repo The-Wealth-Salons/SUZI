@@ -279,7 +279,7 @@
       "prompt_package": "meeting.extract.v1@1.0.0",
       "prompt_digest": "2b80bbbcea0d3630fd484d868e6ce2cd355e9197fd5fc9c411de277f151ab144",
       "input_schema_digest": "69922d6273f4eb636c96661294e939efa7c52edb2545d4d176790dee0b45fd51",
-      "output_schema_digest": "201c6863b74e054835bda441f839a0d6a6a9f88621660e9154ca49f270a5b81b",
+      "output_schema_digest": "abe444f18c68eba79c9ec623b33e4159071504c7c99e671a46c1493da44106ca",
       "input_digest": "9d2024dee5f16404613867a9c6149104e07f56e575102d7e3ac145c5a5e85fa8",
       "adapter": {
         "adapter_id": "mock-canned@1",
