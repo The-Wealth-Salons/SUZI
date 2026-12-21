@@ -608,6 +608,76 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  it("rejects a value whose word tokens are negated in the quote (Paid vs Not paid)", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Not paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "Paid", { evidence: [ref("Not paid")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a monetary value labeled as a different field in the quote", async () => {
+    const text = "Subtotal: $60.00. Shipping: $6.50.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Subtotal: $60.00. Shipping: $6.50.")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a truncated amount that matched before comma grouping ($1 vs $1,000.00)", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Total due: $1,000.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$1", { evidence: [ref("Total due: $1,000.00")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a properly grouped amount that matches the quote exactly", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Total due: $1,000.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$1,000.00", { evidence: [ref("Total due: $1,000.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects value whose word token is only found after a negator", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "never shipped" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "shipped", { evidence: [ref("never shipped")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
