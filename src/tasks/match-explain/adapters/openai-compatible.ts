@@ -8,6 +8,16 @@ import type { AdapterResponse, ExtractionAdapter, FinishReason } from "../types.
  * suitability claim. OpenAI-compatible transport does not prove behavioral
  * compatibility: pin and evaluate the exact model revision and quantization.
  *
+ * This adapter makes one streaming request (`stream: true`) so tokens flow
+ * from the start of generation and Node's bundled fetch (undici) inactivity
+ * timeout — ~300 s of no body bytes — is never tripped. Measured non-streaming
+ * generations for event.extract (301 s), impact.extract (304 s),
+ * match.explain (303 s), and loi.extract (304 s) all died despite a 900 s
+ * adapter timeout (SUZI_MODEL_TIMEOUT_MS). The request body includes
+ * `stream_options: { include_usage: true }` so the server delivers token
+ * counts in the final chunk. A server that ignores `stream: true` returns a
+ * plain JSON response, which the adapter handles on the non-stream path.
+ *
  * This adapter makes one request. It never retries, never switches model or
  * provider, and never falls back to a mock or frontier model.
  */
@@ -73,6 +83,281 @@ async function readBodyWithLimit(res: Response, limit: number): Promise<string> 
   return new TextDecoder().decode(merged);
 }
 
+/**
+ * Extract the value of an SSE `data` field. The colon is followed by an
+ * optional single U+0020 space per the SSE spec; remove at most one leading
+ * space and return everything else. Returns `undefined` for lines that are
+ * not data fields (empty lines, comments, or other fields).
+ */
+function parseDataField(line: string): string | undefined {
+  if (!line.startsWith("data:")) return undefined;
+  const value = line.slice(5);
+  return value.startsWith(" ") ? value.slice(1) : value;
+}
+
+/**
+ * Consume an SSE (text/event-stream) response body with an incremental byte
+ * cap, assembling content from delta chunks and extracting finish_reason
+ * and usage from the terminal chunk. Byte counting and cancellation mirrors
+ * readBodyWithLimit: raw bytes are tracked as they arrive and the stream is
+ * cancelled the moment the cap is exceeded.
+ */
+async function readSSEWithLimit(
+  res: Response,
+  limit: number,
+): Promise<AdapterResponse> {
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    await res.body?.cancel().catch(() => undefined);
+    throw new Error("model response too large");
+  }
+  const body = res.body;
+  if (body === null || typeof body.getReader !== "function") {
+    const text = await res.text();
+    if (new TextEncoder().encode(text).byteLength > limit) {
+      throw new Error("model response too large");
+    }
+    return parseSSEStream(text);
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let remainder = "";
+  let content = "";
+  let refusal: string | undefined;
+  let finishReason: string | undefined;
+  let usage: Record<string, unknown> | undefined;
+  let doneSent = false;
+  let terminated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value !== undefined) {
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("model response too large");
+      }
+      remainder += decoder.decode(value, { stream: true });
+      // Process complete lines from the buffer.
+      const lines = remainder.split("\n");
+      // The last element may be an incomplete line; keep it as remainder.
+      remainder = lines.pop() ?? "";
+      for (const line of lines) {
+        // SSE line format: "data: <json>" or comment / keep-alive (starts with ":")
+        const trimmed = line.trimEnd();
+        if (trimmed === "" || trimmed.startsWith(":")) continue;
+        const data = parseDataField(trimmed);
+        if (data !== undefined) {
+          if (data === "[DONE]") {
+            doneSent = true;
+            await reader.cancel().catch(() => undefined);
+            terminated = true;
+            break;
+          }
+          let chunk: unknown;
+          try {
+            chunk = JSON.parse(data);
+          } catch {
+            throw new Error("bad response");
+          }
+          if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
+          const c = chunk as Record<string, unknown>;
+          const choices = c["choices"];
+          if (Array.isArray(choices) && choices.length > 0) {
+            const choice = choices[0] as Record<string, unknown> | undefined;
+            if (choice) {
+              const delta = choice["delta"];
+              if (delta && typeof delta === "object") {
+                const d = delta as Record<string, unknown>;
+                if (typeof d["content"] === "string") content += d["content"];
+                if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
+                  refusal = d["refusal"] as string;
+                }
+              }
+              const fr = choice["finish_reason"];
+              if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
+                finishReason = fr;
+              }
+            }
+          }
+          const u = c["usage"];
+          if (u !== null && typeof u === "object") {
+            usage = u as Record<string, unknown>;
+          }
+        }
+      }
+      if (terminated) break;
+    }
+  }
+  // Final decode to flush any remaining bytes.
+  if (!terminated && remainder.length > 0) {
+    remainder += decoder.decode();
+    const trimmed = remainder.trim();
+    if (trimmed !== "") {
+      // Acceptable: the body reader reported done but the final line may be
+      // a keep-alive or empty. Process it the same way for consistency.
+      const data = parseDataField(trimmed);
+      if (data !== undefined) {
+        if (data !== "[DONE]") {
+          let chunk: unknown;
+          try {
+            chunk = JSON.parse(data);
+          } catch {
+            throw new Error("bad response");
+          }
+          if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
+          const c = chunk as Record<string, unknown>;
+          const choices = c["choices"];
+          if (Array.isArray(choices) && choices.length > 0) {
+            const choice = choices[0] as Record<string, unknown> | undefined;
+            if (choice) {
+              const delta = choice["delta"];
+              if (delta && typeof delta === "object") {
+                const d = delta as Record<string, unknown>;
+                if (typeof d["content"] === "string") content += d["content"];
+                if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
+                  refusal = d["refusal"] as string;
+                }
+              }
+              const fr = choice["finish_reason"];
+              if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
+                finishReason = fr;
+              }
+            }
+          }
+          const u = c["usage"];
+          if (u !== null && typeof u === "object") {
+            usage = u as Record<string, unknown>;
+          }
+        } else {
+          doneSent = true;
+        }
+      }
+    }
+  }
+  // A stream that ends without [DONE] but with a finish_reason is
+  // acceptable: the body reader reported done and we have a terminal state.
+  if (!doneSent && finishReason === undefined) throw new Error("bad response");
+  let resolvedFinishReason: FinishReason;
+  if (typeof refusal === "string" && refusal.length > 0) {
+    resolvedFinishReason = "refusal";
+  } else if (finishReason === "content_filter") {
+    resolvedFinishReason = "refusal";
+  } else if (finishReason === "length") {
+    resolvedFinishReason = "length";
+  } else if (finishReason === "stop") {
+    resolvedFinishReason = "stop";
+  } else {
+    throw new Error("unsupported finish reason");
+  }
+  const count = (n: unknown) =>
+    typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
+  if (usage) {
+    const inputTokens = count(usage["prompt_tokens"]);
+    const outputTokens = count(usage["completion_tokens"]);
+    return {
+      outputText: content,
+      finishReason: resolvedFinishReason,
+      ...(inputTokens !== undefined || outputTokens !== undefined
+        ? {
+            usage: {
+              ...(inputTokens !== undefined ? { inputTokens } : {}),
+              ...(outputTokens !== undefined ? { outputTokens } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+  return { outputText: content, finishReason: resolvedFinishReason };
+}
+
+/**
+ * Parse a complete SSE stream text (used when the body doesn't expose a
+ * ReadableStream reader, so we must consume it in one shot).
+ */
+function parseSSEStream(text: string): AdapterResponse {
+  const lines = text.split("\n");
+  let content = "";
+  let refusal: string | undefined;
+  let finishReason: string | undefined;
+  let usage: Record<string, unknown> | undefined;
+  let doneSent = false;
+  for (const line of lines) {
+    const trimmed = line.trimEnd();
+    if (trimmed === "" || trimmed.startsWith(":")) continue;
+    const data = parseDataField(trimmed);
+    if (data !== undefined) {
+      if (data === "[DONE]") {
+        doneSent = true;
+        continue;
+      }
+      let chunk: unknown;
+      try {
+        chunk = JSON.parse(data);
+      } catch {
+        throw new Error("bad response");
+      }
+      if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
+      const c = chunk as Record<string, unknown>;
+      const choices = c["choices"];
+      if (Array.isArray(choices) && choices.length > 0) {
+        const choice = choices[0] as Record<string, unknown> | undefined;
+        if (choice) {
+          const delta = choice["delta"];
+          if (delta && typeof delta === "object") {
+            const d = delta as Record<string, unknown>;
+            if (typeof d["content"] === "string") content += d["content"];
+            if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
+              refusal = d["refusal"] as string;
+            }
+          }
+          const fr = choice["finish_reason"];
+          if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
+            finishReason = fr;
+          }
+        }
+      }
+      const u = c["usage"];
+      if (u !== null && typeof u === "object") {
+        usage = u as Record<string, unknown>;
+      }
+    }
+  }
+  if (!doneSent && finishReason === undefined) throw new Error("bad response");
+  let resolvedFinishReason: FinishReason;
+  if (typeof refusal === "string" && refusal.length > 0) {
+    resolvedFinishReason = "refusal";
+  } else if (finishReason === "content_filter") {
+    resolvedFinishReason = "refusal";
+  } else if (finishReason === "length") {
+    resolvedFinishReason = "length";
+  } else if (finishReason === "stop") {
+    resolvedFinishReason = "stop";
+  } else {
+    throw new Error("unsupported finish reason");
+  }
+  const count = (n: unknown) =>
+    typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
+  if (usage) {
+    const inputTokens = count(usage["prompt_tokens"]);
+    const outputTokens = count(usage["completion_tokens"]);
+    return {
+      outputText: content,
+      finishReason: resolvedFinishReason,
+      ...(inputTokens !== undefined || outputTokens !== undefined
+        ? {
+            usage: {
+              ...(inputTokens !== undefined ? { inputTokens } : {}),
+              ...(outputTokens !== undefined ? { outputTokens } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+  return { outputText: content, finishReason: resolvedFinishReason };
+}
+
 export class ModelConfigurationError extends Error {}
 
 export const MODEL_ENV = {
@@ -113,7 +398,10 @@ export function openAICompatibleConfigFromEnv(
 ): OpenAICompatibleAdapterConfig {
   const baseUrl = env[MODEL_ENV.baseUrl]?.trim();
   const model = env[MODEL_ENV.model]?.trim();
-  const missing = [...(baseUrl ? [] : [MODEL_ENV.baseUrl]), ...(model ? [] : [MODEL_ENV.model])];
+  const missing = [
+    ...(baseUrl ? [] : [MODEL_ENV.baseUrl]),
+    ...(model ? [] : [MODEL_ENV.model]),
+  ];
   if (!baseUrl || !model) {
     throw new ModelConfigurationError(
       `Model is not configured: set ${missing.join(" and ")}. There is no automatic fallback.`,
@@ -245,6 +533,8 @@ export function createOpenAICompatibleAdapter(
             messages: request.messages,
             temperature: request.generation.temperature,
             max_tokens: request.generation.max_output_tokens,
+            stream: true,
+            stream_options: { include_usage: true },
             response_format: {
               type: "json_schema",
               json_schema: {
@@ -261,6 +551,13 @@ export function createOpenAICompatibleAdapter(
           await res.body?.cancel().catch(() => undefined);
           throw new Error(`model server returned HTTP ${res.status}`);
         }
+        const contentType = res.headers.get("content-type") ?? "";
+        if (contentType.includes("text/event-stream")) {
+          const parsed = await readSSEWithLimit(res, snapshot.maxResponseBytes);
+          completed = true;
+          return parsed;
+        }
+        // Server ignored stream:true — fall back to the non-streaming path.
         const text = await readBodyWithLimit(res, snapshot.maxResponseBytes);
         let body: unknown;
         try {
@@ -295,10 +592,7 @@ function parseChatCompletion(body: unknown): AdapterResponse {
   const refusal = m["refusal"];
   const content = m["content"];
   let finishReason: FinishReason;
-  if (
-    (typeof refusal === "string" && refusal.length > 0) ||
-    c["finish_reason"] === "content_filter"
-  ) {
+  if ((typeof refusal === "string" && refusal.length > 0) || c["finish_reason"] === "content_filter") {
     finishReason = "refusal";
   } else if (c["finish_reason"] === "length") {
     finishReason = "length";
