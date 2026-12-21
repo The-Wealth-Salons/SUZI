@@ -413,7 +413,7 @@ describe("meeting.extract.v1 service: existing-submission target label (owner ru
 
   it("matches the label through case and punctuation differences", async () => {
     const input = meetingInput({
-      target: { mode: "existing_meeting", meeting_id: "s1", name_hint: "harborlight youth alliance!" },
+      target: { mode: "existing_meeting", meeting_id: "s1", name_hint: "volunteer planning meeting!" },
     });
     const { result, adapter } = await run(input, ABSTAIN_ALL);
     expect(result.status).toBe("abstained");
@@ -473,7 +473,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
     ["invented block id", { ...base, claims: [claim("c1", "meeting_title", "Volunteer Planning Meeting", { evidence: [ref("Volunteer Planning Meeting", "ev1", "b9")] })] }, "EVIDENCE_REFERENCE_INVALID"],
     ["invented review-flag reference", { ...base, review_flags: [{ code: "possible_personal_data", evidence: [ref("x", "ev7")] }] }, "EVIDENCE_REFERENCE_INVALID"],
     ["paraphrased quote", { ...base, claims: [claim("c1", "meeting_date", "We request $48,500 in total.")], unknown_fields: [{ field: "meeting_title", reason: "not_stated" }, { field: "next_meeting_date", reason: "not_stated" }, { field: "facilitator", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
-    ["case-changed quote", { ...base, claims: [claim("c1", "meeting_title", "harborlight youth alliance")], unknown_fields: [{ field: "meeting_date", reason: "not_stated" }, { field: "next_meeting_date", reason: "not_stated" }, { field: "facilitator", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
+    ["case-changed quote", { ...base, claims: [claim("c1", "meeting_title", "volunteer planning meeting")], unknown_fields: [{ field: "meeting_date", reason: "not_stated" }, { field: "next_meeting_date", reason: "not_stated" }, { field: "facilitator", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
     ["ambiguous quote", { ...base, claims: [claim("c1", "meeting_date", "on")], unknown_fields: [{ field: "meeting_title", reason: "not_stated" }, { field: "next_meeting_date", reason: "not_stated" }, { field: "facilitator", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
     ["repeated quotation in one claim", { ...base, claims: [claim("c1", "meeting_title", "Volunteer Planning Meeting", { evidence: [ref("Volunteer Planning Meeting"), ref("Volunteer Planning Meeting")] }), ...base.claims.slice(1)] }, "EVIDENCE_QUOTE_INVALID"],
     ["unrequested field", { ...base, claims: [...base.claims, claim("c4", "decisions", "Volunteer Planning Meeting")] }, "FIELD_COVERAGE_INVALID"],
