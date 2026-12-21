@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   readingView,
@@ -6,8 +6,8 @@ import {
   checklist,
   exampleCard,
   compareSamples,
-} from "../src/lib/gtm-adoption.ts";
-const claim = (quote) => ({
+} from "../gtm-adoption";
+const claim = (quote: string) => ({
   field: "cost",
   evidence: [{ block_id: "b", quote }],
 });
@@ -32,7 +32,10 @@ test("qualified cost retains both pieces of evidence", () => {
   const rows = readingView(a);
   assert.equal(rows.length, 2);
   assert.ok(rows.every((r) => r.verified));
-  const { before, mark, after } = rows[1].segments[0];
+  const segment = rows[1]?.segments[0];
+  assert.ok(segment);
+  assert.ok(a.blocks[0]);
+  const { before, mark, after } = segment;
   assert.equal(before + mark + after, a.blocks[0].text);
   assert.equal(mark, "Follow-up appointments cost $50.");
 });
@@ -44,7 +47,7 @@ test("missing, duplicated or ambiguous evidence stays unavailable", () => {
   ])
     assert.equal(highlight(blocks, "b", "aa"), null);
   assert.equal(
-    readingView({ ...a, claims: [claim("unknown")] })[0].verified,
+    readingView({ ...a, claims: [claim("unknown")] })[0]?.verified,
     false,
   );
 });
@@ -65,13 +68,13 @@ test("sample cards require explicit limitations and failures", () => {
 });
 test("same sample highlights changed evidence, ignoring row order", () => {
   assert.deepEqual(
-    compareSamples(a, { ...b, claims: [...a.claims].reverse() }).filter(
+    compareSamples(a, { ...b, claims: [...a.claims].reverse() })?.filter(
       (x) => x.changed,
     ),
     [],
   );
   assert.deepEqual(
-    compareSamples(a, { ...b, claims: a.claims.slice(1) }).filter(
+    compareSamples(a, { ...b, claims: a.claims.slice(1) })?.filter(
       (x) => x.changed,
     ),
     [{ field: "cost", changed: true }],

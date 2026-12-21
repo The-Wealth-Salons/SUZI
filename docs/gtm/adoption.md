@@ -16,4 +16,4 @@ Only enable comparison when two validated releases of one tool use the same samp
 
 ## Integration and verification
 
-Use the existing extraction validation and provenance boundary before constructing the view. Supply reviewed sample metadata only. Keep contributions separate and fictional. Run the focused Node tests, then test the page manually with keyboard navigation, missing quotes, multiple costs and a document with no unknowns. This module adds no route, storage, telemetry or remote execution.
+Use the existing extraction validation and provenance boundary before constructing the view. Supply reviewed sample metadata only. Keep contributions separate and fictional. Run `bunx vitest run src/lib/__tests__/gtm-adoption.test.ts`, then test the page manually with keyboard navigation, missing quotes, multiple costs and a document with no unknowns. This module adds no route, storage, telemetry or remote execution.
