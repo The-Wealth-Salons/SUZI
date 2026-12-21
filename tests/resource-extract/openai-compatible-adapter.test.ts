@@ -47,6 +47,8 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
     const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
     expect(sent["model"]).toBe("microsoft/Phi-4-mini-instruct@Q4_K_M");
     expect(sent["temperature"]).toBe(0);
+    expect(sent["stream"]).toBe(true);
+    expect(sent["stream_options"]).toEqual({ include_usage: true });
     expect((sent["response_format"] as Record<string, unknown>)["type"]).toBe("json_schema");
     expect(new Headers(init?.headers).get("authorization")).toBeNull();
   });
@@ -390,5 +392,158 @@ describe("model configuration", () => {
     expect(
       openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "https://models.example.org/v1", SUZI_MODEL_ID: "phi" }).baseUrl,
     ).toBe("https://models.example.org/v1");
+  });
+});
+
+describe("SSE streaming transport", () => {
+  const sseResponse = (lines: string) =>
+    new Response(lines, { status: 200, headers: { "content-type": "text/event-stream" } });
+
+  function sseFetch(lines: string): typeof fetch {
+    return (async () => sseResponse(lines)) as unknown as typeof fetch;
+  }
+
+  function sseDeltaChunk(content: string) {
+    return `data: ${JSON.stringify({ choices: [{ delta: { content }, index: 0 }] })}\n\n`;
+  }
+
+  function sseFinishChunk(
+    finish_reason: string,
+    usage?: { prompt_tokens: number; completion_tokens: number },
+  ) {
+    const obj: Record<string, unknown> = {
+      choices: [{ delta: {}, finish_reason, index: 0 }],
+    };
+    if (usage) obj["usage"] = usage;
+    return `data: ${JSON.stringify(obj)}\n\n`;
+  }
+
+  function sseDone() {
+    return "data: [DONE]\n\n";
+  }
+
+  it("assembles content from multiple delta chunks", async () => {
+    const lines = sseDeltaChunk("Hello") + sseDeltaChunk(" world") + sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }) + sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("extracts finish_reason and usage from the chunk that carries them", async () => {
+    const lines =
+      sseDeltaChunk("a") +
+      sseFinishChunk("length", { prompt_tokens: 5, completion_tokens: 1 }) +
+      sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 1 },
+    });
+    expect(response.outputText).toBe("a");
+    expect(response.finishReason).toBe("length");
+    expect(response.usage).toEqual({ inputTokens: 5, outputTokens: 1 });
+  });
+
+  it("maps refusal via delta.refusal in a chunk", async () => {
+    const lines =
+      sseDeltaChunk("ok") +
+      `data: ${JSON.stringify({ choices: [{ delta: { refusal: "I cannot help with that" }, index: 0 }] })}\n\n` +
+      sseFinishChunk("stop") +
+      sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createResourceExtractionService({ adapter }).execute(careerInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_REFUSAL" } });
+  });
+
+  it("maps finish_reason content_filter to refusal", async () => {
+    const lines = sseDeltaChunk("x") + sseFinishChunk("content_filter") + sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createResourceExtractionService({ adapter }).execute(careerInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_REFUSAL" } });
+  });
+
+  it("aborts mid-stream when the byte cap is exceeded", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // Keep sending data so the cap is exceeded quickly.
+        controller.enqueue(new TextEncoder().encode(sseDeltaChunk("A".repeat(256))));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+      maxResponseBytes: 512,
+    });
+    await expect(
+      adapter.generate({
+        messages: [{ role: "user", content: "x" }],
+        response_format: { name: "out", schema: {} },
+        generation: { temperature: 0, max_output_tokens: 16 },
+      }),
+    ).rejects.toThrow("model response too large");
+    expect(cancelled).toBe(true);
+  });
+
+  it("fails with bad response on a malformed SSE data line", async () => {
+    const lines = sseDeltaChunk("ok") + "data: not-json\n\n" + sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createResourceExtractionService({ adapter }).execute(careerInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
+  });
+
+  it("fails with bad response when the stream ends without [DONE] and without a finish_reason", async () => {
+    const lines = sseDeltaChunk("hello") + sseDeltaChunk(" world");
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createResourceExtractionService({ adapter }).execute(careerInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
+  });
+
+  it("fallback: non-stream JSON response still works when server ignores stream:true", async () => {
+    const { impl } = fakeFetch(completion(JSON.stringify(careerOutput())));
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const result = await createResourceExtractionService({ adapter }).execute(careerInput());
+    expect(result.status).toBe("ok");
   });
 });
