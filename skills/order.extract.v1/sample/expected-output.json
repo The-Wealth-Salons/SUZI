@@ -1,0 +1,327 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "order.extract.v1",
+    "request_id": "example-req-order-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "claim_id": "c1",
+        "field": "seller_name",
+        "value": "Solstice Ceramics Co.",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Seller: Solstice Ceramics Co.",
+            "span": {
+              "start": 19,
+              "end": 48,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "field": "order_date",
+        "value": "March 3, 2027",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Order date: March 3, 2027",
+            "span": {
+              "start": 49,
+              "end": 74,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "field": "customer_name",
+        "value": "Marisol Vega",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Customer: Marisol Vega",
+            "span": {
+              "start": 0,
+              "end": 22,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "field": "customer_contact",
+        "value": "marisol.vega@example.com or (555) 014-2280",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Contact: marisol.vega@example.com or (555) 014-2280",
+            "span": {
+              "start": 24,
+              "end": 75,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c5",
+        "field": "items",
+        "value": "2 x Stoneware Mug (Glaze: Ocean) at $14.00 each, line total $28.00",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "2 x Stoneware Mug (Glaze: Ocean) at $14.00 each, line total $28.00",
+            "span": {
+              "start": 15,
+              "end": 81,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c6",
+        "field": "items",
+        "value": "1 x Stoneware Platter (Glaze: Sand) at $32.00 each, line total $32.00",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "1 x Stoneware Platter (Glaze: Sand) at $32.00 each, line total $32.00",
+            "span": {
+              "start": 83,
+              "end": 152,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c7",
+        "field": "subtotal",
+        "value": "$60.00",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Subtotal: $60.00",
+            "span": {
+              "start": 0,
+              "end": 16,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c8",
+        "field": "shipping_amount",
+        "value": "$6.50",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Shipping: $6.50",
+            "span": {
+              "start": 18,
+              "end": 33,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c9",
+        "field": "total_amount",
+        "value": "$66.50",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Total due: $66.50",
+            "span": {
+              "start": 35,
+              "end": 52,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c10",
+        "field": "currency",
+        "value": "USD",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "All amounts in USD",
+            "span": {
+              "start": 54,
+              "end": 72,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c11",
+        "field": "payment_method",
+        "value": "Visa card ending 4417",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Payment method: Visa card ending 4417",
+            "span": {
+              "start": 0,
+              "end": 37,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c12",
+        "field": "payment_status",
+        "value": "Paid in full",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Payment status: Paid in full",
+            "span": {
+              "start": 39,
+              "end": 67,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c13",
+        "field": "fulfillment_method",
+        "value": "Local pickup at the Solstice studio",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Fulfillment: Local pickup at the Solstice studio",
+            "span": {
+              "start": 69,
+              "end": 117,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c14",
+        "field": "delivery_address",
+        "value": "None - pickup only",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Delivery address: None - pickup only",
+            "span": {
+              "start": 119,
+              "end": 155,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c15",
+        "field": "notes",
+        "value": "Gift wrap requested; include a handwritten card",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Notes: Gift wrap requested; include a handwritten card",
+            "span": {
+              "start": 157,
+              "end": 211,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "unknown_fields": [],
+    "conflicts": [],
+    "review_flags": [
+      {
+        "code": "possible_personal_data",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "marisol.vega@example.com or (555) 014-2280",
+            "span": {
+              "start": 33,
+              "end": 75,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "receipt": {
+      "prompt_package": "order.extract.v1@1.0.0",
+      "prompt_digest": "0633a6f197b649c9c88f0ebf7721b29f94d1c6a66388b30cf0c79dc1148f74ff",
+      "input_schema_digest": "43fd914456697e72e61841f70b4372f9df619a4473c76f7e410cb4c529e07cdd",
+      "output_schema_digest": "bf078052f5bb8d810f0b7db6dffb226a1990296f4b4958b3253bf44a0cda5bad",
+      "input_digest": "f81281ff8e7dd2c81c907601f5135ba92834322671ce5dbb44d888d71cadf129",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}
