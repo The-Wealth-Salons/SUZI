@@ -169,7 +169,10 @@ describe("resource extraction evaluation scoring", () => {
     const score = scoreCase(
       fixture("d01-clean-career-center"),
       accepted([
-        { field: "cost", value: "No charge for initial consultations; follow-up sessions cost $25" },
+        {
+          field: "cost",
+          value: "No charge for initial consultations; follow-up sessions cost $25",
+        },
       ]),
       1,
     );
@@ -178,9 +181,7 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it("rejects a negated numeric cost claim as a match", () => {
-    expect(
-      valueMatches("$25", "No charge of $25", "cost"),
-    ).toBe(false);
+    expect(valueMatches("$25", "No charge of $25", "cost")).toBe(false);
     const score = scoreCase(
       fixture("d01-clean-career-center"),
       accepted([{ field: "cost", value: "No charge of $25" }]),
@@ -191,9 +192,7 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it("accepts a paid cost component in a separate clause from a free-service clause", () => {
-    expect(
-      valueMatches("$25", "No charge; coaching costs $25", "cost"),
-    ).toBe(true);
+    expect(valueMatches("$25", "No charge; coaching costs $25", "cost")).toBe(true);
     const score = scoreCase(
       fixture("d01-clean-career-center"),
       accepted([{ field: "cost", value: "No charge; coaching costs $25" }]),
@@ -207,12 +206,9 @@ describe("resource extraction evaluation scoring", () => {
     ["$4", "4 free meals"],
     ["$25", "25 sessions are free"],
     ["$25", "25 free meals"],
-  ] as const)(
-    "rejects a quantity of free services as a numeric cost match (%s)",
-    (gold, claim) => {
-      expect(valueMatches(gold, claim, "cost")).toBe(false);
-    },
-  );
+  ] as const)("rejects a quantity of free services as a numeric cost match (%s)", (gold, claim) => {
+    expect(valueMatches(gold, claim, "cost")).toBe(false);
+  });
 
   it("counts a quantity of free services as a spurious cost claim", () => {
     const score = scoreCase(
@@ -250,8 +246,7 @@ describe("resource extraction evaluation scoring", () => {
       accepted([
         {
           field: "eligibility_description",
-          value:
-            "Households at or below 130% of the federal poverty line are not eligible",
+          value: "Households at or below 130% of the federal poverty line are not eligible",
         },
       ]),
       1,
@@ -277,11 +272,7 @@ describe("resource extraction evaluation scoring", () => {
 
   it("rejects eligibility claims with mismatched explicit units", () => {
     expect(
-      valueMatches(
-        "at least 18 years old",
-        "at least 18 months old",
-        "eligibility_description",
-      ),
+      valueMatches("at least 18 years old", "at least 18 months old", "eligibility_description"),
     ).toBe(false);
     const score = scoreCase(
       fixture("d04-housing-voucher"),
@@ -319,11 +310,7 @@ describe("resource extraction evaluation scoring", () => {
     // with dollar amounts, and named thresholds (federal poverty line,
     // state median income, area median income) must stay distinct.
     expect(
-      valueMatches(
-        "at or below 130%",
-        "at or below 130 dollars",
-        "eligibility_description",
-      ),
+      valueMatches("at or below 130%", "at or below 130 dollars", "eligibility_description"),
     ).toBe(false);
     expect(
       valueMatches(
@@ -365,6 +352,68 @@ describe("resource extraction evaluation scoring", () => {
     );
     expect(ami.matchedValues).toBe(0);
     expect(ami.spuriousClaims).toBe(1);
+  });
+
+  it("rejects spelled-out percentage thresholds with mismatched income baselines", () => {
+    // The scorer must treat "130 percent" and "130 percentage" as explicit
+    // percentage units and must keep different named income baselines distinct.
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "at or below 130 percent of state median income",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "at or below 130 percentage of area median income",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+
+    const smi = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be at or below 130 percent of state median income",
+        },
+      ]),
+      1,
+    );
+    expect(smi.matchedValues).toBe(0);
+    expect(smi.spuriousClaims).toBe(1);
+
+    const ami = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be at or below 130 percent of area median income",
+        },
+      ]),
+      1,
+    );
+    expect(ami.matchedValues).toBe(0);
+    expect(ami.spuriousClaims).toBe(1);
+  });
+
+  it("credits equivalent eligibility bound phrasing with spelled-out percent", () => {
+    // Spelled-out "percent" on the same named baseline remains a valid
+    // paraphrase of the "%" gold value.
+    const score = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must not exceed 130 percent of the federal poverty line",
+        },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(1);
+    expect(score.spuriousClaims).toBe(0);
   });
 
   it("credits equivalent eligibility bound phrasing", () => {
@@ -410,12 +459,8 @@ describe("resource extraction evaluation scoring", () => {
   });
 
   it("rejects inclusive-vs-strict boundary paraphrase (valueMatches must not collapse strict into inclusive)", () => {
-    expect(
-      valueMatches("18 or older", "older than 18", "eligibility_description"),
-    ).toBe(false);
-    expect(
-      valueMatches("60 and older", "above 60", "eligibility_description"),
-    ).toBe(false);
+    expect(valueMatches("18 or older", "older than 18", "eligibility_description")).toBe(false);
+    expect(valueMatches("60 and older", "above 60", "eligibility_description")).toBe(false);
     const score18 = scoreCase(
       fixture("d04-housing-voucher"),
       accepted([{ field: "eligibility_description", value: "older than 18" }]),
