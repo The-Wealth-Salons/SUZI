@@ -284,6 +284,22 @@ function normalizeForMatch(text: string): string {
 const UNSPACED_SCRIPT_CHAR =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}]/u;
 
+/** True when every character of the token belongs to a script written without word spaces. */
+function isUnspacedScriptToken(token: string): boolean {
+  if (token.length === 0) return false;
+  for (const char of token) {
+    if (!UNSPACED_SCRIPT_CHAR.test(char)) return false;
+  }
+  return true;
+}
+
+/** Contiguous substring containment for tokens in unspaced scripts, after NFKC case folding. */
+function quoteContainsUnspacedToken(word: string, quote: string): boolean {
+  const normalizedWord = word.normalize("NFKC").toLowerCase();
+  const normalizedQuote = quote.normalize("NFKC").toLowerCase();
+  return normalizedQuote.includes(normalizedWord);
+}
+
 /**
  * One edge of a candidate match is a real boundary unless the match
  * plainly continues a longer word: both the label's edge character and
@@ -562,17 +578,28 @@ function claimValueSupportedByEvidence(
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
   // Word tokens: every distinct word token must be accounted for.
-  // Longer tokens (3+ characters) must appear verbatim in at least one
-  // quote token. Short tokens (1-2 characters) are verified with the
-  // boundary-aware fallback so a short value like "LA" still matches
-  // "live in LA" but does not match as a substring inside "place".  This
-  // closes the mixed-length bypass where a surviving longer word such as
-  // "housing" hid the fact that a short token like "LA" or "no" was
-  // unsupported.
+  // Tokens written in scripts without word spaces (Han, kana, Hangul,
+  // Thai, Lao) are verified by contiguous substring containment in the
+  // quote text — in these scripts script change, not whitespace, is the
+  // only available boundary.  Tokens in space-delimited scripts are
+  // verified with the boundary-aware fallback so a short value like "LA"
+  // still matches "live in LA" but does not match as a substring inside
+  // "place", and every token (short or long) is validated so a mixed-
+  // length value cannot hide an unsupported short token such as "LA" or
+  // "no" behind a longer word such as "housing".
   const distinctWords = [...new Set(valueWords)];
   for (const word of distinctWords) {
-    if (word.length >= 3) {
-      if (!allQuoteTokens.has(word)) return false;
+    if (isUnspacedScriptToken(word)) {
+      let found = false;
+      for (const ref of evidence) {
+        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
+        if (blockText === undefined) continue;
+        if (quoteContainsUnspacedToken(word, ref.quote)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
     } else {
       const collapsedWord = normalizeForContainmentFallback(word);
       if (collapsedWord.length === 0) continue;

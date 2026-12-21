@@ -435,6 +435,30 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("passes a longer unspaced-script value 東京駅 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
+    const text = "I need help paying rent. 東京駅で助けが必要です。";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("language_preference", "東京駅", "東京駅で助けが必要です。"),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes a longer Hangul value 서울역 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
+    const text = "I need help paying rent. 서울역에서 도움이 필요합니다.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("language_preference", "서울역", "서울역에서 도움이 필요합니다."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects a short value NOT present in the quote (P2 short-literal regression)", async () => {
     const text = "I need help paying rent. I live in LA.";
     const adapter = createMockAdapter({

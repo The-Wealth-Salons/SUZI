@@ -229,6 +229,54 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("passes a longer unspaced-script value 東京駅 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-unspaced-tokyo-station",
+      "東京駅で助けが必要です。",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "東京駅", evidence: [{ evidence_id: "ev-unspaced-tokyo-station", block_id: "b1", quote: "東京駅で助けが必要です。" }] }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("passes a longer Hangul value 서울역 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-unspaced-seoul-station",
+      "서울역에서 도움이 필요합니다.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "서울역", evidence: [{ evidence_id: "ev-unspaced-seoul-station", block_id: "b1", quote: "서울역에서 도움이 필요합니다." }] }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects a short value that is only a substring inside a longer word (P3 boundary gate)", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const base: NeedInterpretationOutput = JSON.parse(
