@@ -292,6 +292,28 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(1);
   });
 
+  it("rejects explicit dollar eligibility thresholds when gold is a poverty-line percentage", () => {
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "Household income must be at or below 130 dollars",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    const score = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be at or below 130 dollars",
+        },
+      ]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("credits equivalent eligibility bound phrasing", () => {
     // Gold phrasing is "at or below 130%"; claim paraphrases as "must not exceed".
     // Both express the same upper bound and the same numeric value.

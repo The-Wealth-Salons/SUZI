@@ -78,6 +78,11 @@ function eligibilityUnit(value: string): string | null {
   const pctThreshold = /\b\d+(?:\.\d+)?%\s*(?:of\s+the\s+)?(federal\s+poverty\s+line|state\s+median\s+income|area\s+median\s+income)\b/.exec(text);
   if (pctThreshold) return pctThreshold[1]!.replace(/\s+/g, "-");
   if (/\b\d+(?:\.\d+)?%\b/.test(text)) return "percent";
+  // Explicit monetary amounts are incompatible with any non-monetary
+  // eligibility threshold. "dollars" is a first-class unit family so the
+  // scorer can reject "at or below 130 dollars" matching "130% of the
+  // federal poverty line" rather than treating it as unit-less.
+  if (/\bdollars?\b/.test(text) || /\$\d+(?:\.\d+)?/.test(text)) return "dollars";
   return null;
 }
 
@@ -92,6 +97,10 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
   if (/\b(?:older|younger|old|age|and\s+older|or\s+older)\b/.test(text)) {
     return "years";
   }
+  // A bare number with no unit or age anchor is too ambiguous to assign a
+  // family; returning null keeps it compatible with anything (legacy
+  // unit-less behavior). Explicit monetary families are already handled by
+  // eligibilityUnit above.
   return null;
 }
 
