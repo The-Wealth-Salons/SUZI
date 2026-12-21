@@ -314,6 +314,59 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(1);
   });
 
+  it("rejects percentage thresholds with mismatched named income baselines", () => {
+    // Bare percent must be detected as a unit so it is not conflated
+    // with dollar amounts, and named thresholds (federal poverty line,
+    // state median income, area median income) must stay distinct.
+    expect(
+      valueMatches(
+        "at or below 130%",
+        "at or below 130 dollars",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "at or below 130% of state median income",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+    expect(
+      valueMatches(
+        "at or below 130% of the federal poverty line",
+        "at or below 130% of area median income",
+        "eligibility_description",
+      ),
+    ).toBe(false);
+
+    const smi = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be at or below 130% of state median income",
+        },
+      ]),
+      1,
+    );
+    expect(smi.matchedValues).toBe(0);
+    expect(smi.spuriousClaims).toBe(1);
+
+    const ami = scoreCase(
+      fixture("d02-snap-letter"),
+      accepted([
+        {
+          field: "eligibility_description",
+          value: "Household income must be at or below 130% of area median income",
+        },
+      ]),
+      1,
+    );
+    expect(ami.matchedValues).toBe(0);
+    expect(ami.spuriousClaims).toBe(1);
+  });
+
   it("credits equivalent eligibility bound phrasing", () => {
     // Gold phrasing is "at or below 130%"; claim paraphrases as "must not exceed".
     // Both express the same upper bound and the same numeric value.

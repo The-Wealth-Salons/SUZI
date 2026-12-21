@@ -74,10 +74,17 @@ function eligibilityUnit(value: string): string | null {
   // split year-based phrasings from each other.
   if (/\byears?\b/.test(text)) return "years";
   if (/\bmonths?\b/.test(text)) return "months";
-  // Percentage of a named threshold
-  const pctThreshold = /\b\d+(?:\.\d+)?%\s*(?:of\s+the\s+)?(federal\s+poverty\s+line|state\s+median\s+income|area\s+median\s+income)\b/.exec(text);
+  // Percentage of a named threshold (e.g. "130% of the federal poverty
+  // line", "130% of state median income", "130% of area median income",
+  // or the abbreviated "130% federal poverty line").
+  const pctThreshold =
+    /\b\d+(?:\.\d+)?%\s*(?:of\s+(?:the\s+)?)?(federal\s+poverty\s+line|state\s+median\s+income|area\s+median\s+income)\b/.exec(
+      text,
+    );
   if (pctThreshold) return pctThreshold[1]!.replace(/\s+/g, "-");
-  if (/\b\d+(?:\.\d+)?%\b/.test(text)) return "percent";
+  // Bare percentage. A word boundary after "%" is not guaranteed at
+  // end-of-string, so anchor solely on the percent sign itself.
+  if (/\b\d+(?:\.\d+)?%/.test(text)) return "percent";
   // Explicit monetary amounts are incompatible with any non-monetary
   // eligibility threshold. "dollars" is a first-class unit family so the
   // scorer can reject "at or below 130 dollars" matching "130% of the
