@@ -1,0 +1,14 @@
+{
+  "task": "roster.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "9d8dbc53af8df8f288e308643c0dd30e242ca256ce48baf3b9ccd18feeb208c0",
+  "output_schema": "contracts/tasks/roster.extract.v1/output.schema.json",
+  "renderer": "roster.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

@@ -10,13 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GithubRouteImport } from './routes/github'
 import { Route as PinqRouteImport } from './routes/pinq'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ToolsRouteImport } from './routes/tools'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GithubRoute = GithubRouteImport.update({
+  id: '/github',
+  path: '/github',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PinqRoute = PinqRouteImport.update({
@@ -29,6 +36,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsRoute = ToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -38,40 +50,62 @@ const LovableEmailTransactionalPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/github': typeof GithubRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/github': typeof GithubRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/github': typeof GithubRoute
   '/pinq': typeof PinqRoute
   '/privacy': typeof PrivacyRoute
+  '/tools': typeof ToolsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/pinq' | '/privacy' | '/lovable/email/transactional/preview'
+  fullPaths:
+    | '/'
+    | '/github'
+    | '/pinq'
+    | '/privacy'
+    | '/tools'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/pinq' | '/privacy' | '/lovable/email/transactional/preview'
+  to:
+    | '/'
+    | '/github'
+    | '/pinq'
+    | '/privacy'
+    | '/tools'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
+    | '/github'
     | '/pinq'
     | '/privacy'
+    | '/tools'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GithubRoute: typeof GithubRoute
   PinqRoute: typeof PinqRoute
   PrivacyRoute: typeof PrivacyRoute
+  ToolsRoute: typeof ToolsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -82,6 +116,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/github': {
+      id: '/github'
+      path: '/github'
+      fullPath: '/github'
+      preLoaderRoute: typeof GithubRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pinq': {
@@ -98,6 +139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools': {
+      id: '/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof ToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -110,8 +158,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GithubRoute: GithubRoute,
   PinqRoute: PinqRoute,
   PrivacyRoute: PrivacyRoute,
+  ToolsRoute: ToolsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

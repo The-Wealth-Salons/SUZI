@@ -1,0 +1,14 @@
+{
+  "task": "event.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "5c9cf0d8658c0713d05390f28a4fabe8362fffc8dcc9cbba83533eb6a34f332b",
+  "output_schema": "contracts/tasks/event.extract.v1/output.schema.json",
+  "renderer": "event.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

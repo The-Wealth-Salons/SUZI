@@ -1,0 +1,88 @@
+{
+  "contract_version": "1.0",
+  "outcome": "explained",
+  "abstention_reason": null,
+  "explanations": [
+    {
+      "match_id": "match-rent",
+      "statements": [
+        {
+          "statement_id": "s1",
+          "aspect": "fit_to_need",
+          "text": "This match addresses the rent part of the stated need: it helps Springfield residents pay up to two months of back rent.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-m1",
+              "block_id": "b1",
+              "quote": "helps Springfield residents pay up to two months of back rent"
+            }
+          ]
+        },
+        {
+          "statement_id": "s2",
+          "aspect": "availability",
+          "text": "Applications for this match are open now.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-m1",
+              "block_id": "b1",
+              "quote": "Applications are open now"
+            }
+          ]
+        }
+      ],
+      "unknowns": [
+        {
+          "aspect": "cost",
+          "reason": "not_stated"
+        }
+      ]
+    },
+    {
+      "match_id": "match-utility",
+      "statements": [
+        {
+          "statement_id": "s3",
+          "aspect": "fit_to_need",
+          "text": "This match addresses the utility-bill part of the stated need: it pays part of an overdue electric or gas bill.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-m2",
+              "block_id": "b1",
+              "quote": "pays part of a household's overdue electric or gas bill"
+            }
+          ]
+        }
+      ],
+      "unknowns": []
+    },
+    {
+      "match_id": "match-benefits",
+      "statements": [
+        {
+          "statement_id": "s4",
+          "aspect": "supplied_features",
+          "text": "This match helps residents sign up for food and cash benefits programs.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-m3",
+              "block_id": "b1",
+              "quote": "helps residents sign up for food and cash benefits programs"
+            }
+          ]
+        }
+      ],
+      "unknowns": [
+        {
+          "aspect": "cost",
+          "reason": "not_stated"
+        }
+      ]
+    }
+  ],
+  "review_flags": []
+}

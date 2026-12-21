@@ -1,0 +1,147 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "roster.extract.v1",
+    "request_id": "example-req-roster-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "attendees": [
+      {
+        "attendee_id": "a1",
+        "contact": "dana.whitfield@example.org",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Dana Whitfield, Bright Corners Collective, dana.whitfield@example.org, Facilitator, attended Orientation and Safety Basics.",
+            "span": {
+              "start": 7,
+              "end": 130,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "name": "Dana Whitfield",
+        "organization": "Bright Corners Collective",
+        "role": "Facilitator",
+        "sessions_attended": [
+          "Orientation",
+          "Safety Basics"
+        ]
+      },
+      {
+        "attendee_id": "a2",
+        "contact": "marcus.bell@example.net",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "Marcus Bell, Elm Street Tenants Union, marcus.bell@example.net, Volunteer, attended Orientation.",
+            "span": {
+              "start": 7,
+              "end": 103,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "name": "Marcus Bell",
+        "organization": "Elm Street Tenants Union",
+        "role": "Volunteer",
+        "sessions_attended": [
+          "Orientation"
+        ]
+      },
+      {
+        "attendee_id": "a3",
+        "contact": "priya.nair@example.org",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Priya Nair, Bright Corners Collective, priya.nair@example.org, Volunteer, attended Orientation, Safety Basics, and Pantry Operations.",
+            "span": {
+              "start": 7,
+              "end": 140,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "name": "Priya Nair",
+        "organization": "Bright Corners Collective",
+        "role": "Volunteer",
+        "sessions_attended": [
+          "Orientation",
+          "Safety Basics",
+          "Pantry Operations"
+        ]
+      },
+      {
+        "attendee_id": "a4",
+        "contact": "tom.okafor@example.net",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Tom Okafor, Northside Mutual Aid, tom.okafor@example.net, Driver, attended Orientation and Pantry Operations.",
+            "span": {
+              "start": 7,
+              "end": 116,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "name": "Tom Okafor",
+        "organization": "Northside Mutual Aid",
+        "role": "Driver",
+        "sessions_attended": [
+          "Orientation",
+          "Pantry Operations"
+        ]
+      }
+    ],
+    "review_flags": [
+      {
+        "code": "possible_personal_data",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "marcus.bell@example.net",
+            "span": {
+              "start": 46,
+              "end": 69,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "receipt": {
+      "prompt_package": "roster.extract.v1@1.0.0",
+      "prompt_digest": "9d8dbc53af8df8f288e308643c0dd30e242ca256ce48baf3b9ccd18feeb208c0",
+      "input_schema_digest": "25689053b3ddd967059a3b5aa0701e665ad5a076ea92cc2d4be072d2ba4b0312",
+      "output_schema_digest": "b48ccd425d798d0aa83be0c3da4412dd28effb67fa72f8f32acb0c894061997b",
+      "input_digest": "3edb25ed502350197ca5d6c57c5f7f9cd3b8aaa8d4f53108536cc1cbe1f5bc62",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "attribute_scope": "passed",
+        "record_integrity": "passed"
+      }
+    }
+  }
+}

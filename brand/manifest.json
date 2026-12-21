@@ -1,0 +1,39 @@
+{
+  "productKey": "suzi",
+  "brandName": "SUZI",
+  "family": "The Wealth Salons",
+  "schemaVersion": "2026-10-30",
+  "status": "approved_visual_direction_trademark_pending",
+  "publicRelease": "review_candidate",
+  "personalPhotosIncluded": false,
+  "source": "founder-approved AI-generated direction, converted to new vector paths",
+  "assets": {
+    "primaryLockup": "brand/logo/suzi-horizontal-primary.svg",
+    "wordmark": "brand/logo/suzi-wordmark-forest.svg",
+    "symbol": "brand/logo/suzi-symbol-color.svg",
+    "appIcon": null,
+    "favicon": "site/assets/suzi-symbol-color.svg",
+    "socialPreview": null,
+    "brandBoard": null
+  },
+  "lastReviewed": "2026-10-30",
+  "files": {
+    ".github/PULL_REQUEST_TEMPLATE.md": "d60c77829ad8e61cc95ff944f4391cb20f814d232bc9876aa1573e869eb8ba66",
+    "README.md": "1e68c045394eaa6c9d9e8b47b77e8038d99f72a8ae4e8479582461ba4fc18f6d",
+    "brand/README.md": "a85b5e3fd10bb3eb02da7e9fff9d62edd65008254a2909c29580ba97830a9b68",
+    "brand/logo/suzi-horizontal-primary.svg": "f63a16dc2fbde44f88898d6e8cffc943408439f5e648c6564bf11f8ca7804f76",
+    "brand/logo/suzi-stacked-primary.svg": "08ee104404c8b577c032345b2ca027cf07e833423ee5023830c6aa53c5c0b5ab",
+    "brand/logo/suzi-symbol-color.svg": "931170fbdbe64d8deef401ceb3e6e067e098e0c8467522741e539618e858e9d1",
+    "brand/logo/suzi-wordmark-forest.svg": "e420753079a6ba8e6783a1a9040f60f3982cd0e48e8bab67580f59017a2002d0",
+    "brand/logo/suzi-wordmark-ivory.svg": "7f881af1fe9bade035265b0ce20aa2ae8dd7127603932efd06c15b312481eaf8",
+    "brand/tokens/suzi-tokens.css": "f6f732bf5c15ed059c46644b5a5daadf0a07b369e0c55a817e44cadce21eb4d7",
+    "brand/tokens/suzi-tokens.json": "65c149f511e135cfa31ba0d2d4f2191264712b1b0dda8f37e96d475fff34b769",
+    "docs/PUBLICATION_REVIEW.md": "71441c0b8f24bc1bdc1469f1b5eaf8701628bfb810aa86edc7b9e7b94cb16ece",
+    "scripts/publication_preflight.py": "bd6b5f88ca6aadda44de22cd31138cdab843658b809e18e2dadc99baf73f94ac",
+    "site/assets/suzi-landscape-waves.svg": "62e2e7748824f25e91814478385d5e021bdb8e7f14490f8ac160c339ac4ba766",
+    "site/assets/suzi-symbol-color.svg": "931170fbdbe64d8deef401ceb3e6e067e098e0c8467522741e539618e858e9d1",
+    "site/index.html": "efdf2a53fd41d50462492fe655280c55af3dce24820bb50a85f24a76b816b10f",
+    "site/styles.css": "7ce19b94afbab09455d0c453d41f429351bef76b66e18ff0c7500dc9d951af52",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  }
+}
