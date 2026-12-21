@@ -5,8 +5,34 @@ import { describe, expect, it } from "vitest";
 import {
   createMockAdapter as createSkillMockAdapter,
   createNeedInterpretationService as createSkillService,
+  computeEvidenceContentSha256,
 } from "../../skills/need.interpret.v1/src/tasks/need-interpret/index.js";
 import type { NeedInterpretationOutput } from "../../src/tasks/need-interpret/types.js";
+
+function addEvidenceSource(input: Record<string, unknown>, evidenceId: string, text: string): Record<string, unknown> {
+  const blocks = [{ block_id: "b1", text }];
+  const source = {
+    evidence_id: evidenceId,
+    source_ref: `suzi-synthetic:source/${evidenceId}`,
+    source_kind: "community_submission",
+    retrieved_at: "2026-12-10T12:00:00Z",
+    language_hint: "en",
+    content_sha256: computeEvidenceContentSha256(blocks),
+    blocks,
+    provenance: {
+      record_ref: `suzi-synthetic:record/${evidenceId}`,
+      origin_kind: "community_contribution",
+      collected_by_ref: "suzi-synthetic:collector/test",
+      collection_method: "community_form",
+      contribution_ref: `suzi-synthetic:contribution/${evidenceId}`,
+      rights_record_ref: "suzi-synthetic:rights/test",
+      handling_policy_ref: "suzi-synthetic:policy/test",
+      preparation: [],
+      verification_state: "unreviewed",
+    },
+  };
+  return { ...input, evidence: [...(input["evidence"] as Record<string, unknown>[]), source] };
+}
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKILL = join(ROOT, "skills", "need.interpret.v1");
@@ -183,7 +209,27 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("passes an exact short literal value LA that matches the quote (P2 short-literal regression)", async () => {
+  it("passes an exact short literal value that matches the quote (P2 short-literal regression)", async () => {
+    const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c9"
+          ? { ...claim, value: "by", evidence: [{ evidence_id: "ev-0001", block_id: "b1", quote: "by bus" }] }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a short value that is only a substring inside a longer word (P3 boundary gate)", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const base: NeedInterpretationOutput = JSON.parse(
       readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
@@ -200,7 +246,8 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
       adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
     });
     const result = await service.execute(input);
-    expect(result.status).toBe("ok");
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
   it("rejects a short value NOT present in the quote (P2 short-literal regression)", async () => {
@@ -276,5 +323,63 @@ describe("downloadable skill package (skills/need.interpret.v1)", () => {
     });
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
+  });
+
+  it("rejects a currency swap between two amounts (P3 numeric full-token sequence gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-swap-currency",
+      "I can pay $300 or €300.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? {
+              ...claim,
+              value: "I can pay €300 or $300.",
+              evidence: [{ evidence_id: "ev-swap-currency", block_id: "b1", quote: "I can pay $300 or €300." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a sign swap between two amounts (P3 numeric full-token sequence gate)", async () => {
+    const input = addEvidenceSource(
+      JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8")) as Record<string, unknown>,
+      "ev-swap-sign",
+      "I can pay $300 or $-300.",
+    );
+    const base: NeedInterpretationOutput = JSON.parse(
+      readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8"),
+    );
+    const tampered: NeedInterpretationOutput = {
+      ...base,
+      claims: base.claims.map((claim) =>
+        claim.claim_id === "c5"
+          ? {
+              ...claim,
+              value: "I can pay $-300 or $300.",
+              evidence: [{ evidence_id: "ev-swap-sign", block_id: "b1", quote: "I can pay $300 or $-300." }],
+            }
+          : claim,
+      ),
+    };
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(tampered) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error.code).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 });

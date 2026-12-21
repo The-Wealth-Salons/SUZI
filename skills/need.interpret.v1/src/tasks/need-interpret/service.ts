@@ -528,15 +528,19 @@ function claimValueSupportedByEvidence(
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
     // Short content/literal values (e.g. "LA", "東京") are dropped by the
-    // length filter.  Fall back to exact normalized-string containment:
-    // the full collapsed value string must appear literally inside at
-    // least one quote's collapsed string.
+    // length filter.  Fall back to boundary-aware normalized-string
+    // containment: the collapsed value must occur inside at least one
+    // quote's collapsed string with a real token boundary on both sides.
+    // For space-delimited scripts this stops "LA" matching inside
+    // "place"; for unspaced scripts (Han/kana/Hangul/Thai/Lao) a script
+    // change itself counts as a boundary, so "東京" still matches inside
+    // a Japanese sentence with no spaces.
     const collapsedValue = normalizeForContainmentFallback(value);
     if (collapsedValue.length > 0) {
       for (const ref of evidence) {
         const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
         if (blockText === undefined) continue;
-        if (normalizeForContainmentFallback(ref.quote).includes(collapsedValue)) return true;
+        if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
       }
     }
     return false;
@@ -574,12 +578,14 @@ function claimValueSupportedByEvidence(
 
   // Numeric tokens: every numeric from the value must appear verbatim in
   // a quote (including its currency/sign prefix), AND the sequence of
-  // their numeric values must be a subsequence of their order in at least
-  // one quote.  The verbatim check closes the path where a currency or
-  // sign is changed (e.g. "$300" vs "€300").  The subsequence check
-  // closes the path where amounts are reassigned between facts
+  // the full normalized numeric tokens must be a subsequence of their
+  // order in at least one quote.  The verbatim check closes the path
+  // where a currency or sign is changed (e.g. "$300" vs "€300").  The
+  // full-token sequence check closes the path where amounts are
+  // reassigned between facts or currencies/signs are swapped
   // (e.g. value "The rent is $300 and I can pay $850" against a
-  // "$850 rent / $300 payment" quote).
+  // "$850 rent / $300 payment" quote, or "€300 $300" against
+  // "$300 €300").
   if (valueNumerics.length > 0) {
     // Every distinct numeric token must appear verbatim in the quote set.
     const distinctNumerics = [...new Set(valueNumerics)];
@@ -587,28 +593,22 @@ function claimValueSupportedByEvidence(
       if (!allQuoteTokens.has(num)) return false;
     }
 
-    // Gather the sequence of numeric values (stripped of currency/sign)
-    // from each quote for subsequence checking.
-    const numericValueRE = /^[$€£¥]?-?(\d+(?:\.\d+)?)$/;
-    const stripPrefix = (t: string): number => {
-      const m = t.match(numericValueRE);
-      return m ? parseFloat(m[1]!) : NaN;
-    };
-    const quoteNumericSeqs: number[][] = [];
+    // Gather the sequence of full normalized numeric tokens (currency/sign
+    // prefix included) from each quote for subsequence checking.
+    const quoteNumericSeqs: string[][] = [];
     for (const ref of evidence) {
       const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
       if (blockText === undefined) continue;
       const qt = normalizeForValueSupport(ref.quote);
-      const qn: number[] = [];
+      const qn: string[] = [];
       for (const t of qt) {
-        if (numericRE.test(t)) qn.push(stripPrefix(t));
+        if (numericRE.test(t)) qn.push(t);
       }
       quoteNumericSeqs.push(qn);
     }
-    const vn = valueNumerics.map((t) => stripPrefix(t));
     const subseqOk = quoteNumericSeqs.some((qn) => {
       let qi = 0;
-      for (const n of vn) {
+      for (const n of valueNumerics) {
         while (qi < qn.length && qn[qi] !== n) qi++;
         if (qi >= qn.length) return false;
         qi++;

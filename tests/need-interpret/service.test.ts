@@ -448,6 +448,19 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
+  it("rejects a short value that is only a substring inside a longer word (P3 boundary gate)", async () => {
+    const text = "I need help paying rent. It is a place I can reach.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("language_preference", "LA", "a place I can reach"),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
   it("rejects €300 currency change against a $300 quote (P2 currency sign gate)", async () => {
     const text = "I need help paying rent. I can pay $300.";
     const adapter = createMockAdapter({
@@ -490,5 +503,35 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
       baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
     );
     expect(result.status).toBe("ok");
+  });
+
+  it("rejects a currency swap between two amounts (P3 numeric full-token sequence gate)", async () => {
+    const text = "I need help paying rent. I can pay $300 or €300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay €300 or $300.", "I can pay $300 or €300."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a sign swap between two amounts (P3 numeric full-token sequence gate)", async () => {
+    const text = "I need help paying rent. I can pay $300, not $-300.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay $-300, not $300.", "I can pay $300, not $-300."),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 });
