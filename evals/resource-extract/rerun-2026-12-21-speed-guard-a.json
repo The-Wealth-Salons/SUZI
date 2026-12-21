@@ -1,0 +1,8 @@
+{
+  "rate_tok_s": 3.38,
+  "probe": "List three benefits of drinking water.",
+  "eval_count": 64,
+  "eval_duration_s": 18.96,
+  "model": "qwen2.5:7b",
+  "timestamp": "2026-12-21T18:46:25Z"
+}
