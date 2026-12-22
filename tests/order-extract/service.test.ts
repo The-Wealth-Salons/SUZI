@@ -1097,6 +1097,38 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects an affirmative payment status under can't/won't contractions (review 6452729735)", async () => {
+    for (const text of [
+      "Payment status: can't be paid",
+      "Payment status: won't be paid",
+      "Payment status: don't consider it paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // A bare modal "can" is not a negator: the affirmative
+    // transcription still passes.
+    const okText = "Payment status: can be paid online";
+    const okInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+    });
+    const okOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "can be paid online", { evidence: [ref(okText)] })],
+      unknown_fields: [],
+    });
+    const ok = await run(okInput, okOutput);
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("rejects an affirmative payment status read through ordinary negation (review 6452651286)", async () => {
     for (const text of [
       "Payment status: not fully paid",

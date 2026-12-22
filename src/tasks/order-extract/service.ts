@@ -566,6 +566,12 @@ const NEGATORS = new Set([
   "couldn", "shouldn", "wouldn", "mustn", "ain",
 ]);
 
+// Contraction stems that negate ONLY as "stem + t" (can't, won't,
+// don't): normalization strips the apostrophe, leaving "can t" /
+// "won t" / "don t". They are deliberately NOT in NEGATORS — a bare
+// "can" is an ordinary modal (review 6452729735).
+const CONTRACTION_NEGATION_STEMS = new Set(["can", "won", "don"]);
+
 // Modifier words that can intervene between a negator and the token it
 // negates without breaking the negation: "not yet paid" and "not still
 // pending" negate "paid"/"pending" even though the negator is not the
@@ -621,7 +627,17 @@ function isNegatedAt(tokens: string[], index: number): boolean {
     if (NEGATORS.has(token)) return true;
     // The stray "t" of a stripped contraction ("hasn" + "t"): the
     // negator stem immediately before it governs (review 6452651286).
-    if (token === "t" && i > 0 && NEGATORS.has(tokens[i - 1]!)) return true;
+    // Stems like "can"/"won"/"don" are negators ONLY in this
+    // contraction position (review 6452729735) — bare "can" is an
+    // ordinary modal and must never read as negation on its own.
+    if (
+      token === "t" &&
+      i > 0 &&
+      (NEGATORS.has(tokens[i - 1]!) ||
+        CONTRACTION_NEGATION_STEMS.has(tokens[i - 1]!))
+    ) {
+      return true;
+    }
     if (!NEGATION_INTERVENING_MODIFIERS.has(token)) return false;
   }
   return false;
