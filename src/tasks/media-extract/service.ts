@@ -657,7 +657,18 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
       prevWord === "document" || prevWord === "agreement" ||
       prevWord === "contract" || prevWord === "letter" ||
       prevWord === "waiver" || prevWord === "permit" ||
-      prevWord === "certificate"
+      prevWord === "certificate" ||
+      // Event nouns likewise (review 6455653732): "approval
+      // granted by the coordinator" — the participle modifies
+      // the approval; the clause's event is its unrecorded
+      // receipt, not the granting.
+      prevWord === "approval" || prevWord === "payment" ||
+      prevWord === "notice" || prevWord === "application" ||
+      prevWord === "request" || prevWord === "signature" ||
+      prevWord === "receipt" || prevWord === "invoice" ||
+      prevWord === "authorization" || prevWord === "confirmation" ||
+      prevWord === "endorsement" || prevWord === "submission" ||
+      prevWord === "filing"
     ) {
       continue;
     }
