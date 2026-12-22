@@ -1054,6 +1054,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("accepts a word-only value affirmed by a later occurrence after a negated one (review 6452236649)", async () => {
+    // First occurrence negated, a later statement (or a later
+    // occurrence in the same statement) affirms the value.
+    for (const text of [
+      "Payment status: Not paid; Payment status: paid",
+      "Payment status: Not paid, later marked paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("accepts a total stated after an equal subtotal (review 6452182390)", async () => {
     // The first $60.00 occurrence is governed by "Subtotal"; the
     // search must continue to the occurrence governed by "Total".

@@ -827,14 +827,14 @@ function claimValueSupportedByEvidence(
   if (valueWords.length > 0) {
     let wordMatchOk = false;
     for (const qt of quoteTokenSeqs) {
-      // Find the first occurrence of the value word sequence as a
-      // contiguous subsequence in this quote's token sequence.
-      const matchStart = findContiguousSubsequence(qt, valueWords);
-      if (matchStart < 0) continue;
-      // If the matched run is negated — a negator before it, allowing
-      // intervening modifiers such as "yet" in "not yet paid" — this
-      // match is invalid (negation changes the meaning).
-      if (matchStart > 0 && isNegatedAt(qt, matchStart)) continue;
+      // Any NON-NEGATED occurrence of the value word sequence in this
+      // quote supports the match (review 6452236649): the first
+      // occurrence may be negated ("Payment status: Not paid") while a
+      // later statement affirms the value ("Payment status: paid").
+      // A negated run — a negator before it, allowing intervening
+      // modifiers such as "yet" in "not yet paid" — is invalid
+      // (negation changes the meaning), but only for that occurrence.
+      if (!hasNonNegatedOccurrence(qt, valueWords)) continue;
       wordMatchOk = true;
       break;
     }
@@ -863,9 +863,10 @@ function claimValueSupportedByEvidence(
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegments(ref.quote);
           for (const segment of segments) {
-            const matchStart = findContiguousSubsequence(segment, valueWords);
-            if (matchStart < 0) continue;
-            if (matchStart > 0 && isNegatedAt(segment, matchStart)) continue;
+            // Same occurrence enumeration within the segment (review
+            // 6452236649): a negated first occurrence does not end
+            // the search inside this statement either.
+            if (!hasNonNegatedOccurrence(segment, valueWords)) continue;
             segmentMatchOk = true;
             break;
           }
@@ -1106,6 +1107,23 @@ function claimValueSupportedByEvidence(
   }
 
   return valueTokens.length > 0;
+}
+
+/** True when `needle` occurs contiguously in `haystack` at at least
+ *  one position whose run is NOT negated (review 6452236649). The
+ *  first occurrence may be the negated one ("Payment status: Not
+ *  paid; Payment status: paid") — later occurrences must be searched
+ *  before the value is rejected; rejection stands only when every
+ *  occurrence is negated. */
+function hasNonNegatedOccurrence(haystack: string[], needle: string[]): boolean {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j !== needle.length) continue;
+    if (i > 0 && isNegatedAt(haystack, i)) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Returns the start index of `needle` as a contiguous subsequence of
