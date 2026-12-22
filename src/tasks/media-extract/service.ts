@@ -539,6 +539,10 @@ const CONSENT_ENTRY_RE =
   /(?:^|(?<=[.;]\s*|\n+))\s*(?:Consent records:\s*)?([^\n.;:]+?)\s*[—\-]\s*(photo|video)\s*[—\-]\s*(granted|denied)\b/gis;
 
 function extractConsentEntries(text: string): ConsentEntry[] {
+  return [...extractDashConsentEntries(text), ...extractProseConsentEntries(text)];
+}
+
+function extractDashConsentEntries(text: string): ConsentEntry[] {
   const entries: ConsentEntry[] = [];
   const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
   let match: RegExpExecArray | null;
@@ -553,6 +557,111 @@ function extractConsentEntries(text: string): ConsentEntry[] {
       end: match.index + match[0].length,
       dispositionStart,
       dispositionEnd,
+      subject,
+      mediaType,
+      disposition,
+    });
+  }
+  return entries;
+}
+
+/**
+ * Recognise explicit consent statements written as ordinary prose, e.g.
+ * "Elena Ruiz explicitly granted consent for photos.",
+ * "Elena Ruiz declined consent for videos.", or
+ * "Elena Ruiz did not grant consent for photos." (a denial).
+ * The input contract accepts free-text records and no dash-delimited form
+ * is required, so the gate must not fail valid extraction on formatting
+ * alone. The non-inference safeguard is unchanged: a prose segment only
+ * yields an entry when it contains the word "consent" (or "consented"),
+ * an explicit disposition phrase, and an explicit media type — a subject
+ * merely appearing in a photo/subject list states none of those and
+ * still yields no entry. Negated grant phrases ("did not grant", "never
+ * gave", …) and refusal verbs ("declined", "refused", "denied",
+ * "withheld", "revoked") map to `denied` and are matched BEFORE any
+ * positive phrase, so a denial can never be read as a grant.
+ */
+const PROSE_NEGATED_GRANT_RE =
+  /\b(?:did not|didn't|does not|doesn't|has not|have not|had not|never|not)\s+(?:explicitly\s+)?(?:grant|grants|granted|give|gives|gave|provide|provides|provided|consent)\b/i;
+const PROSE_REFUSAL_RE = /\b(?:declined|refused|denied|withheld|revoked|withdrew)\b/i;
+const PROSE_GRANT_RE = /\b(?:granted|gave|provided|consented|approved)\b/i;
+const PROSE_MEDIA_RE = /\b(photos?|photographs?|pictures?|videos?|filming)\b/i;
+
+const PROSE_SUBJECT_FILLER = new Set([
+  "explicitly", "formally", "personally", "photo", "photos", "photograph",
+  "photographs", "picture", "pictures", "video", "videos", "was", "were",
+  "has", "have", "had", "been", "being", "is", "are", "the", "a", "an",
+  "her", "his", "their", "its", "to", "for", "of",
+]);
+
+function proseSubjectFromPrefix(prefix: string): string | null {
+  let rest = prefix;
+  // Drop any leading label clause ("Consent records: …") and keep only the
+  // final comma-separated clause, which is where the subject sits.
+  if (rest.includes(":")) rest = rest.slice(rest.lastIndexOf(":") + 1);
+  if (rest.includes(",")) rest = rest.slice(rest.lastIndexOf(",") + 1);
+  // "Elena Ruiz's consent was granted": the subject precedes "consent".
+  const consentAt = rest.toLowerCase().search(/\bconsent(?:ed|s)?\b/);
+  if (consentAt >= 0) rest = rest.slice(0, consentAt);
+  let subject = rest.trim().replace(/[’']s$/i, "").trim();
+  const words = subject.split(/\s+/).filter((w) => w.length > 0);
+  while (words.length > 0 && PROSE_SUBJECT_FILLER.has(words[words.length - 1]!.toLowerCase())) {
+    words.pop();
+  }
+  while (words.length > 0 && ["and", "but", "the", "a", "an"].includes(words[0]!.toLowerCase())) {
+    words.shift();
+  }
+  subject = words.join(" ");
+  if (subject.length === 0 || subject.length > 80 || words.length > 8) return null;
+  // A dash in the candidate means this is the dash-delimited form, which
+  // the dash extractor already owns; prose parsing must not invent a
+  // second, garbled subject for it.
+  if (/[—\-–]/.test(subject) || !/[A-Za-z]/.test(subject)) return null;
+  return subject;
+}
+
+function extractProseConsentEntries(text: string): ConsentEntry[] {
+  const entries: ConsentEntry[] = [];
+  const segmentRe = /[^.;\n]+/g;
+  let seg: RegExpExecArray | null;
+  while ((seg = segmentRe.exec(text)) !== null) {
+    const segment = seg[0];
+    if (!/\bconsent(?:ed|s)?\b/i.test(segment)) continue;
+
+    // Disposition: negations and refusals first, so "did not grant
+    // consent" is a denial and never a grant.
+    let disposition: "granted" | "denied" | null = null;
+    let disp: RegExpExecArray | null = null;
+    if ((disp = PROSE_NEGATED_GRANT_RE.exec(segment)) !== null) disposition = "denied";
+    else if ((disp = PROSE_REFUSAL_RE.exec(segment)) !== null) disposition = "denied";
+    else if ((disp = PROSE_GRANT_RE.exec(segment)) !== null) disposition = "granted";
+    if (disposition === null || disp === null) continue;
+
+    const media = PROSE_MEDIA_RE.exec(segment);
+    if (media === null) continue;
+    const mediaType: "photo" | "video" = /^(?:photo|picture)/i.test(media[1]!)
+      ? "photo"
+      : "video";
+
+    // Subject: passive "… was granted by <subject>" takes the name after
+    // "by"; the active form takes the clause before the disposition.
+    let subject: string | null = null;
+    const by = /\bby\s+([A-Z][A-Za-z’'.-]*(?:\s+(?:[A-Z][A-Za-z’'.-]*|de|van|von)){0,3})/.exec(
+      segment,
+    );
+    if (by !== null && by.index > disp.index) {
+      subject = by[1]!.trim().replace(/[’']s$/i, "");
+    } else {
+      subject = proseSubjectFromPrefix(segment.slice(0, disp.index));
+    }
+    if (subject === null) continue;
+
+    const leading = segment.length - segment.trimStart().length;
+    entries.push({
+      start: seg.index + leading,
+      end: seg.index + segment.trimEnd().length,
+      dispositionStart: seg.index + disp.index,
+      dispositionEnd: seg.index + disp.index + disp[0].length,
       subject,
       mediaType,
       disposition,

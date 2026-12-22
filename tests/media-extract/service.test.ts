@@ -662,3 +662,136 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 });
+
+describe("media.extract.v1 service: prose consent statements (P2 regression, review 6450727410)", () => {
+  it("accepts explicit consent stated in ordinary prose, quoted in full", async () => {
+    const text = "Media record. Elena Ruiz explicitly granted consent for photos.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_status", "Elena Ruiz explicitly granted consent for photos.", {
+          value: "granted",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("granted");
+    }
+  });
+
+  it("accepts a prose grant with subject and media-type claims together", async () => {
+    const text = "Media record. Elena Ruiz explicitly granted consent for photos.";
+    const quote = "Elena Ruiz explicitly granted consent for photos.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c8", "consent_subject_name", quote, { value: "Elena Ruiz" }),
+        claim("c9", "consent_media_type", quote, { value: "photo" }),
+        claim("c10", "consent_status", quote, { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims.map((c) => [c.field, c.value])).toEqual([
+        ["consent_subject_name", "Elena Ruiz"],
+        ["consent_media_type", "photo"],
+        ["consent_status", "granted"],
+      ]);
+    }
+  });
+
+  it("rejects a prose grant attributed to the wrong subject", async () => {
+    const text = "Media record. Elena Ruiz explicitly granted consent for photos.";
+    const quote = "Elena Ruiz explicitly granted consent for photos.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c8", "consent_subject_name", quote, { value: "Marcus Lee" }),
+        claim("c10", "consent_status", quote, { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a prose denial (declined consent) as denied", async () => {
+    const text = "Media record. Elena Ruiz declined consent for videos.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "Elena Ruiz declined consent for videos.", { value: "denied" })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("denied");
+    }
+  });
+
+  it("rejects a prose denial (declined consent) quoted as a grant", async () => {
+    const text = "Media record. Elena Ruiz declined consent for videos.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "Elena Ruiz declined consent for videos.", { value: "granted" })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts 'did not grant consent' as denied", async () => {
+    const text = "Media record. Elena Ruiz did not grant consent for photos.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_status", "Elena Ruiz did not grant consent for photos.", { value: "denied" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("denied");
+    }
+  });
+
+  it("rejects 'did not grant consent' quoted as a grant", async () => {
+    const text = "Media record. Elena Ruiz did not grant consent for photos.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_status", "Elena Ruiz did not grant consent for photos.", { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+});
