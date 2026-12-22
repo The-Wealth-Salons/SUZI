@@ -1195,6 +1195,22 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("rejects a claimed name that spans two parties across a label (review 6453217761)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [
+        claim("c1", "seller_name", "Blue Market, Customer: Mug Club", { evidence: [ref(text)] }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("binds each name occurrence to its governing party label on all paths (review 6453112323)", async () => {
     // Numeric-bearing name under the other party's label.
     const t1 = "Customer: Studio 54";

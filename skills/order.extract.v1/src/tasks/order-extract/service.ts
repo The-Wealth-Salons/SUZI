@@ -733,10 +733,20 @@ function partyOccurrenceOk(
   field: string,
   tokens: string[],
   runStart: number,
+  runLength = 1,
 ): boolean {
   if (!PARTY_FIELDS.has(field)) return true;
   const governing = partyGoverningField(tokens, runStart);
-  return governing === undefined || governing === field;
+  if (governing !== undefined && governing !== field) return false;
+  // The run itself may not CROSS another party's label (review
+  // 6453217761): "Blue Market, Customer: Mug Club" claimed as one
+  // seller name starts under the Seller label but consumes the
+  // customer's name across the Customer label inside the run.
+  for (let k = runStart; k < runStart + runLength && k < tokens.length; k++) {
+    const inner = PARTY_FIELD_FOR_LABEL.get(tokens[k]!);
+    if (inner !== undefined && inner !== field) return false;
+  }
+  return true;
 }
 
 // Numeric-token matcher at module scope (review 6452920905): the
@@ -1034,7 +1044,7 @@ function claimValueSupportedByEvidence(
               }
               if (!run) continue;
               if (start > 0 && isNegatedAt(segment, start)) continue;
-              if (!partyOccurrenceOk(field, segment, start)) continue;
+              if (!partyOccurrenceOk(field, segment, start, valueWords.length)) continue;
               occurrenceOk = true;
               break;
             }
@@ -1152,7 +1162,7 @@ function claimValueSupportedByEvidence(
           if (
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
-            partyOccurrenceOk(field, seg, verbatimAt)
+            partyOccurrenceOk(field, seg, verbatimAt, valueTokens.length)
           ) {
             jointOk = true;
             break;
@@ -1191,7 +1201,7 @@ function claimValueSupportedByEvidence(
           }
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
-          if (!partyOccurrenceOk(field, segment, start)) continue;
+          if (!partyOccurrenceOk(field, segment, start, valueTokens.length)) continue;
           jointOk = true;
           break;
         }
