@@ -581,7 +581,7 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
   if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
     return true;
   }
-  if (/\b(?:is|are)\s+(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+  if (/\b(?:is|are)\s+(?:[a-z]+ly\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
   // A participle counts as the clause's completed event only when
