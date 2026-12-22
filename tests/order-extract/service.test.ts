@@ -1529,6 +1529,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("binds a contact claim to its own party's labeled contact (review 6454767662)", async () => {
+    const text = "Seller contact: seller@example.com; Customer contact: buyer@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const swapped = orderOutput({
+      claims: [claim("c1", "customer_contact", "seller@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, swapped);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "customer_contact", "buyer@example.com", { evidence: [ref("buyer@example.com")] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
   it("keeps contact punctuation faithful (review 6453707597)", async () => {
     const text = "Contact: maria@example.com";
     const input = orderInput({

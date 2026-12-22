@@ -1239,6 +1239,17 @@ function evaluateValueSupport(
     // contact ("ann@example.com" inside "joann@example.com") is a
     // DIFFERENT contact — the match must not be flanked by
     // contact-continuation characters.
+    // Party binding for contacts (review 6454767662): a contact
+    // stated under the OTHER party's label ("Seller contact:
+    // seller@example.com") is not the claimed party's contact,
+    // however exactly it matches. The occurrence's governing label
+    // is resolved in its own statement segment.
+    const contactPartyField =
+      field === "customer_contact"
+        ? "customer_name"
+        : field === "seller_contact"
+          ? "seller_name"
+          : undefined;
     const occursBounded = (haystack: string): boolean => {
       const text = haystack.toLowerCase();
       let from = 0;
@@ -1247,7 +1258,27 @@ function evaluateValueSupport(
         if (at < 0) return false;
         const before = at > 0 ? text[at - 1]! : "";
         const after = at + needle.length < text.length ? text[at + needle.length]! : "";
-        if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) return true;
+        if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) {
+          if (contactPartyField === undefined) return true;
+          const tokenIndex = normalizeForValueSupport(haystack.slice(0, at)).length;
+          let segStart = 0;
+          let ok = false;
+          for (const seg of abbreviationMergedSegmentsWithLabels(haystack)) {
+            if (tokenIndex < segStart + seg.tokens.length) {
+              const local = tokenIndex - segStart;
+              let governing: string | undefined;
+              for (const li of seg.labelIndices) {
+                if (li < local) {
+                  governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                }
+              }
+              ok = governing === undefined || governing === contactPartyField;
+              break;
+            }
+            segStart += seg.tokens.length;
+          }
+          if (ok) return true;
+        }
         from = at + 1;
       }
     };
