@@ -1170,6 +1170,32 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Hypothetical NEGATED clauses record no denial (review 6451920007),
+  // and obligation/inference auxiliaries record no grant: "should have
+  // consented" is an unmet expectation, "must have granted" an
+  // inference.
+  for (const [label, sentence] of [
+    ["may not have granted", "Elena Ruiz may not have granted consent for photos."],
+    ["should have consented", "Elena Ruiz should have consented to photos."],
+    ["must have granted", "Elena Ruiz must have granted consent for photos."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the hypothetical/obligation sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   it("still accepts the negated passive as a denial ('was not granted')", async () => {
     const sentence = "Consent for photos was not granted by Elena Ruiz.";
     const text = `Media record. ${sentence}`;

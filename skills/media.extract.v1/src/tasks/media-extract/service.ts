@@ -783,12 +783,32 @@ const PROSE_TRANSITIVE_REFUSAL_WORDS = new Set([
 // refusal regexes); the negated span matcher has its own polarity
 // logic, where "cannot consent" is a recorded inability.
 const PROSE_MODAL_TOKENS = new Set([
-  "may", "might", "would", "could", "will", "shall",
+  "may", "might", "would", "could", "will", "shall", "should", "must",
 ]);
 
 function modalGovernsVerb(segment: string, verbIndex: number): boolean {
   return proseTokens(segment).some(
     (token) => token.start < verbIndex && PROSE_MODAL_TOKENS.has(token.word),
+  );
+}
+
+// Hypothetical/conditional modals only — the subset that voids even a
+// NEGATED disposition (review 6451920007): "may not have granted
+// consent" states uncertainty, not a recorded denial. Flat future
+// negation ("will not grant") is a stated refusal stance and is not in
+// this set; "cannot" is a single recorded-inability token, never a
+// modal + cue pair.
+const PROSE_HYPOTHETICAL_MODAL_TOKENS = new Set([
+  "may", "might", "would", "could",
+]);
+
+function hypotheticalModalInSpan(
+  segment: string,
+  spanEnd: number,
+): boolean {
+  return proseTokens(segment).some(
+    (token) =>
+      token.start < spanEnd && PROSE_HYPOTHETICAL_MODAL_TOKENS.has(token.word),
   );
 }
 
@@ -950,7 +970,15 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     // entry before any matcher can bind its negation cue to the noun
     // "consent" and certify a denial that was never stated.
     if (negatedRefusalPresent(segment)) continue;
-    const negated = negatedConsentVerbSpan(segment);
+    const rawNegated = negatedConsentVerbSpan(segment);
+    // A hypothetical modal governing the negated clause voids the
+    // denial too (review 6451920007): "may not have granted consent"
+    // is uncertainty. Voiding falls through to the positive matchers,
+    // where the now-unbound negation cue fails the segment closed.
+    const negated =
+      rawNegated !== null && hypotheticalModalInSpan(segment, rawNegated.end)
+        ? null
+        : rawNegated;
     if (negated !== null) {
       disposition = "denied";
       disp = { index: negated.start, length: negated.end - negated.start };
