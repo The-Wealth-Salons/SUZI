@@ -1195,6 +1195,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("scopes existence negation to the matched amount's own statement (review 6454693415)", async () => {
+    for (const text of [
+      "Subtotal is not provided; Corrected subtotal: $60.00",
+      "Subtotal is not provided. Corrected subtotal: $60.00",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("rejects a claim for a concept the statement explicitly negates (review 6454593946)", async () => {
     for (const text of [
       "Subtotal is not yet provided, amount due: $60.00",

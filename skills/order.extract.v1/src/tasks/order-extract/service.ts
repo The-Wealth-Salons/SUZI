@@ -1593,19 +1593,27 @@ function evaluateValueSupport(
     }
 
     const quoteNumericSeqs: { tokens: string[]; fullSeq: string[]; fullIndices: number[] }[] = [];
-    for (const qt of quoteTokenSeqs) {
-      const qn: string[] = [];
-      const indices: number[] = [];
-      for (let i = 0; i < qt.length; i++) {
-        if (numericRE.test(qt[i]!)) {
-          qn.push(qt[i]!);
-          indices.push(i);
+    const quoteTextsForSeqs: string[] = [];
+    {
+      let seqIdx = 0;
+      for (const ref of supportEvidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        const qt = quoteTokenSeqs[seqIdx++]!;
+        const qn: string[] = [];
+        const indices: number[] = [];
+        for (let i = 0; i < qt.length; i++) {
+          if (numericRE.test(qt[i]!)) {
+            qn.push(qt[i]!);
+            indices.push(i);
+          }
         }
+        quoteNumericSeqs.push({ tokens: qn, fullSeq: qt, fullIndices: indices });
+        quoteTextsForSeqs.push(ref.quote);
       }
-      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt, fullIndices: indices });
     }
     let subseqOk = false;
-    for (const qn of quoteNumericSeqs) {
+    for (let qnIdx = 0; qnIdx < quoteNumericSeqs.length && !subseqOk; qnIdx++) {
+      const qn = quoteNumericSeqs[qnIdx]!;
       // Try successive starting positions (review 6452182390): a
       // greedy first-occurrence match governed by ANOTHER field's
       // label must not end the search — a later occurrence of the
@@ -1644,10 +1652,27 @@ function evaluateValueSupport(
           if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex >= 0) {
             // An explicitly ABSENT concept rejects its own field
             // outright (review 6454593946), whatever label (or
-            // lack of one) governs the amount.
-            if (statementNegatesField(qn.fullSeq, field)) {
-              startQi = firstQi; // for-loop increment moves past it
-              continue;
+            // lack of one) governs the amount — scoped to the
+            // STATEMENT containing the matched occurrence (review
+            // 6454693415): an earlier statement's absent subtotal
+            // must not veto a later statement's stated one
+            // ("Subtotal is not provided; Corrected subtotal:
+            // $60.00").
+            {
+              const quoteText = quoteTextsForSeqs[qnIdx] ?? "";
+              let segStart = 0;
+              let containing: string[] = qn.fullSeq;
+              for (const seg of abbreviationMergedSegments(quoteText)) {
+                if (lastMatchedFullIndex < segStart + seg.length) {
+                  containing = seg;
+                  break;
+                }
+                segStart += seg.length;
+              }
+              if (statementNegatesField(containing, field)) {
+                startQi = firstQi; // for-loop increment moves past it
+                continue;
+              }
             }
             const labelField =
               monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex) ??
