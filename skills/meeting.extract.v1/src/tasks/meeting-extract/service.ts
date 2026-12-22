@@ -646,18 +646,19 @@ function assignmentMatches(
         "most", "more", "less", "least", "much", "far", "so",
         "indeed",
       ]);
-      for (const w of tailWords) {
+      for (let wi = 0; wi < tailWords.length; wi++) {
+        const w = tailWords[wi]!;
         if (/^(?:not|never)$/.test(w)) {
           negated = true;
           break;
         }
         // The scan runs over the adverb prefix only (review
         // 6456463517): the first non-adverb word is the main verb
-        // or its object — polarity is decided by then.
-        if (w === "in") {
-          // "in fact" is one adverbial phrase (review 6456980847).
-          const nextW = tailWords[tailWords.indexOf(w) + 1];
-          if (nextW === "fact") continue;
+        // or its object — polarity is decided by then. The phrase
+        // "in fact" is consumed as BOTH tokens (review 6457181862).
+        if (w === "in" && tailWords[wi + 1] === "fact") {
+          wi++;
+          continue;
         }
         if (!/(?:ly)$/.test(w) && !NON_LY_ADVERBS.has(w)) break;
       }
@@ -1033,8 +1034,12 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   for (let ti = 0; ti < nextTokens.length; ti++) {
     const t = nextTokens[ti]!;
     if (/^(?:not|never)$/.test(t)) return false;
-    // "in fact" is one adverbial phrase (review 6456980847).
-    if (t === "in" && nextTokens[ti + 1] === "fact") continue;
+    // "in fact" is one adverbial phrase — consume BOTH tokens
+    // (review 6457181862).
+    if (t === "in" && nextTokens[ti + 1] === "fact") {
+      ti++;
+      continue;
+    }
     // Stop at the first non-adverb word: it is the main verb
     // ("ensure that volunteers do not ..." — the subordinate
     // clause's negator is not the commitment's).
