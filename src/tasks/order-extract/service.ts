@@ -1009,19 +1009,13 @@ function claimValueSupportedByEvidence(
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegments(ref.quote);
           for (const segment of segments) {
-            // Party-label binding (review 6453057363): a statement
-            // labeled for the OTHER party ("Customer: Mug Club")
-            // cannot support this party's name claim ("seller_name:
-            // Mug Club"). Unlabeled statements support either party;
-            // a statement labeled for this field supports it.
-            const partyField = PARTY_FIELD_FOR_LABEL.get(segment[0] ?? "");
-            if (
-              PARTY_FIELDS.has(field) &&
-              partyField !== undefined &&
-              partyField !== field
-            ) {
-              continue;
-            }
+            // Party-label binding is PER-OCCURRENCE (reviews
+            // 6453057363, 6453112323, 6453162865): the occurrence
+            // scan below binds each run to its nearest preceding
+            // party label. An opening-label veto here would wrongly
+            // reject the SECOND party's faithful name in a two-party
+            // statement, so there is deliberately no segment-level
+            // veto.
             // Same occurrence enumeration within the segment (review
             // 6452236649): a negated first occurrence does not end
             // the search inside this statement either. Each

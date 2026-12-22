@@ -1236,6 +1236,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       }),
     );
     expect(code(bad2.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful SECOND-party claims pass in both orders (review
+    // 6453162865).
+    const in2c = orderInput({
+      requested_fields: ["customer_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+    });
+    const goodCustomer = await run(
+      in2c,
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Mug Club", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(goodCustomer.result.status).toBe("ok");
+    const t3 = "Customer: Mug Club, Seller: Blue Market.";
+    const in3 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t3 }])],
+    });
+    const goodSeller = await run(
+      in3,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(t3)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(goodSeller.result.status).toBe("ok");
   });
 
   it("binds party names to their labeled statements (review 6453057363)", async () => {
