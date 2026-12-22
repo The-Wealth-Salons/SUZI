@@ -49,6 +49,30 @@ describe("live adapter shim (no network: fetch is injected)", () => {
     expect(String(calls[0]?.[0])).toBe("http://127.0.0.1:11434/v1/chat/completions");
   });
 
+  it("classifies a stop-completed malformed (non-JSON) response as INVALID_JSON, not MODEL_UNAVAILABLE", async () => {
+    const { impl, calls } = fakeFetch(completion("not json"));
+    const adapter = createLiveAdapter({
+      baseUrl: "http://127.0.0.1:11434/v1",
+      model: "free-candidate-model@pinned",
+      fetchImpl: impl,
+    });
+    const result = await createCheckinExtractionService({ adapter }).execute(checkinInput());
+    expect(result).toEqual({ status: "failed", error: { code: "INVALID_JSON" } });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("classifies a stop-completed empty response as INVALID_JSON, not MODEL_UNAVAILABLE", async () => {
+    const { impl, calls } = fakeFetch(completion(""));
+    const adapter = createLiveAdapter({
+      baseUrl: "http://127.0.0.1:11434/v1",
+      model: "free-candidate-model@pinned",
+      fetchImpl: impl,
+    });
+    const result = await createCheckinExtractionService({ adapter }).execute(checkinInput());
+    expect(result).toEqual({ status: "failed", error: { code: "INVALID_JSON" } });
+    expect(calls).toHaveLength(1);
+  });
+
   it("inherits the transport policy: cleartext http to a non-loopback host is rejected at construction", () => {
     const { impl, calls } = fakeFetch(completion("{}"));
     expect(() =>

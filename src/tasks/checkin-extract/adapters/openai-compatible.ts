@@ -497,13 +497,22 @@ export function createOpenAICompatibleAdapter(
         const parsed = parseChatCompletion(body);
         if (parsed.finishReason === "stop") {
           const canonicalSchema = request.response_format.schema;
-          const strictOutput = JSON.parse(parsed.outputText);
-          const normalized = normalizeStrictToCanonical(
-            canonicalSchema,
-            canonicalSchema,
-            strictOutput,
-          );
-          parsed.outputText = JSON.stringify(normalized);
+          try {
+            const strictOutput = JSON.parse(parsed.outputText);
+            const normalized = normalizeStrictToCanonical(
+              canonicalSchema,
+              canonicalSchema,
+              strictOutput,
+            );
+            parsed.outputText = JSON.stringify(normalized);
+          } catch {
+            // Malformed model content is not a transport failure: the model
+            // was available and completed, it just produced output that is
+            // not JSON. Return the original output text untouched so the
+            // service's own JSON parsing stage classifies it as
+            // INVALID_JSON instead of this adapter exception being reported
+            // as MODEL_UNAVAILABLE.
+          }
         }
         completed = true;
         return parsed;
