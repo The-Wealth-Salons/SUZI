@@ -875,24 +875,16 @@ function claimValueSupportedByEvidence(
           jointOk = true;
           break;
         }
-        let wordsOk = true;
-        for (const word of [...new Set(valueWords)]) {
-          let wordOk = false;
-          for (let i = 0; i < segment.length; i++) {
-            if (segment[i] !== word) continue;
-            if (i > 0 && isNegatedAt(segment, i)) continue;
-            wordOk = true;
-            break;
-          }
-          if (!wordOk) {
-            wordsOk = false;
-            break;
-          }
-        }
-        if (wordsOk) {
-          jointOk = true;
-          break;
-        }
+        // Bag membership is NOT a second chance here (review
+        // 6451382743): independently present words plus an ordered
+        // numeric subsequence within one comma-joined segment fabricated
+        // "Mug blue 3 $10 $30" from "Mug red 3 $10 $30, Tote blue 2 $5
+        // $10" (the tote's variant transferred to the mug) and "Blue Mug
+        // 3" from "Seller: Blue Market, Customer: Mug Club 3." (separate
+        // parties joined). Mixed values are supported only by the
+        // complete verbatim token sequence (attempted above) or by the
+        // contiguous word run + ordered numerics within one segment —
+        // i.e. by the same item/fact, never by a bag of its parts.
       }
       if (jointOk) break;
     }

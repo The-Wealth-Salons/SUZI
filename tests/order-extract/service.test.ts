@@ -925,6 +925,40 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a mixed items value whose words are a bag across one comma-joined segment (Mug blue, review 6451382743)", async () => {
+    // Words and numerics were independently present in one segment:
+    // "blue" belongs to the tote, not the mug. Support must come from
+    // the same item — a contiguous word run with its numerics, or the
+    // complete verbatim sequence — never from a bag of parts.
+    const text = "Mug red 3 $10 $30, Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug blue 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a mixed seller_name joining separate parties in one comma-joined segment (Blue Mug 3, review 6451382743)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club 3.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Mug 3", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
