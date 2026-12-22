@@ -1021,6 +1021,32 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Provision of the MEDIA is not a disposition either (review
+  // 6451525174): the object of gave/provided must be consent itself —
+  // "provided photos for a consent review" and "gave photos to the
+  // consent team" state no permission at all, in either polarity.
+  for (const [label, sentence] of [
+    ["provided photos for a consent review", "Elena Ruiz provided photos for a consent review."],
+    ["gave photos to the consent team", "Elena Ruiz gave photos to the consent team."],
+    ["has not provided photos for a consent review", "Elena Ruiz has not provided photos for a consent review."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the media-provision sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   for (const [label, sentence] of [
     ["provided consent directly", "Elena Ruiz provided consent for photos."],
     ["gave consent directly", "Elena Ruiz gave consent for photos."],

@@ -682,27 +682,35 @@ const PROSE_DOCUMENT_OBJECT_TOKENS = new Set([
   "signature", "signatures",
 ]);
 
-// Whether the provision verb at token index `verbIdx` takes a DOCUMENT
-// as its object rather than consent itself: a document noun between the
-// verb and "consent" ("a copy of her consent"), or immediately after
-// "consent" in the compound ("a consent form"). Shared by the negated
-// span matcher and the positive grant matcher (reviews 6451450144 and
-// 6451491663): paperwork provision is not a disposition in either
-// polarity.
-function provisionObjectIsDocument(
+// Whether the provision verb at token index `verbIdx` takes CONSENT
+// ITSELF as its object — the only reading under which provision is a
+// disposition. The object is read off the tokens after the verb,
+// skipping determiners and possessives ("a", "the", "her", …): the
+// first content token must be "consent", and it must not be the head
+// of a document compound ("a consent form") or itself the modifier of
+// a document noun phrase ("a copy of her consent"). Everything else —
+// a document object (reviews 6451450144, 6451491663) or a different
+// object entirely, such as the media ("provided photos for a consent
+// review", "gave photos to the consent team", review 6451525174) —
+// is a paperwork or media fact, not a disposition, in either polarity.
+// Absence of a paperwork noun is NOT proof of a grant; consent must be
+// the actual object.
+const PROSE_OBJECT_SKIP_TOKENS = new Set([
+  "a", "an", "the", "her", "his", "their", "its", "my", "our", "your",
+]);
+
+function provisionObjectIsConsent(
   tokens: ProseToken[],
   verbIdx: number,
 ): boolean {
-  for (let m = verbIdx + 1; m < tokens.length; m++) {
-    if (PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m]!.word)) return true;
-    if (tokens[m]!.word === "consent") {
-      return (
-        tokens[m + 1] !== undefined &&
-        PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m + 1]!.word)
-      );
-    }
-  }
-  return false;
+  let m = verbIdx + 1;
+  while (m < tokens.length && PROSE_OBJECT_SKIP_TOKENS.has(tokens[m]!.word)) m++;
+  if (m >= tokens.length) return false;
+  if (tokens[m]!.word !== "consent") return false;
+  return !(
+    tokens[m + 1] !== undefined &&
+    PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m + 1]!.word)
+  );
 }
 
 // The positive grant verbs that are also provision verbs ("gave",
@@ -718,20 +726,19 @@ function grantIsPaperworkProvision(
   const tokens = proseTokens(segment);
   const verbIdx = tokens.findIndex((t) => t.start === grant.index);
   if (verbIdx < 0) return false;
-  return provisionObjectIsDocument(tokens, verbIdx);
+  return !provisionObjectIsConsent(tokens, verbIdx);
 }
 
 function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
   const tokens = proseTokens(segment);
   for (let i = 0; i < tokens.length; i++) {
     if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
-    // Provision verbs bind only when their object is consent itself.
-    // When a document noun stands between the verb and "consent", the
-    // object is the document ("a consent form", "a copy of her
-    // consent") and the sentence is about paperwork, not disposition.
+    // Provision verbs bind only when their object is consent itself —
+    // not a document ("a consent form", "a copy of her consent") and
+    // not the media ("provided photos for a consent review").
     if (
       PROSE_PROVISION_VERB_FORMS.has(tokens[i]!.word) &&
-      provisionObjectIsDocument(tokens, i)
+      !provisionObjectIsConsent(tokens, i)
     ) {
       continue;
     }
