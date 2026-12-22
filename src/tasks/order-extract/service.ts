@@ -1352,6 +1352,24 @@ function evaluateValueSupport(
       break;
     }
     if (valueNumerics.length === 0) {
+      // A textual monetary value carrying its OWN label binds to
+      // it (review 6455303629): "Shipping: Free" claimed as
+      // total_amount is a shipping fact whatever statement it sits
+      // in — the first monetary label word (or compound) inside
+      // the value itself governs it, mirroring the numeric path's
+      // own-label guard.
+      if (MONETARY_FIELDS.has(field)) {
+        let ownLabel: string | undefined;
+        for (let i = 0; i < valueTokens.length; i++) {
+          const t = valueTokens[i]!;
+          if (t === "total" && valueTokens[i - 1] === "sub") ownLabel = "subtotal";
+          else if (t === "total" && valueTokens[i - 1] === "line") ownLabel = "line_total";
+          else if (t === "price" && valueTokens[i - 1] === "unit") ownLabel = "unit_price";
+          else if (MONETARY_LABEL_WORDS[t] !== undefined) ownLabel = MONETARY_LABEL_WORDS[t];
+          if (ownLabel !== undefined) break;
+        }
+        if (ownLabel !== undefined && ownLabel !== field) return false;
+      }
       // Word-only values (names and other pure-word fields) are supported
       // ONLY as a complete phrase inside ONE statement: the contiguous,
       // non-negated run must occur within a single statement segment of
