@@ -888,6 +888,40 @@ function claimValueSupportedByEvidence(
     if (!jointOk) return false;
   }
 
+  // Word-only items values: the same one-item binding (review
+  // 6451541283). A word-only `items` value ("red Tote") carries no
+  // numerics, so the joint gate above does not run, and the word branch
+  // matches against the whole normalized quote — splicing the variant
+  // of one item line onto the description of another ("Mug red; Tote
+  // blue"). A word-only items value is supported only as one
+  // contiguous, non-negated run of its complete token sequence inside
+  // a single statement segment.
+  if (field === "items" && valueNumerics.length === 0 && valueWords.length > 0) {
+    let runOk = false;
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      for (const segment of statementSegments(ref.quote)) {
+        for (let start = 0; start + valueTokens.length <= segment.length; start++) {
+          if (segment[start] !== valueTokens[0]) continue;
+          let run = true;
+          for (let k = 1; k < valueTokens.length; k++) {
+            if (segment[start + k] !== valueTokens[k]) {
+              run = false;
+              break;
+            }
+          }
+          if (!run) continue;
+          if (start > 0 && isNegatedAt(segment, start)) continue;
+          runOk = true;
+          break;
+        }
+        if (runOk) break;
+      }
+      if (runOk) break;
+    }
+    if (!runOk) return false;
+  }
+
   // Numeric tokens: every numeric from the value must appear verbatim in
   // a quote (including its currency/sign prefix and grouping commas),
   // AND the sequence of the full normalized numeric tokens must be a

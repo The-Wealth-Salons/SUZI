@@ -977,6 +977,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(adapter.calls).toBe(1);
   });
 
+  it("rejects a word-only items value spliced across item lines (red Tote, review 6451541283)", async () => {
+    // The variant of one line joined to the description of another:
+    // neither item states "red Tote". Word-only items values must occur
+    // as one complete run inside a single item line.
+    for (const text of ["Mug red; Tote blue", "Mug red\nTote blue"]) {
+      const input = orderInput({
+        requested_fields: ["items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "items", "red Tote", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
+  it("accepts a faithful word-only items description from one line (review 6451541283)", async () => {
+    const text = "Mug red; Tote blue";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Tote blue", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
