@@ -548,38 +548,138 @@ function checkClaimIntegrity(output: MeetingExtractionOutput): void {
 }
 
 /**
+ * The sentence/utterance segment of `text` that contains the span
+ * [start, end): from just after the previous sentence terminator (or
+ * the start of the block) to just after the next sentence terminator
+ * (or the end of the block). A speaker label at the head of the
+ * sentence ("Sofia Reyes: I will …") lies inside its segment; the
+ * neighbouring utterances in the same block do not.
+ */
+function actionEvidenceSegment(text: string, start: number, end: number): string {
+  const isTerminator = (i: number): boolean =>
+    (text[i] === "." || text[i] === "!" || text[i] === "?" || text[i] === ";") &&
+    (i + 1 >= text.length || /\s/.test(text[i + 1] as string));
+  let segStart = 0;
+  for (let i = start - 1; i >= 0; i--) {
+    if (text[i] === "\n") {
+      segStart = i + 1;
+      break;
+    }
+    if (isTerminator(i)) {
+      segStart = i + 1;
+      break;
+    }
+  }
+  let segEnd = text.length;
+  if (end > start && (text[end - 1] === "." || text[end - 1] === "!" || text[end - 1] === "?")) {
+    segEnd = end;
+  } else {
+    for (let i = end; i < text.length; i++) {
+      if (text[i] === "\n") {
+        segEnd = i;
+        break;
+      }
+      if (isTerminator(i)) {
+        segEnd = i + 1;
+        break;
+      }
+    }
+  }
+  return text.slice(segStart, segEnd);
+}
+
+/**
+ * The speaker label governing the utterance that contains `quoteStart`:
+ * the last "Name:" label that begins a sentence at or before the quote
+ * and whose colon precedes it. A first-person commitment spread over
+ * several sentences of one speaker turn ("Tom Okafor: Hello. I will
+ * contact the bakery.") still attributes to that turn's speaker, while
+ * a later speaker's label supersedes an earlier one. Returns null when
+ * no such label exists.
+ */
+function speakerLabelForQuote(text: string, quoteStart: number): string | null {
+  const labelPattern =
+    /(?:^|[.!?\n]\s*)([A-ZÀ-ÖØ-Þ][\p{L}'’.-]*(?:\s+[A-ZÀ-ÖØ-Þ][\p{L}'’.-]*){0,3})\s*:/gu;
+  let speaker: string | null = null;
+  for (const match of text.matchAll(labelPattern)) {
+    const colon = (match.index ?? 0) + match[0].length - 1;
+    if (colon > quoteStart) break;
+    if (match[1] !== undefined) speaker = match[1];
+  }
+  return speaker;
+}
+
+/**
+ * True when a turn's speaker label identifies `owner`: either it is the
+ * owner exactly, or it is an abbreviated form of the owner (or vice
+ * versa) — a transcript may label a turn with a first name only ("Ben:
+ * I will buy the seeds") for a person the record names in full.
+ */
+function speakerIdentifiesOwner(speaker: string, owner: string): boolean {
+  const speakerTokens = normalizeForMatch(speaker).split(" ").filter(Boolean);
+  const ownerTokens = normalizeForMatch(owner).split(" ").filter(Boolean);
+  if (speakerTokens.length === 0 || ownerTokens.length === 0) return false;
+  const isPrefix = (shorter: string[], longer: string[]): boolean =>
+    shorter.every((token, i) => longer[i] === token);
+  return isPrefix(speakerTokens, ownerTokens) || isPrefix(ownerTokens, speakerTokens);
+}
+
+/**
  * Action-item member evidence (prompt rule 4; CodeRabbit review
- * 6449029605). The output schema cannot link an action item's `owner` or
- * `due_date` to the evidence that states it, so the service enforces the
- * link deterministically: a non-null owner or due date must actually occur
- * in the text of at least one evidence block the claim itself cites. The
- * cited block is the right granularity — a first-person commitment states
- * its owner through the block's speaker label ("Sofia Reyes: I will draft
- * the volunteer schedule by January 20, 2027"), not necessarily inside the
- * quoted task text. A member that appears nowhere in the claim's own cited
- * evidence is an unsupported claim and fails closed like every other
- * integrity violation. Matching reuses the target-label normalization and
- * boundary rules, so punctuation/case differences do not defeat it and a
- * name embedded in a longer word does not satisfy it.
+ * 6449029605; Goose review 6450714498). The output schema cannot link
+ * an action item's `owner` or `due_date` to the evidence that states
+ * it, so the service enforces the link deterministically — and binds
+ * it to the specific action, not to the cited block as a whole. A
+ * block can contain several speakers and several actions, so a name
+ * or date that merely occurs somewhere in the block does not
+ * establish that it belongs to the quoted action: in the bundled
+ * sample's block b4, Sofia Reyes and January 20, 2027 belong to the
+ * schedule action, not to Tom Okafor's bakery action in the same
+ * block. The search is therefore scoped to the sentence/utterance
+ * segment containing each quoted task text. An owner additionally
+ * passes when it is the speaker label of that same utterance — a
+ * first-person commitment states its owner through its speaker
+ * ("Sofia Reyes: I will draft the volunteer schedule by January 20,
+ * 2027"), not necessarily inside the quoted task text — including a
+ * turn whose label heads an earlier sentence of the same turn. A due
+ * date passes only inside the action's own segment. A member whose
+ * association with the quoted action cannot be established fails
+ * closed like every other integrity violation; the model must return
+ * the member as null with its unknown reason instead. Matching reuses
+ * the target-label normalization and boundary rules, so
+ * punctuation/case differences do not defeat it and a name embedded
+ * in a longer word does not satisfy it.
  */
 function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOutput): void {
   for (const claim of output.claims) {
     if (claim.field !== "action_items") continue;
     if (claim.owner == null && claim.due_date == null) continue;
-    const citedTexts: string[] = [];
+    const segments: string[] = [];
+    const speakers: string[] = [];
     for (const ref of claim.evidence) {
       const text = index.get(ref.evidence_id)?.get(ref.block_id);
-      if (text !== undefined) citedTexts.push(normalizeForMatch(text));
+      if (text === undefined) continue;
+      const resolution = resolveQuote(text, ref.quote);
+      if (resolution.kind !== "resolved") continue;
+      segments.push(
+        normalizeForMatch(actionEvidenceSegment(text, resolution.span.start, resolution.span.end)),
+      );
+      const speaker = speakerLabelForQuote(text, resolution.span.start);
+      if (speaker !== null) speakers.push(speaker);
     }
-    const statedInCitedEvidence = (member: string): boolean => {
+    const statedInActionSegment = (member: string): boolean => {
       const needle = normalizeForMatch(member);
       if (needle.length === 0) return false;
-      return citedTexts.some((text) => labelOccursInText(needle, text));
+      return segments.some((segment) => labelOccursInText(needle, segment));
     };
-    if (claim.owner != null && !statedInCitedEvidence(claim.owner)) {
+    if (
+      claim.owner != null &&
+      !statedInActionSegment(claim.owner) &&
+      !speakers.some((speaker) => speakerIdentifiesOwner(speaker, claim.owner as string))
+    ) {
       throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     }
-    if (claim.due_date != null && !statedInCitedEvidence(claim.due_date)) {
+    if (claim.due_date != null && !statedInActionSegment(claim.due_date)) {
       throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     }
   }
