@@ -1101,6 +1101,8 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     for (const [field, value, text] of [
       ["total_amount", "$60.00", "Subtotal (USD): $60.00"],
       ["total_amount", "$6.50", "Shipping (USD): $6.50"],
+      ["total_amount", "$60.00", "Subtotal (MXN): $60.00"],
+      ["total_amount", "$60.00", "Subtotal (INR): $60.00"],
     ] as const) {
       const input = orderInput({
         requested_fields: [field],
@@ -1124,6 +1126,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     });
     const { result } = await run(okInput, okOutput);
     expect(result.status).toBe("ok");
+    // Positive own-field case for an unlisted code (review
+    // 6452535143): shipping under an SEK annotation supports
+    // shipping_amount.
+    const sekText = "Shipping (SEK): $6.50";
+    const sekInput = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: sekText }])],
+    });
+    const sekOutput = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$6.50", { evidence: [ref(sekText)] })],
+      unknown_fields: [],
+    });
+    const sek = await run(sekInput, sekOutput);
+    expect(sek.result.status).toBe("ok");
   });
 
   it("accepts a faithful item line retaining its own negative qualifier (review 6452447017)", async () => {
