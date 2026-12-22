@@ -669,17 +669,11 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
         ]),
       ],
     });
-    const refIn = (block_id: string, text: string, quote: string) => ({
-      evidence_id: "ev1",
-      block_id,
-      quote,
-      span: { start: text.indexOf(quote), end: text.indexOf(quote) + quote.length, unit: "utf16_code_unit" as const },
-    });
     const output = mediaOutput({
       claims: [
-        claim("c1", "consent_subject_name", "Elena Ruiz", { evidence: [refIn("b1", b1, "Elena Ruiz")] }),
-        claim("c2", "consent_media_type", "video", { evidence: [refIn("b1", b1, "video")] }),
-        claim("c3", "consent_status", "granted", { evidence: [refIn("b2", b2, "Marco Silva - photo - granted")] }),
+        claim("c1", "consent_subject_name", "Elena Ruiz", { evidence: [ref("Elena Ruiz", "ev1", "b1")] }),
+        claim("c2", "consent_media_type", "video", { evidence: [ref("video", "ev1", "b1")] }),
+        claim("c3", "consent_status", "granted", { evidence: [ref("Marco Silva - photo - granted", "ev1", "b2")] }),
       ],
       unknown_fields: [],
     });

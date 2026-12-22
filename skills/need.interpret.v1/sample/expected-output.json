@@ -1,0 +1,209 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "need.interpret.v1",
+    "request_id": "example-req-need-0001",
+    "outcome": "interpreted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c1",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "I need help paying rent for my apartment in Springfield",
+            "span": {
+              "start": 0,
+              "end": 55,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "need_summary",
+        "value": "I need help paying rent for my apartment in Springfield"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c2",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "help paying rent",
+            "span": {
+              "start": 7,
+              "end": 23,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "need_category",
+        "value": "help paying rent"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c3",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "my apartment in Springfield",
+            "span": {
+              "start": 28,
+              "end": 55,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "location_constraint",
+        "value": "my apartment in Springfield"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c4",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "before Friday, December 18, 2026",
+            "span": {
+              "start": 56,
+              "end": 88,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "timing_constraint",
+        "value": "before Friday, December 18, 2026"
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c5",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "The rent is $850 and I can pay $300, so I need help with the rest.",
+            "span": {
+              "start": 90,
+              "end": 156,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "cost_constraint",
+        "value": "The rent is $850 and I can pay $300, so I need help with the rest."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c6",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "I need a place I can reach by bus because I do not have a car.",
+            "span": {
+              "start": 157,
+              "end": 219,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "access_constraint",
+        "value": "I need a place I can reach by bus because I do not have a car."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c7",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "I could lose my apartment if I do not pay by Friday.",
+            "span": {
+              "start": 250,
+              "end": 302,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "urgency_signal",
+        "value": "I could lose my apartment if I do not pay by Friday."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c8",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Please contact me by phone in the evening.",
+            "span": {
+              "start": 303,
+              "end": 345,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "contact_preference",
+        "value": "Please contact me by phone in the evening."
+      },
+      {
+        "assertion_kind": "source_statement",
+        "claim_id": "c9",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "I prefer to speak in Spanish if someone is available.",
+            "span": {
+              "start": 346,
+              "end": 399,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "field": "language_preference",
+        "value": "I prefer to speak in Spanish if someone is available."
+      }
+    ],
+    "unknown_fields": [
+      {
+        "field": "quantity_or_scale",
+        "reason": "not_stated"
+      }
+    ],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "need.interpret.v1@1.0.0",
+      "prompt_digest": "77584e5819a501e638f4118d23e16e01fc1fe5c5e564592c4941fa5d9d119914",
+      "input_schema_digest": "74ce1ee265db4c859d53d7cd52cb7892200010f3eddb6f575709ab544a24d66b",
+      "output_schema_digest": "82b83a0ecbd73dcb525c877f1349dd6029430ae8ab2dad8321c29a0fa2643e10",
+      "input_digest": "93a2beff4c4c1b51bbf1fa03377e7518a2fe92078de44c00516003013ad74011",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed",
+        "claim_values": "passed"
+      }
+    }
+  }
+}
