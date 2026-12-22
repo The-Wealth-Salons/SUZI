@@ -705,10 +705,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const spanEnd = rest.search(/\band\s+/i);
       const span = spanEnd >= 0 ? rest.slice(0, spanEnd) : rest;
       // The coordinated task's own deadline may be stated with
-      // by / before / until / due (review 6453247260): "draft the
-      // schedule before February 10, 2027" is a separate task with
-      // its own date, exactly like the by-form.
-      if (!/\b(?:by|before|until|due)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span)) {
+      // by / before / until / due / on (reviews 6453247260,
+      // 6453290863): "draft the schedule before February 10, 2027"
+      // and "draft the schedule on February 10, 2027" are separate
+      // tasks with their own dates, exactly like the by-form.
+      if (!/\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span)) {
         continue;
       }
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
