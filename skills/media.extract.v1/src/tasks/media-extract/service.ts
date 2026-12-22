@@ -1080,11 +1080,17 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       continue;
     }
     // A LEADING unresolved qualification governs the disposition
-    // just as much (review 6452572412): "Pending approval, Elena
-    // Ruiz granted consent for photos" and "Subject to approval,
-    // Elena Ruiz granted consent for photos" record no grant.
+    // just as much (reviews 6452572412, 6452633410): "Pending
+    // approval, Elena Ruiz granted consent for photos", "Subject to
+    // approval, …", "Conditional on approval, …", and "Tentative
+    // consent: Elena Ruiz granted consent …" all record no grant.
+    // The leading check uses the SAME qualifier set as the trailing
+    // guard above it — the two sides are equivalent.
     const proseLeading = segment.slice(0, disp.index);
-    if (/\bpending\b/i.test(proseLeading) || /\bsubject to\b/i.test(proseLeading)) {
+    if (
+      /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(proseLeading) ||
+      /\bsubject to\b/i.test(proseLeading)
+    ) {
       continue;
     }
 
