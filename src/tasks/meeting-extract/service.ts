@@ -1041,13 +1041,27 @@ function expandedNameInEvidence(ownerNeedle: string, index: BlockIndex, speaker:
   if (ownerNeedle.length <= speakerNeedle.length) return true;
   if (!ownerNeedle.startsWith(speakerNeedle)) return true;
   // The owner is longer than the speaker — verify it occurs independently.
+  let occurs = false;
   for (const blockMap of index.values()) {
     for (const text of blockMap.values()) {
       const normalized = normalizeForMatch(text);
-      if (labelOccursInText(ownerNeedle, normalized)) return true;
+      if (labelOccursInText(ownerNeedle, normalized)) occurs = true;
+      // Ambiguity (review 6454929517): another person in the
+      // evidence sharing the speaker's first name makes the
+      // expansion a guess — "Ben" the speaker could be Ben Carter
+      // or Ben Lewis, and occurrence alone cannot say which.
+      for (const m of text.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\b/g)) {
+        const candidate = normalizeForMatch(`${m[1]} ${m[2]}`);
+        if (
+          candidate.startsWith(speakerNeedle + " ") &&
+          candidate !== ownerNeedle
+        ) {
+          return false;
+        }
+      }
     }
   }
-  return false;
+  return occurs;
 }
 
 function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOutput): void {

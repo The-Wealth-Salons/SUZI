@@ -1883,6 +1883,28 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("does not expand an ambiguous first-name speaker to an arbitrary full name (review 6454929517)", async () => {
+    const text = "Attendees: Ben Carter and Ben Lewis. Ben: I will draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("I will draft the schedule")],
+          owner: "Ben Carter",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({
