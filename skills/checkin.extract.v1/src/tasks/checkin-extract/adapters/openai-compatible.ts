@@ -203,7 +203,7 @@ function isSchemaObject(node: unknown): node is Record<string, unknown> {
   return node !== null && typeof node === "object" && !Array.isArray(node);
 }
 
-function inferType(node: Record<string, unknown>): string | undefined {
+function inferType(node: Record<string, unknown>): string | string[] | undefined {
   if ("const" in node) {
     const c = node["const"];
     if (c === null) return "null";
@@ -224,9 +224,19 @@ function inferType(node: Record<string, unknown>): string | undefined {
       }),
     );
     types.delete(undefined);
-    if (types.size === 1) {
-      const t = Array.from(types)[0];
-      if (t !== undefined) return t;
+    if (types.size >= 1) {
+      // A mixed enum (for example [null, "a", "b"]) has no single member
+      // type: emit every member type as an explicit type array, with
+      // "null" last, so strict Structured Outputs endpoints that require
+      // an explicit `type` accept the schema. inferType previously
+      // returned undefined for mixed enums, leaving the submitted schema
+      // with an enum and no type at all.
+      const ordered = Array.from(types).sort((a, b) =>
+        a === "null" ? 1 : b === "null" ? -1 : 0,
+      );
+      const first = ordered[0];
+      if (ordered.length === 1) return first;
+      if (first !== undefined) return ordered as string[];
     }
   }
   return undefined;
@@ -279,13 +289,12 @@ function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): Jso
       ? (type as unknown[]).includes("null")
       : type === "null";
     if (copy["type"] === undefined) {
+      // inferType already includes "null" in the inferred type (as a
+      // single "null" or as the last member of a type array) whenever the
+      // enum contains null, so the inferred value is used as-is.
       const inferred = inferType(copy);
       if (inferred !== undefined) {
-        let nonNullEnum = false;
-        for (const v of copy["enum"] as unknown[]) {
-          if (v !== null) { nonNullEnum = true; break; }
-        }
-        copy["type"] = nonNullEnum ? [inferred, "null"] : "null";
+        copy["type"] = inferred;
       }
     } else if (!hadNullType) {
       copy["type"] = Array.isArray(type)
