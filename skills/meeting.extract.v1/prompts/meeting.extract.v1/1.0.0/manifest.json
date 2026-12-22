@@ -1,0 +1,14 @@
+{
+  "task": "meeting.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "2b80bbbcea0d3630fd484d868e6ce2cd355e9197fd5fc9c411de277f151ab144",
+  "output_schema": "contracts/tasks/meeting.extract.v1/output.schema.json",
+  "renderer": "meeting.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}
