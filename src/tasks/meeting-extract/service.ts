@@ -628,9 +628,6 @@ function assignmentMatches(segment: string): { name: string; start: number }[] {
 
 function clausesForSegment(segment: string): SegmentClause[] {
   const matches = assignmentMatches(segment);
-  if (matches.length === 0) {
-    return [{ start: 0, end: segment.length, text: segment, assignee: null }];
-  }
   const splitStarts: number[] = [0];
   matches.forEach((match, i) => {
     if (i === 0) {
@@ -661,8 +658,22 @@ function clausesForSegment(segment: string): SegmentClause[] {
     const previousAnchor = anchors
       .filter((start) => start < commitmentStart)
       .sort((a, b) => b - a)[0];
-    if (previousAnchor === undefined) continue;
-    if (!/\band$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
+    if (previousAnchor === undefined) {
+      // No earlier anchor: this commitment is the FIRST anchor of the
+      // segment (review 6452450933). With no named assignment at all,
+      // a sentence of two first-person commitments ("I will order
+      // bins by January 20, 2027 and I will draft the schedule by
+      // February 10, 2027") previously returned as one clause, so
+      // either task's date supported the other. The first commitment
+      // anchors the segment (no split — the clause starts at 0) so a
+      // following commitment can split against it.
+      anchors.push(commitmentStart);
+      continue;
+    }
+    // The coordinating tail may carry an ordinary sequencing adverb:
+    // "and then I will …" splits exactly like "and I will …" (review
+    // 6452450933).
+    if (!/\band(?:\s+then)?$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
       continue;
     }
     splitStarts.push(commitmentStart);
