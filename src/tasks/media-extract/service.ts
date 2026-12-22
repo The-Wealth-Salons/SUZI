@@ -682,6 +682,45 @@ const PROSE_DOCUMENT_OBJECT_TOKENS = new Set([
   "signature", "signatures",
 ]);
 
+// Whether the provision verb at token index `verbIdx` takes a DOCUMENT
+// as its object rather than consent itself: a document noun between the
+// verb and "consent" ("a copy of her consent"), or immediately after
+// "consent" in the compound ("a consent form"). Shared by the negated
+// span matcher and the positive grant matcher (reviews 6451450144 and
+// 6451491663): paperwork provision is not a disposition in either
+// polarity.
+function provisionObjectIsDocument(
+  tokens: ProseToken[],
+  verbIdx: number,
+): boolean {
+  for (let m = verbIdx + 1; m < tokens.length; m++) {
+    if (PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m]!.word)) return true;
+    if (tokens[m]!.word === "consent") {
+      return (
+        tokens[m + 1] !== undefined &&
+        PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m + 1]!.word)
+      );
+    }
+  }
+  return false;
+}
+
+// The positive grant verbs that are also provision verbs ("gave",
+// "provided"): granting is a disposition, providing paperwork is not.
+const PROSE_GRANT_PROVISION_WORDS = new Set(["gave", "provided"]);
+
+function grantIsPaperworkProvision(
+  segment: string,
+  grant: RegExpExecArray,
+): boolean {
+  const word = grant[0].toLowerCase();
+  if (!PROSE_GRANT_PROVISION_WORDS.has(word)) return false;
+  const tokens = proseTokens(segment);
+  const verbIdx = tokens.findIndex((t) => t.start === grant.index);
+  if (verbIdx < 0) return false;
+  return provisionObjectIsDocument(tokens, verbIdx);
+}
+
 function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
   const tokens = proseTokens(segment);
   for (let i = 0; i < tokens.length; i++) {
@@ -690,27 +729,11 @@ function negatedConsentVerbSpan(segment: string): { start: number; end: number }
     // When a document noun stands between the verb and "consent", the
     // object is the document ("a consent form", "a copy of her
     // consent") and the sentence is about paperwork, not disposition.
-    if (PROSE_PROVISION_VERB_FORMS.has(tokens[i]!.word)) {
-      let documentObject = false;
-      for (let m = i + 1; m < tokens.length; m++) {
-        if (PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m]!.word)) {
-          documentObject = true;
-          break;
-        }
-        // "consent" itself ends the scan — except that in the compound
-        // "a consent form" the document noun FOLLOWS it, so exactly one
-        // token past "consent" is inspected before stopping.
-        if (tokens[m]!.word === "consent") {
-          if (
-            tokens[m + 1] !== undefined &&
-            PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m + 1]!.word)
-          ) {
-            documentObject = true;
-          }
-          break;
-        }
-      }
-      if (documentObject) continue;
+    if (
+      PROSE_PROVISION_VERB_FORMS.has(tokens[i]!.word) &&
+      provisionObjectIsDocument(tokens, i)
+    ) {
+      continue;
     }
     // The bare stem "consent" is a disposition verb only in its verbal
     // use: the infinitive complement "consent to …" with the stem
@@ -837,7 +860,15 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       disp = { index: negated.start, length: negated.end - negated.start };
     } else {
       const refusal = PROSE_REFUSAL_RE.exec(segment);
-      const grant = PROSE_GRANT_RE.exec(segment);
+      const rawGrant = PROSE_GRANT_RE.exec(segment);
+      // Provision of paperwork is not a grant (review 6451491663):
+      // "provided a consent form" / "gave a copy of her consent" state a
+      // paperwork fact, so the grant match is void when its object is a
+      // document — the same distinction the negated matcher applies.
+      const grant =
+        rawGrant !== null && grantIsPaperworkProvision(segment, rawGrant)
+          ? null
+          : rawGrant;
       if (refusal !== null) {
         disposition = "denied";
         disp = { index: refusal.index, length: refusal[0].length };

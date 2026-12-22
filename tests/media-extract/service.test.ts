@@ -997,6 +997,52 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Paperwork provision is not a GRANT either (review 6451491663):
+  // "provided a consent form" / "gave a copy of her consent" state a
+  // paperwork fact, not a disposition, in the positive polarity too.
+  for (const [label, sentence] of [
+    ["provided a consent form", "Elena Ruiz provided a consent form for photos."],
+    ["gave a copy of her consent", "Elena Ruiz gave a copy of her consent for photos."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the positive paperwork sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
+  for (const [label, sentence] of [
+    ["provided consent directly", "Elena Ruiz provided consent for photos."],
+    ["gave consent directly", "Elena Ruiz gave consent for photos."],
+  ] as const) {
+    it(`still accepts direct provision as a grant (${label})`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      if (result.status === "ok") {
+        expect(result.data.claims[0]?.value).toBe("granted");
+      }
+    });
+  }
+
   it("still accepts the verbal bare stem as a denial ('did not consent to')", async () => {
     const sentence = "Elena Ruiz did not consent to photos.";
     const text = `Media record. ${sentence}`;
