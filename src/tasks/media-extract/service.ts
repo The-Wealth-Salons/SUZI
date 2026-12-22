@@ -615,8 +615,15 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
     // Follow the WHOLE chain (review 6454510777): adverbs and
     // coordinated participles ("a signed and notarized and
     // approved release") chain back to the one governor.
+    // The adverb class the walk skips: -ly adverbs plus the
+    // non--ly adverbs then/now/already/just/fully/still/yet
+    // (review 6455475548: "an already signed release").
+    const isAdverb = (w: string): boolean =>
+      /(?:ly)$/.test(w) ||
+      w === "then" || w === "now" || w === "already" || w === "just" ||
+      w === "fully" || w === "still" || w === "yet";
     for (;;) {
-      while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
+      while (gi >= 0 && isAdverb(beforeWords[gi]!)) gi--;
       if (
         gi >= 0 &&
         (beforeWords[gi] === "and" || beforeWords[gi] === "or") &&
