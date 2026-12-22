@@ -732,7 +732,7 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
   // the raw text for ASCII ":" alone made such labels invisible to
   // the guard while the name still matched.
   const normalized = quote.normalize("NFKC");
-  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)\s*:/gi)) {
+  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)(?:\s+name)?\s*:/gi)) {
     // Count with the SAME tokenizer the segments use
     // (normalizeForValueSupport, review 6453327707): the match
     // tokenizer splits decimals, grouped amounts, and hyphenated

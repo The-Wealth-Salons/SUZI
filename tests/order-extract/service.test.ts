@@ -1195,6 +1195,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("recognizes 'Customer name:' / 'Buyer name:' form labels (review 6453658208)", async () => {
+    for (const text of ["Customer name: Marisol Vega", "Buyer name: Marisol Vega"]) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", "Marisol Vega", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Seller name: Marisol Vega";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Marisol Vega", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("requires the complete value inside the quote itself, not only its block statement (review 6453576092)", async () => {
     const cases: { text: string; field: string; value: string; quote: string }[] = [
       { text: "Mug red 3 $10 $30", field: "items", value: "Mug red 3 $10 $30", quote: "Mug" },
