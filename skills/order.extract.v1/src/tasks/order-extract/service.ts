@@ -1561,6 +1561,25 @@ function evaluateValueSupport(
     // "12 Main Street 99" borrow the 99 from "99 items ordered"
     // across a "; ". The `items` binding below is deliberately
     // unchanged: item claims get no exception in any case.
+    // Monetary binding for mixed values (review 6455813271): the
+    // complete-value run itself must sit under the claimed field's
+    // label — the numeric gate's independent occurrence retry may
+    // not certify a run from a different statement ("Estimated
+    // $60.00" occurs only under Subtotal; the equal total amount
+    // elsewhere never says "Estimated").
+    const monetaryRunOk = (seg: string[], runStart: number): boolean => {
+      if (!MONETARY_FIELDS.has(field)) return true;
+      if (statementNegatesField(seg, field)) return false;
+      let lastNumeric = -1;
+      for (let k = 0; k < valueTokens.length; k++) {
+        if (NUMERIC_TOKEN_RE.test(valueTokens[k]!)) lastNumeric = runStart + k;
+      }
+      if (lastNumeric < 0) return true;
+      const labelField =
+        monetaryLabelForNumeric(seg, lastNumeric) ??
+        monetaryLabelAfterNumeric(seg, lastNumeric);
+      return labelField === undefined || labelField === field;
+    };
     if (field !== "items") {
       for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
@@ -1569,7 +1588,8 @@ function evaluateValueSupport(
           if (
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
-            partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length)
+            partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length) &&
+            monetaryRunOk(seg, verbatimAt)
           ) {
             jointOk = true;
             break;
@@ -1609,6 +1629,7 @@ function evaluateValueSupport(
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
+          if (!monetaryRunOk(segment, start)) continue;
           jointOk = true;
           break;
         }
@@ -1703,7 +1724,12 @@ function evaluateValueSupport(
         quoteTextsForSeqs.push(ref.quote);
       }
     }
-    let subseqOk = false;
+    // Mixed values (words + numerics) are certified by the JOINT
+    // occurrence alone (review 6455813271): the complete run
+    // contains every numeric verbatim, in place, under its own
+    // label — the independent subsequence search may not re-certify
+    // the numerics from a different occurrence.
+    let subseqOk = valueWords.length > 0;
     for (let qnIdx = 0; qnIdx < quoteNumericSeqs.length && !subseqOk; qnIdx++) {
       const qn = quoteNumericSeqs[qnIdx]!;
       // Try successive starting positions (review 6452182390): a

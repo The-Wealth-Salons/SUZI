@@ -1565,6 +1565,32 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("binds a mixed value's numerics to the complete run's own occurrence (review 6455813271)", async () => {
+    const text = "Subtotal: Estimated $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "Estimated $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful total claim still passes.
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("does not let a compound label's head token negate a different field (review 6455693022)", async () => {
     const text = "Sub total is not provided, amount due: $60.00 (total)";
     const input = orderInput({
