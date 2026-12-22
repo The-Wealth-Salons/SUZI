@@ -1,0 +1,1 @@
+Letter one: the Northside Choir requests a cash donation of $900 for new sheet music. Letter two: the Southside Garden Club requests a sponsorship of $1,400 for raised beds. Both letters arrived stapled together in a single envelope with no covering note.
