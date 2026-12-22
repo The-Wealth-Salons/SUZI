@@ -1585,12 +1585,13 @@ function evaluateValueSupport(
             break;
           }
         }
-        if (
-          firstNumeric > 0 &&
-          seg[firstNumeric - 1] === "-" &&
-          !valueTokens[firstNumeric - runStart]!.startsWith("-") &&
-          !valueTokens[firstNumeric - runStart]!.startsWith("$-")
-        ) {
+        const valueFirstNumericIdx = firstNumeric - runStart;
+        const signRetained =
+          valueTokens[valueFirstNumericIdx]!.startsWith("-") ||
+          valueTokens[valueFirstNumericIdx]!.startsWith("$-") ||
+          (valueFirstNumericIdx > 0 &&
+            valueTokens[valueFirstNumericIdx - 1] === "-");
+        if (firstNumeric > 0 && seg[firstNumeric - 1] === "-" && !signRetained) {
           return false;
         }
       }
@@ -1831,11 +1832,19 @@ function evaluateValueSupport(
             {
               const firstValueNumeric = valueNumerics[0]!;
               const firstFullIdx = qn.fullIndices[firstQi]!;
-              if (
-                !firstValueNumeric.startsWith("-") &&
-                !firstValueNumeric.startsWith("$-") &&
-                qn.fullSeq[firstFullIdx - 1] === "-"
-              ) {
+              // A sign RETAINED in the value's own tokens ("-"
+              // as its own token before the first numeric, or
+              // attached) is a faithful signed transcription
+              // (review 6456325470); only an OMITTED sign rejects.
+              const firstNumericValueIdx = valueTokens.findIndex((t) =>
+                NUMERIC_TOKEN_RE.test(t),
+              );
+              const signRetained =
+                firstValueNumeric.startsWith("-") ||
+                firstValueNumeric.startsWith("$-") ||
+                (firstNumericValueIdx > 0 &&
+                  valueTokens[firstNumericValueIdx - 1] === "-");
+              if (!signRetained && qn.fullSeq[firstFullIdx - 1] === "-") {
                 startQi = firstQi; // for-loop increment moves past it
                 continue;
               }

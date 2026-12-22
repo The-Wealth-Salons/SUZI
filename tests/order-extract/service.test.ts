@@ -1565,6 +1565,22 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("keeps faithfully transcribed separated negative amounts (review 6456325470)", async () => {
+    const text = "Total: - $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const value of ["- $60.00", "Total: - $60.00"]) {
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("binds a separated minus to its amount (review 6455970015)", async () => {
     const text = "Total: - $60.00";
     const input = orderInput({
