@@ -43,7 +43,9 @@ function statementNegatesField(tokens: string[], field: string): boolean {
     if (
       tokens[i] === "sub" && tokens[i + 1] === "total" && field === "subtotal"
     ) {
-      labelAt = i;
+      // The compound label spans two tokens (review 6455502292):
+      // the negation scan starts after "total", not after "sub".
+      labelAt = i + 1;
     }
     if (labelAt < 0) continue;
     let j = labelAt + 1;
@@ -58,9 +60,18 @@ function statementNegatesField(tokens: string[], field: string): boolean {
     ) {
       j++;
     }
-    if (tokens[j] !== "not" && tokens[j] !== "never" && tokens[j] !== "no") {
+    // The negator may be a stripped contraction (review
+    // 6455502292): "isn't provided" tokenizes to "isn" + "t" +
+    // "provided" — the stem plus its stray "t" is the negator.
+    const plainNegator =
+      tokens[j] === "not" || tokens[j] === "never" || tokens[j] === "no";
+    const contractionNegator =
+      tokens[j + 1] === "t" &&
+      new Set(["isn", "aren", "wasn", "weren", "hasn", "haven", "didn", "doesn", "couldn", "shouldn", "wouldn", "mustn", "ain"]).has(tokens[j] ?? "");
+    if (!plainNegator && !contractionNegator) {
       continue;
     }
+    if (contractionNegator) j++;
     j++;
     while (
       j < tokens.length &&
