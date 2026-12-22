@@ -1515,7 +1515,8 @@ function evaluateValueSupport(
       // 6455198181): the label guard for textual amounts lives in
       // the segment loop, so a monetary field may not fall through
       // on the quote-level run alone.
-      const segmentRequired = nameLikeField || MONETARY_FIELDS.has(field);
+      const segmentRequired =
+        nameLikeField || MONETARY_FIELDS.has(field) || CONCEPT_GOVERNED_FIELDS.has(field);
       if (segmentRequired && !segmentMatchOk) return false;
       if (!segmentRequired && !wordMatchOk) return false;
     }
