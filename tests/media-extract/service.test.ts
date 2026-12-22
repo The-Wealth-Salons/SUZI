@@ -1198,6 +1198,30 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Conditional clauses record no disposition (review 6452063498):
+  // "If Elena Ruiz consented to photos, the team can publish them"
+  // states a condition, not that she consented.
+  for (const [label, sentence] of [
+    ["conditional grant", "If Elena Ruiz consented to photos, the team can publish them."],
+    ["trailing conditional", "The team can publish the photos if Elena Ruiz granted consent."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the conditional sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   it("still accepts the negated passive as a denial ('was not granted')", async () => {
     const sentence = "Consent for photos was not granted by Elena Ruiz.";
     const text = `Media record. ${sentence}`;

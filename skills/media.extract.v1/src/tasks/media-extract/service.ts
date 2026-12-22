@@ -813,6 +813,17 @@ function hypotheticalModalInSpan(
   );
 }
 
+// A conditional clause records no disposition (review 6452063498):
+// "If Elena Ruiz consented to photos, the team can publish them"
+// states a condition, not that she consented. An "if" token anywhere
+// before the disposition verb — leading or trailing clause — voids
+// the match in both polarities.
+function conditionalGoverns(segment: string, verbIndex: number): boolean {
+  return proseTokens(segment).some(
+    (token) => token.start < verbIndex && token.word === "if",
+  );
+}
+
 function dispositionObjectIsConsent(
   segment: string,
   match: RegExpExecArray,
@@ -974,10 +985,14 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     const rawNegated = negatedConsentVerbSpan(segment);
     // A hypothetical modal governing the negated clause voids the
     // denial too (review 6451920007): "may not have granted consent"
-    // is uncertainty. Voiding falls through to the positive matchers,
-    // where the now-unbound negation cue fails the segment closed.
+    // is uncertainty. A conditional clause voids it the same way
+    // (review 6452063498). Voiding falls through to the positive
+    // matchers, where the now-unbound negation cue fails the segment
+    // closed.
     const negated =
-      rawNegated !== null && hypotheticalModalInSpan(segment, rawNegated.end)
+      rawNegated !== null &&
+      (hypotheticalModalInSpan(segment, rawNegated.end) ||
+        conditionalGoverns(segment, rawNegated.end))
         ? null
         : rawNegated;
     if (negated !== null) {
@@ -993,13 +1008,15 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       const refusal =
         rawRefusal !== null &&
         (!dispositionObjectIsConsent(segment, rawRefusal, PROSE_TRANSITIVE_REFUSAL_WORDS) ||
-          modalGovernsVerb(segment, rawRefusal.index))
+          modalGovernsVerb(segment, rawRefusal.index) ||
+          conditionalGoverns(segment, rawRefusal.index))
           ? null
           : rawRefusal;
       const grant =
         rawGrant !== null &&
         (!dispositionObjectIsConsent(segment, rawGrant, PROSE_TRANSITIVE_GRANT_WORDS) ||
-          modalGovernsVerb(segment, rawGrant.index))
+          modalGovernsVerb(segment, rawGrant.index) ||
+          conditionalGoverns(segment, rawGrant.index))
           ? null
           : rawGrant;
       if (refusal !== null) {
