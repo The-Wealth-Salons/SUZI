@@ -751,6 +751,11 @@ function isNegatedAt(tokens: string[], index: number): boolean {
     ) {
       return true;
     }
+    // Keep the negation in "do not consider it paid" scoped to the status.
+    if (token === "it" && tokens[i - 1] === "consider") {
+      i--;
+      continue;
+    }
     if (!NEGATION_INTERVENING_MODIFIERS.has(token)) return false;
   }
   return false;
@@ -855,10 +860,16 @@ function governingConceptForOccurrence(
   return statementConceptForSegment(tokens);
 }
 
-function conceptOk(field: string, tokens: string[], runStart = 0): boolean {
+function conceptOk(field: string, tokens: string[], runStart: number, runLength: number): boolean {
   if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
   const concept = governingConceptForOccurrence(tokens, runStart);
-  return concept === undefined || concept === field;
+  if (concept !== undefined && concept !== field) return false;
+  // A contiguous quote can still span two differently labeled fields.
+  for (let i = runStart + 1; i < runStart + runLength; i++) {
+    const next = statementConceptForSegment(tokens.slice(i, i + 3));
+    if (next !== undefined && next !== field) return false;
+  }
+  return true;
 }
 
 // Party-name fields and the statement labels that identify them
@@ -1494,7 +1505,7 @@ function evaluateValueSupport(
               if (!run) continue;
               if (start > 0 && isNegatedAt(segment, start)) continue;
               if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
-              if (!conceptOk(field, segment, start)) continue;
+              if (!conceptOk(field, segment, start, valueWords.length)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
@@ -1686,7 +1697,7 @@ function evaluateValueSupport(
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
             partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length) &&
-            conceptOk(field, seg, verbatimAt) &&
+            conceptOk(field, seg, verbatimAt, valueTokens.length) &&
             monetaryRunOk(seg, verbatimAt)
           ) {
             jointOk = true;
@@ -1727,7 +1738,7 @@ function evaluateValueSupport(
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
-          if (!conceptOk(field, segment, start)) continue;
+          if (!conceptOk(field, segment, start, valueTokens.length)) continue;
           if (!monetaryRunOk(segment, start)) continue;
           jointOk = true;
           break;
