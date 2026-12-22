@@ -694,6 +694,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
   // verb phrase carrying its own "by <date>" — and not starting a
   // named or first-person construction (those anchor themselves) —
   // starts a new clause at the verb.
+  const elidedStarts = new Set<number>();
   if (anchors.length > 0) {
     const firstAnchor = Math.min(...anchors);
     for (const coord of segment.matchAll(/\band\s+/gi)) {
@@ -708,14 +709,34 @@ function clausesForSegment(segment: string): SegmentClause[] {
       }
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
+      elidedStarts.add(verbStart);
     }
   }
   const starts = [...new Set(splitStarts)].sort((a, b) => a - b);
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
-    const assignee =
+    let assignee =
       matches.find((match) => match.start >= start && match.start < end)?.name ?? null;
-    return { start, end, text: segment.slice(start, end), assignee };
+    let text = segment.slice(start, end);
+    // An elided-subject clause inherits its governing subject
+    // (review 6453103555): the split separates the DATES, but the
+    // second task still belongs to the subject the segment stated —
+    // a prior named assignment supplies the assignee; a prior
+    // first-person commitment restores the elided "I will" so the
+    // speaker-commitment path can see it.
+    if (elidedStarts.has(start)) {
+      const prior = matches
+        .filter((match) => match.start < start)
+        .sort((a, b) => b.start - a.start)[0];
+      if (prior !== undefined && assignee === null) assignee = prior.name;
+      if (
+        assignee === null &&
+        FIRST_PERSON_COMMITMENT.test(segment.slice(0, start))
+      ) {
+        text = "I will " + text;
+      }
+    }
+    return { start, end, text, assignee };
   });
 }
 
