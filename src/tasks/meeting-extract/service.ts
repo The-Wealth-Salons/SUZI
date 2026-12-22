@@ -61,8 +61,10 @@ const fail = (code: FailureCode): MeetingExtractionResult => ({
 
 /**
  * Fields whose values are single-valued by contract. If the transcript
- * supplies two or more distinct values, the model must return a `conflicts`
- * entry covering every claim for that field (prompt rule 7).
+ * supplies two or more distinct values, the model must return `conflicts`
+ * entries covering every contradictory pair of claims for that field —
+ * one entry naming every claim, or complete pairwise coverage (prompt
+ * rule 7).
  */
 const SCALAR_FIELDS: ReadonlySet<MeetingField> = new Set([
   "meeting_title",
@@ -157,6 +159,7 @@ async function run(
   // 6. Requested-field coverage and claim/conflict integrity.
   checkFieldCoverage(input.requested_fields, output);
   checkClaimIntegrity(output);
+  checkActionItemEvidence(blocks, output);
 
   if (output.outcome === "abstained" && output.abstention_reason === null) {
     return fail("OUTPUT_SCHEMA_INVALID");
@@ -202,11 +205,14 @@ async function run(
   if (!validateResultData(data)) return fail("OUTPUT_SCHEMA_INVALID");
   if (data.outcome === "abstained") {
     // abstention_reason is non-null here: checked before the envelope is built.
-    return { status: "abstained", reason: data.abstention_reason as NonNullable<typeof data.abstention_reason>, data };
+    return {
+      status: "abstained",
+      reason: data.abstention_reason as NonNullable<typeof data.abstention_reason>,
+      data,
+    };
   }
   return { status: "ok", data };
 }
-
 
 /**
  * Governance gate: the three governance roles must stay distinct. The
@@ -403,10 +409,7 @@ type BlockIndex = Map<string, Map<string, string>>;
 function indexBlocks(input: MeetingExtractionInput): BlockIndex {
   const index: BlockIndex = new Map();
   for (const source of input.evidence) {
-    index.set(
-      source.evidence_id,
-      new Map(source.blocks.map((b) => [b.block_id, b.text])),
-    );
+    index.set(source.evidence_id, new Map(source.blocks.map((b) => [b.block_id, b.text])));
   }
   return index;
 }
@@ -441,10 +444,7 @@ function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEviden
   };
 }
 
-function checkFieldCoverage(
-  requested: MeetingField[],
-  output: MeetingExtractionOutput,
-): void {
+function checkFieldCoverage(requested: MeetingField[], output: MeetingExtractionOutput): void {
   const requestedSet = new Set<MeetingField>(requested);
   const claimed = new Set<MeetingField>();
   for (const claim of output.claims) {
@@ -508,9 +508,13 @@ function checkClaimIntegrity(output: MeetingExtractionOutput): void {
   }
 
   // Scalar multiplicity / conflict coverage (prompt rules 3 and 7). A scalar
-  // field with two or more distinct values must have a conflict entry that
-  // names every claim for that field; otherwise the output silently carries
-  // a contradiction the caller is not warned about.
+  // field with two or more distinct values must have conflict coverage for
+  // every contradictory pair of claims; otherwise the output silently
+  // carries a contradiction the caller is not warned about. Coverage may
+  // come from one conflict entry naming every claim for the field, or from
+  // several entries that jointly cover every distinct-value pair (complete
+  // pairwise coverage) — the canonical conflict schema caps each entry at
+  // 20 claim ids, so a single entry cannot always name every claim.
   const scalarClaimsByField = new Map<MeetingField, Map<string, string[]>>();
   for (const claim of output.claims) {
     if (!SCALAR_FIELDS.has(claim.field)) continue;
@@ -522,16 +526,61 @@ function checkClaimIntegrity(output: MeetingExtractionOutput): void {
   }
   for (const [field, byValue] of scalarClaimsByField) {
     if (byValue.size < 2) continue;
-    const expectedIds = new Set<string>();
-    for (const ids of byValue.values()) {
-      for (const id of ids) expectedIds.add(id);
+    const valueById = new Map<string, string>();
+    for (const [value, ids] of byValue) {
+      for (const id of ids) valueById.set(id, value);
     }
-    const covered = output.conflicts.some(
-      (conflict) =>
-        conflict.field === field &&
-        conflict.claim_ids.length === expectedIds.size &&
-        conflict.claim_ids.every((id) => expectedIds.has(id)),
-    );
-    if (!covered) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    const fieldConflicts = output.conflicts.filter((conflict) => conflict.field === field);
+    const pairCovered = (a: string, b: string): boolean =>
+      fieldConflicts.some(
+        (conflict) => conflict.claim_ids.includes(a) && conflict.claim_ids.includes(b),
+      );
+    const ids = [...valueById.keys()];
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = ids[i] as string;
+        const b = ids[j] as string;
+        if (valueById.get(a) === valueById.get(b)) continue;
+        if (!pairCovered(a, b)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+      }
+    }
+  }
+}
+
+/**
+ * Action-item member evidence (prompt rule 4; CodeRabbit review
+ * 6449029605). The output schema cannot link an action item's `owner` or
+ * `due_date` to the evidence that states it, so the service enforces the
+ * link deterministically: a non-null owner or due date must actually occur
+ * in the text of at least one evidence block the claim itself cites. The
+ * cited block is the right granularity — a first-person commitment states
+ * its owner through the block's speaker label ("Sofia Reyes: I will draft
+ * the volunteer schedule by January 20, 2027"), not necessarily inside the
+ * quoted task text. A member that appears nowhere in the claim's own cited
+ * evidence is an unsupported claim and fails closed like every other
+ * integrity violation. Matching reuses the target-label normalization and
+ * boundary rules, so punctuation/case differences do not defeat it and a
+ * name embedded in a longer word does not satisfy it.
+ */
+function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOutput): void {
+  for (const claim of output.claims) {
+    if (claim.field !== "action_items") continue;
+    if (claim.owner == null && claim.due_date == null) continue;
+    const citedTexts: string[] = [];
+    for (const ref of claim.evidence) {
+      const text = index.get(ref.evidence_id)?.get(ref.block_id);
+      if (text !== undefined) citedTexts.push(normalizeForMatch(text));
+    }
+    const statedInCitedEvidence = (member: string): boolean => {
+      const needle = normalizeForMatch(member);
+      if (needle.length === 0) return false;
+      return citedTexts.some((text) => labelOccursInText(needle, text));
+    };
+    if (claim.owner != null && !statedInCitedEvidence(claim.owner)) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    }
+    if (claim.due_date != null && !statedInCitedEvidence(claim.due_date)) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    }
   }
 }

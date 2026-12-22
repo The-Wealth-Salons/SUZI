@@ -113,10 +113,7 @@ export function openAICompatibleConfigFromEnv(
 ): OpenAICompatibleAdapterConfig {
   const baseUrl = env[MODEL_ENV.baseUrl]?.trim();
   const model = env[MODEL_ENV.model]?.trim();
-  const missing = [
-    ...(baseUrl ? [] : [MODEL_ENV.baseUrl]),
-    ...(model ? [] : [MODEL_ENV.model]),
-  ];
+  const missing = [...(baseUrl ? [] : [MODEL_ENV.baseUrl]), ...(model ? [] : [MODEL_ENV.model])];
   if (!baseUrl || !model) {
     throw new ModelConfigurationError(
       `Model is not configured: set ${missing.join(" and ")}. There is no automatic fallback.`,
@@ -264,16 +261,10 @@ function providerStrictClaimSchema(): Record<string, unknown> {
             items: { $ref: "#/$defs/evidenceReference" },
           },
           owner: {
-            anyOf: [
-              { type: "string", minLength: 1, maxLength: 200 },
-              { type: "null" },
-            ],
+            anyOf: [{ type: "string", minLength: 1, maxLength: 200 }, { type: "null" }],
           },
           due_date: {
-            anyOf: [
-              { type: "string", minLength: 1, maxLength: 64 },
-              { type: "null" },
-            ],
+            anyOf: [{ type: "string", minLength: 1, maxLength: 64 }, { type: "null" }],
           },
           owner_unknown_reason: {
             enum: [null, "not_stated", "ambiguous", "unreadable", "target_unclear"],
@@ -408,7 +399,10 @@ function parseChatCompletion(body: unknown): AdapterResponse {
   const refusal = m["refusal"];
   const content = m["content"];
   let finishReason: FinishReason;
-  if ((typeof refusal === "string" && refusal.length > 0) || c["finish_reason"] === "content_filter") {
+  if (
+    (typeof refusal === "string" && refusal.length > 0) ||
+    c["finish_reason"] === "content_filter"
+  ) {
     finishReason = "refusal";
   } else if (c["finish_reason"] === "length") {
     finishReason = "length";
