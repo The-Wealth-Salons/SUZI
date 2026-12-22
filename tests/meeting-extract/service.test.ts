@@ -1605,6 +1605,33 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code((await run(input, scheduleFor("January 20, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("splits first-person tasks coordinated with intervening adverbs ('and also', 'but now') (review 6452602556)", async () => {
+    for (const text of [
+      "Priya Nair: I will order bins by January 20, 2027 and also I will draft the schedule by February 10, 2027.",
+      "Priya Nair: I will order bins by January 20, 2027 but now I will draft the schedule by February 10, 2027.",
+    ]) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const binsFor = (due_date: string) =>
+        meetingOutput({
+          claims: [
+            claim("c1", "action_items", "Order bins", {
+              evidence: [ref("I will order bins")],
+              owner: "Priya Nair",
+              due_date,
+              owner_unknown_reason: null,
+              due_date_unknown_reason: null,
+            }),
+          ],
+          unknown_fields: [],
+        });
+      expect((await run(input, binsFor("January 20, 2027"))).result.status).toBe("ok");
+      expect(code((await run(input, binsFor("February 10, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("keeps single-action due dates behaving as before after clause binding (review 6451702681)", async () => {
     const text = "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027.";
     const input = meetingInput({

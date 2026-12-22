@@ -673,12 +673,13 @@ function clausesForSegment(segment: string): SegmentClause[] {
       anchors.push(commitmentStart);
       continue;
     }
-    // The coordinating tail may carry an ordinary sequencing adverb:
-    // "and then I will …" splits exactly like "and I will …" (review
-    // 6452450933). Contrastive coordination splits the same way
-    // (review 6452517252): "… by January 20, 2027 but I will draft
-    // the schedule by February 10, 2027" is two tasks, not one.
-    if (!/\b(?:and|but)(?:\s+then)?$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
+    // The coordinating tail may carry ordinary sequencing adverbs:
+    // "and then I will …", "and also I will …", "but now I will …"
+    // split exactly like "and I will …" (reviews 6452450933,
+    // 6452517252, 6452602556). Contrastive coordination splits the
+    // same way: "… by January 20, 2027 but I will draft the schedule
+    // by February 10, 2027" is two tasks, not one.
+    if (!/\b(?:and|but)(?:\s+(?:then|also|now|next|finally|additionally|subsequently|afterwards|later))*$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
       continue;
     }
     splitStarts.push(commitmentStart);
