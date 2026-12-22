@@ -552,7 +552,23 @@ function extractConsentEntries(text: string): ConsentEntry[] {
 // countersigned") or any other after-clause is a prerequisite
 // that has not been recorded as satisfied.
 function trailingAfterIsUnfulfilled(trailing: string): boolean {
-  const m = /\bafter\b([^.;]*)/i.exec(trailing);
+  // EVERY after-clause is evaluated independently (review
+  // 6454916865): a completed first prerequisite must not mask an
+  // unresolved second one ("after she signed the release and
+  // after the coordinator approves publication").
+  const starts: number[] = [];
+  for (const m of trailing.matchAll(/\bafter\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : trailing.length;
+    return afterClauseIsUnfulfilled(trailing.slice(start, end));
+  });
+}
+
+function afterClauseIsUnfulfilled(afterClause: string): boolean {
+  const m = /\bafter\b([^.;]*)/i.exec(afterClause);
   if (m === null) return false;
   // Curly apostrophes normalize to straight ones (review
   // 6454209979): records use both, and the contraction list below
