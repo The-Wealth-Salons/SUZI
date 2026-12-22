@@ -735,9 +735,16 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // task whatever verb opens it (review 6453773002): the
       // date-based split the verb gate replaced must keep working
       // for verbs outside the list ("negotiate the contract by
-      // February 10, 2027").
+      // February 10, 2027"). But a deadline alone does not make a
+      // bare noun a task (review 6453823625): "order bins and pens
+      // by January 20, 2027" is one task with an object list — the
+      // span needs at least two words before its deadline marker
+      // to read as a task rather than a listed object.
+      const deadlineMatch =
+        /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.exec(span);
       const ownDeadline =
-        /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span);
+        deadlineMatch !== null &&
+        span.slice(0, deadlineMatch.index).trim().split(/\s+/).filter(Boolean).length >= 2;
       if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
