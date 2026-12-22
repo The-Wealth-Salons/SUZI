@@ -1207,6 +1207,8 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     ["must not have granted", "Elena Ruiz must not have granted consent for photos."],
     ["prose pending approval", "Elena Ruiz granted consent for photos pending approval."],
     ["prose subject to approval", "Elena Ruiz granted consent for photos subject to approval."],
+    ["leading pending approval", "Pending approval, Elena Ruiz granted consent for photos."],
+    ["leading subject to approval", "Subject to approval, Elena Ruiz granted consent for photos."],
   ] as const) {
     for (const value of ["granted", "denied"] as const) {
       it(`rejects the hypothetical/obligation sentence (${label}) quoted as ${value}`, async () => {

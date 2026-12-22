@@ -1079,6 +1079,14 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     ) {
       continue;
     }
+    // A LEADING unresolved qualification governs the disposition
+    // just as much (review 6452572412): "Pending approval, Elena
+    // Ruiz granted consent for photos" and "Subject to approval,
+    // Elena Ruiz granted consent for photos" record no grant.
+    const proseLeading = segment.slice(0, disp.index);
+    if (/\bpending\b/i.test(proseLeading) || /\bsubject to\b/i.test(proseLeading)) {
+      continue;
+    }
 
     const media = PROSE_MEDIA_RE.exec(segment);
     if (media === null) continue;
