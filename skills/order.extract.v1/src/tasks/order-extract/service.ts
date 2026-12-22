@@ -762,44 +762,50 @@ function claimValueSupportedByEvidence(
       break;
     }
     if (!wordMatchOk) {
-      // Fallback: distinct word tokens must at least appear verbatim
-      // in the quote union and pass the negation-adjacency check on any
-      // individual occurrence. This keeps short values and multi-word
-      // values that span different quotes working.
-      for (const word of [...new Set(valueWords)]) {
-        if (word.length >= 3) {
-          if (!allQuoteTokens.has(word)) return false;
-        } else {
-          const collapsedWord = normalizeForContainmentFallback(word);
-          if (collapsedWord.length === 0) continue;
-          let found = false;
-          for (const ref of evidence) {
-            if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-            if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
-              found = true;
-              break;
+      // Fallback (R4): the verbatim-phrase attempt above (the complete
+      // word sequence as one contiguous, non-negated run in a single
+      // quote) has failed. Token membership may then support the value
+      // ONLY when every distinct word token co-occurs within ONE
+      // statement segment of ONE quote, each with a non-negated
+      // occurrence in that segment. Independent membership across the
+      // quote union is NOT support: it fabricated "Blue Mug" from
+      // "Seller: Blue Market. Customer: Mug Club.", joining a word from
+      // one statement with a word from an unrelated statement. Values
+      // whose words are spread across segments or quotes fail here.
+      // Short tokens (< 3 chars) keep the boundary-aware containment
+      // check, scoped to the same single segment's text.
+      let segmentOk = false;
+      for (const ref of evidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        // Segment the raw quote text the same way statementSegments
+        // does, keeping the segment text for short-token containment.
+        const segmentTexts = ref.quote
+          .split(/(?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+/)
+          .filter((part) => normalizeForValueSupport(part).length > 0);
+        for (const segmentText of segmentTexts) {
+          const segment = normalizeForValueSupport(segmentText);
+          let allInSegment = true;
+          for (const word of [...new Set(valueWords)]) {
+            if (word.length >= 3) {
+              let wordOk = false;
+              for (let i = 0; i < segment.length; i++) {
+                if (segment[i] !== word) continue;
+                if (i > 0 && isNegatedAt(segment, i)) continue;
+                wordOk = true;
+                break;
+              }
+              if (!wordOk) { allInSegment = false; break; }
+            } else {
+              const collapsedWord = normalizeForContainmentFallback(word);
+              if (collapsedWord.length === 0) continue;
+              if (!labelOccursInText(collapsedWord, normalizeForContainmentFallback(segmentText))) { allInSegment = false; break; }
             }
           }
-          if (!found) return false;
+          if (allInSegment) { segmentOk = true; break; }
         }
+        if (segmentOk) break;
       }
-      // Negation check: for each word token that matches in a quote, at
-      // least one occurrence must not be negated — where negation is
-      // preserved across intervening modifiers ("not yet paid").
-      for (const word of [...new Set(valueWords)]) {
-        if (word.length < 3) continue;
-        let safeMatch = false;
-        for (const qt of quoteTokenSeqs) {
-          for (let i = 0; i < qt.length; i++) {
-            if (qt[i] !== word) continue;
-            if (i > 0 && isNegatedAt(qt, i)) continue;
-            safeMatch = true;
-            break;
-          }
-          if (safeMatch) break;
-        }
-        if (!safeMatch) return false;
-      }
+      if (!segmentOk) return false;
     }
   }
 
