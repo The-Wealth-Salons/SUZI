@@ -757,12 +757,25 @@ function clausesForSegment(segment: string): SegmentClause[] {
               .split(/\s+/)
               .filter(Boolean)
               .map((w) => w.toLowerCase());
+      // A span whose explicit deadline DIFFERS from every date
+      // stated before the coordination is a separate task whatever
+      // its wording (review 6454073729): "negotiate the contract
+      // by February 10" after a January-dated first task cannot be
+      // that task's object list — an object list shares the first
+      // task's single deadline ("bins and blue pens by January
+      // 20", the same date), it does not introduce a new one.
+      const spanDates = new Set(
+        (span.match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi) ?? []).map(
+          (d) => d.toLowerCase().replace(/\s+/g, " "),
+        ),
+      );
+      const priorText = segment.slice(0, coordIndex).toLowerCase();
+      const introducesNewDate = [...spanDates].some((d) => !priorText.includes(d.split(",")[0]!));
       const ownDeadline =
         deadlineMatch !== null &&
         preWords.length >= 2 &&
-        preWords.some(
-          (w) => ELIDED_TASK_VERBS.has(w) || /(?:ing|ed)$/.test(w),
-        );
+        (preWords.some((w) => ELIDED_TASK_VERBS.has(w) || /(?:ing|ed)$/.test(w)) ||
+          introducesNewDate);
       if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);

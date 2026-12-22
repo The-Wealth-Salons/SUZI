@@ -1724,6 +1724,32 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("splits an unrecognized coordinated task whose deadline differs from the first task's (review 6454073729)", async () => {
+    const text =
+      "Sofia Reyes: I will order bins by January 20, 2027 and negotiate the contract by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (due_date: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref("order bins")],
+            owner: "Sofia Reyes",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("January 20, 2027"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("February 10, 2027"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("splits an elided task with its own deadline whatever verb opens it (review 6453773002)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 and negotiate the contract by February 10, 2027.";
