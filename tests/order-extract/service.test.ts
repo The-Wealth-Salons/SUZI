@@ -1010,6 +1010,30 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a word-only seller_name spliced across statement delimiters (red Tote / Blue Customer, review 6451588642)", async () => {
+    // The whole-quote token stream drops delimiters, so "red Tote" is
+    // contiguous across "Mug red; Tote blue" and "Blue Customer" across
+    // "Seller: Blue; Customer: Mug". Word-only values must form their
+    // phrase inside ONE statement segment.
+    for (const [field, text, value] of [
+      ["seller_name", "Mug red; Tote blue", "red Tote"],
+      ["customer_name", "Mug red; Tote blue", "red Tote"],
+      ["seller_name", "Seller: Blue; Customer: Mug", "Blue Customer"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({

@@ -761,17 +761,33 @@ function claimValueSupportedByEvidence(
       wordMatchOk = true;
       break;
     }
-    if (!wordMatchOk && valueNumerics.length === 0) {
+    if (valueNumerics.length === 0) {
       // Word-only values (names and other pure-word fields) are supported
-      // ONLY as a complete phrase: the contiguous, non-negated run above
-      // or nothing (review 6451315989). Token membership — even scoped to
-      // one punctuation-delimited segment — fabricates values from
-      // separate facts sharing a segment: "Blue Mug" was accepted from
-      // the single segment "Seller: Blue Market, Customer: Mug Club."
-      // because a comma does not split segments, joining the seller's
-      // "Blue" with the customer's "Mug". A name is its phrase; if the
-      // phrase does not occur, the value is not stated.
-      return false;
+      // ONLY as a complete phrase inside ONE statement: the contiguous,
+      // non-negated run must occur within a single statement segment of
+      // a single quote (reviews 6451315989, 6451541283, 6451588642).
+      // Token membership fabricates values from separate facts sharing
+      // a segment ("Blue Mug" from "Seller: Blue Market, Customer: Mug
+      // Club."), and even a contiguous run in the whole-quote token
+      // stream splices across statement delimiters, which tokenization
+      // drops ("red Tote" from "Mug red; Tote blue"; "Blue Customer"
+      // from "Seller: Blue; Customer: Mug"). A name is its phrase,
+      // stated in one statement, or it is not stated.
+      let segmentMatchOk = false;
+      if (wordMatchOk) {
+        for (const ref of evidence) {
+          if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+          for (const segment of statementSegments(ref.quote)) {
+            const matchStart = findContiguousSubsequence(segment, valueWords);
+            if (matchStart < 0) continue;
+            if (matchStart > 0 && isNegatedAt(segment, matchStart)) continue;
+            segmentMatchOk = true;
+            break;
+          }
+          if (segmentMatchOk) break;
+        }
+      }
+      if (!segmentMatchOk) return false;
     }
     if (!wordMatchOk) {
       // Fallback (R4): the verbatim-phrase attempt above (the complete
