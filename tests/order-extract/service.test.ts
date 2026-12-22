@@ -1195,6 +1195,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("keeps contact punctuation faithful (review 6453707597)", async () => {
+    const text = "Contact: maria@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const altered = orderOutput({
+      claims: [claim("c1", "customer_contact", "maria.example@com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, altered);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "customer_contact", "maria@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
   it("recognizes 'Customer name:' / 'Buyer name:' form labels (review 6453658208)", async () => {
     for (const text of ["Customer name: Marisol Vega", "Buyer name: Marisol Vega"]) {
       const input = orderInput({

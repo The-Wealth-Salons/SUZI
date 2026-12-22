@@ -1066,6 +1066,22 @@ function evaluateValueSupport(
   const numericRE = NUMERIC_TOKEN_RE;
   const supportEvidence = evidence;
 
+  // Contact values keep their punctuation (review 6453707597):
+  // token normalization turns "maria@example.com" and
+  // "maria.example@com" into the same token sequence, certifying
+  // an altered contact. A contact-shaped value (an "@" in the
+  // value, or a contact/email field) must occur VERBATIM —
+  // case-insensitively, punctuation intact — inside the evidence
+  // text this leg evaluates.
+  if (value.includes("@") || /contact|email/i.test(field)) {
+    const needle = value.trim().toLowerCase();
+    if (needle.length === 0) return false;
+    return evidence.some((ref) => {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) return false;
+      return ref.quote.toLowerCase().includes(needle);
+    });
+  }
+
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
     // Short content/literal values (e.g. "LA", "東京") are dropped by the
