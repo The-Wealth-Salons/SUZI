@@ -612,12 +612,14 @@ interface SegmentClause {
   assignee: string | null;
 }
 
-function assignmentMatches(segment: string): { name: string; start: number }[] {
+function assignmentMatches(
+  segment: string,
+): { name: string; start: number; negated: boolean }[] {
   const pattern = new RegExp(
     `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+${THIRD_PARTY_ASSIGNMENT}\\s+[\\p{L}]`,
     "gu",
   );
-  const matches: { name: string; start: number }[] = [];
+  const matches: { name: string; start: number; negated: boolean }[] = [];
   for (const match of segment.matchAll(pattern)) {
     if (match[1] !== undefined && match[1] !== "I") {
       // A negated construction assigns nothing (review 6454216541):
@@ -639,8 +641,11 @@ function assignmentMatches(segment: string): { name: string; start: number }[] {
         }
         if (!/(?:ly)$/.test(w)) break;
       }
-      if (negated) continue;
-      matches.push({ name: match[1], start: match.index ?? 0 });
+      // The match is KEPT as a clause boundary (review
+      // 6455152220): a negated task is still a separate task whose
+      // date must not leak into a neighbouring affirmative one —
+      // it is only ineligible to establish ownership.
+      matches.push({ name: match[1], start: match.index ?? 0, negated });
     }
   }
   return matches;
