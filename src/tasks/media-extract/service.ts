@@ -792,14 +792,15 @@ function modalGovernsVerb(segment: string, verbIndex: number): boolean {
   );
 }
 
-// Hypothetical/conditional modals only — the subset that voids even a
-// NEGATED disposition (review 6451920007): "may not have granted
-// consent" states uncertainty, not a recorded denial. Flat future
-// negation ("will not grant") is a stated refusal stance and is not in
-// this set; "cannot" is a single recorded-inability token, never a
-// modal + cue pair.
+// Non-recorded modals — the set that voids even a NEGATED disposition
+// (reviews 6451920007, 6451990510): "may not have granted consent"
+// states uncertainty, "should not have granted" an obligation
+// assessment, "must not have granted" an inference — none records a
+// denial. Flat future negation ("will not grant") is a stated refusal
+// stance and is not in this set; "cannot" is a single
+// recorded-inability token, never a modal + cue pair.
 const PROSE_HYPOTHETICAL_MODAL_TOKENS = new Set([
-  "may", "might", "would", "could",
+  "may", "might", "would", "could", "should", "must",
 ]);
 
 function hypotheticalModalInSpan(
