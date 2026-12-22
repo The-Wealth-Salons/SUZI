@@ -34,7 +34,7 @@ function monetaryLabelAfterNumeric(
   index: number,
 ): string | undefined {
   let inCurrencyAnnotation = false;
-  for (let i = index + 1; i < tokens.length && i <= index + 6; i++) {
+  for (let i = index + 1; i < tokens.length && i <= index + 10; i++) {
     const token = tokens[i]!;
     // Compound concepts first (review 6454008640): the forward
     // scan meets the compound's FIRST word ("line", "unit", "sub")
@@ -53,13 +53,16 @@ function monetaryLabelAfterNumeric(
       inCurrencyAnnotation = true;
       continue;
     }
-    // Whole qualifier sequences (review 6454162978): "United
-    // States dollars", "South African rand" — a qualifier is part
-    // of the annotation when a currency word follows it within a
-    // few tokens before any label word does, however long the
-    // qualifier runs.
+    // Whole qualifier sequences (reviews 6454162978, 6454229717):
+    // "United States dollars", "South African rand", "United
+    // States of America dollars" — a qualifier is part of the
+    // annotation when a currency word follows it before any label
+    // word does, however long the qualifier runs; the lookahead
+    // spans the scan's whole window rather than a fixed few
+    // tokens, so qualifier length cannot silently unlabel the
+    // amount.
     {
-      const ahead = tokens.slice(i, i + 4);
+      const ahead = tokens.slice(i, i + 10);
       const currencyAhead = ahead.findIndex((t) => MONETARY_CURRENCY_WORDS.has(t));
       const labelAhead = ahead.findIndex((t) => MONETARY_LABEL_WORDS[t] !== undefined);
       if (currencyAhead >= 0 && (labelAhead < 0 || currencyAhead < labelAhead)) {
