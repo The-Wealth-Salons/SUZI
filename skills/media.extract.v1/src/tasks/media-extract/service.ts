@@ -568,10 +568,30 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
   if (/\b(?:is|are)\s+(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
-  if (/\b(?:signed|approved|granted|paid|submitted|completed|countersigned|notarized|recorded|filed|issued)\b/i.test(clause)) {
-    return false;
+  // A participle counts as the clause's completed event only when
+  // it is predicative — directly governed by a subject pronoun or
+  // a past/perfect auxiliary (review 6454335602). Preceded by an
+  // article or possessive it is an adjective ("after she receives
+  // the signed release" — the event is the present-tense receipt,
+  // not any signing), and a clause whose only participles are
+  // adjectival records no completed event.
+  const participleRe =
+    /\b(countersigned|notarized|signed|approved|granted|paid|submitted|completed|recorded|filed|issued)\b/gi;
+  let completed = false;
+  for (const pm of clause.matchAll(participleRe)) {
+    const before = clause.slice(0, pm.index).trimEnd();
+    const prevWord = (before.split(/\s+/).pop() ?? "").toLowerCase();
+    if (
+      prevWord === "the" || prevWord === "a" || prevWord === "an" ||
+      prevWord === "this" || prevWord === "that" ||
+      prevWord === "her" || prevWord === "his" || prevWord === "their" ||
+      prevWord === "its"
+    ) {
+      continue;
+    }
+    completed = true;
   }
-  return true;
+  return !completed;
 }
 
 function extractDashConsentEntries(text: string): ConsentEntry[] {

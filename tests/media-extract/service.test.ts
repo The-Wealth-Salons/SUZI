@@ -772,6 +772,8 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Elena Ruiz granted consent for photos after she hasn't signed the release.",
     "Elena Ruiz granted consent for photos after she could have signed the release.",
     "Elena Ruiz granted consent for photos after she should have signed the release.",
+    "Elena Ruiz granted consent for photos after she receives the signed release.",
+    "Consent records: Elena Ruiz — photo — granted after she receives the signed release.",
     "Consent records: Elena Ruiz — photo — granted after she should have signed the release.",
     "Elena Ruiz granted consent for photos after she hasn’t signed the release.",
     "Consent records: Elena Ruiz — photo — granted after she could have signed the release.",
