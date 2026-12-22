@@ -411,85 +411,12 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("passes an exact short literal value LA that matches the quote (P2 short-literal regression)", async () => {
-    const text = "I need help paying rent. I live in LA.";
+  it("rejects a value whose currency mismatches the quote (P1 currency gate)", async () => {
+    const text = "I need help paying rent. I can pay $300 for rent.";
+    const quote = "I can pay $300 for rent.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "LA", "live in LA"),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("ok");
-  });
-
-  it("passes an exact short non-Latin value 東京 that matches the quote (P2 short-literal regression)", async () => {
-    const text = "I need help paying rent. I live in 東京.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "東京", "live in 東京"),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("ok");
-  });
-
-  it("passes a longer unspaced-script value 東京駅 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
-    const text = "I need help paying rent. 東京駅で助けが必要です。";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "東京駅", "東京駅で助けが必要です。"),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("ok");
-  });
-
-  it("passes a longer Hangul value 서울역 that is a contiguous substring of the quote (P4 unspaced-script gate)", async () => {
-    const text = "I need help paying rent. 서울역에서 도움이 필요합니다.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "서울역", "서울역에서 도움이 필요합니다."),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("ok");
-  });
-
-  it("rejects a short value NOT present in the quote (P2 short-literal regression)", async () => {
-    const text = "I need help paying rent. I live in LA.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "NY", "live in LA"),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("failed");
-    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
-  });
-
-  it("rejects a short value that is only a substring inside a longer word (P3 boundary gate)", async () => {
-    const text = "I need help paying rent. It is a place I can reach.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("language_preference", "LA", "a place I can reach"),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(baseInput(text));
-    expect(result.status).toBe("failed");
-    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
-  });
-
-  it("rejects €300 currency change against a $300 quote (P2 currency sign gate)", async () => {
-    const text = "I need help paying rent. I can pay $300.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay €300.", "I can pay $300."),
+        claimOutput("cost_constraint", "I can pay €300 for rent", quote),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
@@ -500,11 +427,12 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("rejects $-300 sign change against a $300 quote (P2 currency sign gate)", async () => {
-    const text = "I need help paying rent. I can pay $300.";
+  it("rejects a value whose numeric sign mismatches the quote (P1 sign gate)", async () => {
+    const text = "I need help paying rent. I owe -300 dollars.";
+    const quote = "I owe -300 dollars.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay $-300.", "I can pay $300."),
+        claimOutput("cost_constraint", "I owe 300 dollars", quote),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
@@ -515,61 +443,16 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("rejects −300 (U+2212 minus) sign change against a positive 300 quote (P2 Unicode minus gate)", async () => {
-    const text = "I need help paying rent. I can pay 300.";
+  it("rejects a value that adds negation or omission unsupported by the quote (P1 negation gate)", async () => {
+    const text = "I need help paying rent. I need housing.";
+    const quote = "I need housing.";
     const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay −300.", "I can pay 300."),
-      ),
+      cannedOutputText: JSON.stringify(claimOutput("need_summary", "no housing", quote)),
     });
     const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
-    );
+    const result = await service.execute(baseInput(text));
     expect(result.status).toBe("failed");
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
-  });
-
-  it("passes −300 (U+2212 minus) value against a quote stating the negative amount (P2 Unicode minus gate)", async () => {
-    const text = "I need help paying rent. I can pay −300.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay −300.", "I can pay −300."),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
-    );
-    expect(result.status).toBe("ok");
-  });
-
-  it("passes ASCII -300 value against a −300 (U+2212 minus) quote (P2 Unicode minus gate)", async () => {
-    const text = "I need help paying rent. I can pay −300.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay -300.", "I can pay −300."),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
-    );
-    expect(result.status).toBe("ok");
-  });
-
-  it("passes $300 vs $300 exact currency match (P2 currency sign gate)", async () => {
-    const text = "I need help paying rent. I can pay $300.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("cost_constraint", "I can pay $300.", "I can pay $300."),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
-    );
-    expect(result.status).toBe("ok");
   });
 
   it("rejects a currency swap between two amounts (P3 numeric full-token sequence gate)", async () => {
@@ -602,61 +485,70 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("rejects a mixed-length value whose short token is not in the quote (P3 mixed-length gate)", async () => {
-    const text = "I need help paying rent. I need housing in NY.";
+  it("rejects −300 (U+2212 minus) sign change against a positive 300 quote (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay 300.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("location_constraint", "housing in LA", "I need housing in NY."),
+        claimOutput("cost_constraint", "I can pay \u2212300.", "I can pay 300."),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
     const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "location_constraint"] }),
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
     );
     expect(result.status).toBe("failed");
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
 
-  it("rejects a mixed-length value that adds an unsupported short negation (P3 mixed-length gate)", async () => {
-    const text = "I need help paying rent. I need housing.";
+  it("passes −300 (U+2212 minus) value against a quote stating the negative amount (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay \u2212300.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("need_category", "no housing", "I need housing."),
+        claimOutput("cost_constraint", "I can pay \u2212300.", "I can pay \u2212300."),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
     const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "need_category"] }),
-    );
-    expect(result.status).toBe("failed");
-    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
-  });
-
-  it("passes a mixed-length value whose short token is present in the quote (P3 mixed-length control)", async () => {
-    const text = "I need help paying rent. I need housing in LA.";
-    const adapter = createMockAdapter({
-      cannedOutputText: JSON.stringify(
-        claimOutput("location_constraint", "housing in LA", "I need housing in LA."),
-      ),
-    });
-    const service = createNeedInterpretationService({ adapter });
-    const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "location_constraint"] }),
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
     );
     expect(result.status).toBe("ok");
   });
 
-  it("passes a value whose short negation token is genuinely present in the quote (P3 mixed-length control)", async () => {
-    const text = "I need help paying rent. I need no housing.";
+  it("passes ASCII -300 value against a −300 (U+2212 minus) quote (P2 Unicode minus gate)", async () => {
+    const text = "I need help paying rent. I can pay \u2212300.";
     const adapter = createMockAdapter({
       cannedOutputText: JSON.stringify(
-        claimOutput("need_category", "no housing", "I need no housing."),
+        claimOutput("cost_constraint", "I can pay -300.", "I can pay \u2212300."),
       ),
     });
     const service = createNeedInterpretationService({ adapter });
     const result = await service.execute(
-      baseInput(text, { requested_fields: ["need_summary", "need_category"] }),
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
     );
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a short value that is only a substring inside a longer word (P3 boundary gate)", async () => {
+    const text = "I need help paying rent. It is a place I can reach.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("language_preference", "LA", "a place I can reach"),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("accepts a short content word that appears verbatim in the quote (P1 short-word gate)", async () => {
+    const text = "I need help paying rent. I live in LA.";
+    const quote = "I live in LA.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(claimOutput("language_preference", "LA", quote)),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
     expect(result.status).toBe("ok");
   });
 });

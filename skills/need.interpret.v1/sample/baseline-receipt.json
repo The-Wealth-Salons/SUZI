@@ -23,7 +23,7 @@
     "command": "npm run typecheck",
     "passed": false,
     "errors": [
-      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '"/sitemap.xml"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
     ]
   },
   "result": {

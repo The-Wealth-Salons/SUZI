@@ -119,6 +119,7 @@
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0",
+    "undici": "7.4.0",
     "vite": "8.4.4",
     "vitest": "4.1.12"
   },

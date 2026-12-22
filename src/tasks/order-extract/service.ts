@@ -344,14 +344,17 @@ function inputCrossChecksPass(input: OrderExtractionInput): boolean {
 /**
  * Text normalization for the target-label match: Unicode compatibility
  * folding, case folding, and collapsing every run of non-alphanumeric
- * characters to one space, so punctuation and whitespace differences
- * between the caller's label and the evidence do not defeat the match.
+ * characters to one space. Combining marks (\p{M}, e.g. Devanagari
+ * vowel signs) are kept, so labels differing only in such marks do
+ * not collapse to the same normalized form. Punctuation and whitespace
+ * differences between the caller's label and the evidence do not
+ * defeat the match.
  */
 function normalizeForMatch(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
