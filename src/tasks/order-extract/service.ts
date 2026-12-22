@@ -923,16 +923,26 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) {
-      // A NEGATED label governs nothing (review 6454408973):
-      // "Subtotal is not provided on this order form …, amount
-      // due: $60.00 (total)" — the subtotal is explicitly absent;
-      // the scan skips it and keeps looking rather than letting it
-      // override the amount's own postfix label.
-      const negated =
-        tokens[i + 1] === "not" || tokens[i + 2] === "not" ||
-        tokens[i + 1] === "never" || tokens[i + 2] === "never" ||
-        tokens[i + 1] === "no" || tokens[i + 2] === "no";
-      if (!negated) return label;
+      // An EXISTENCE-negated label governs nothing (review
+      // 6454408973): "Subtotal is not provided on this order form
+      // …, amount due: $60.00 (total)" — the subtotal is
+      // explicitly absent; the scan skips it and keeps looking.
+      // But negation of a QUALIFIER leaves the label in force
+      // (review 6454467799): "Subtotal is not final: $60.00"
+      // states a (provisional) subtotal, not a total. Existence
+      // negation is a negator immediately followed by a
+      // provision/existence word.
+      const PROVISION_WORDS = new Set([
+        "provided", "stated", "shown", "listed", "given", "available",
+        "included", "present", "specified", "recorded",
+      ]);
+      const negatorAt = [tokens[i + 1], tokens[i + 2]].findIndex(
+        (t) => t === "not" || t === "never" || t === "no",
+      );
+      const existenceNegated =
+        negatorAt >= 0 &&
+        PROVISION_WORDS.has(tokens[i + 1 + negatorAt + 1] ?? "");
+      if (!existenceNegated) return label;
     }
     // Ordinary intervening wording does not erase the governing
     // label (reviews 6452863656, 6454354592): "Subtotal estimate:

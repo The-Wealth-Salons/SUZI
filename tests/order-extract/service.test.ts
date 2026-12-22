@@ -1195,6 +1195,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("keeps a label whose qualifier (not its existence) is negated (review 6454467799)", async () => {
+    const text = "Subtotal is not final: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not let a negated earlier label override the amount's own postfix label (review 6454408973)", async () => {
     const text =
       "Subtotal is not provided on this order form because items were bundled, amount due: $60.00 (total)";
