@@ -688,6 +688,12 @@ const MONETARY_CURRENCY_WORDS = new Set([
   "krona", "yuan", "won", "reals", "real", "rand", "cents", "cent",
 ]);
 
+// Numeric-token matcher at module scope (review 6452920905): the
+// label scan and the claim-support check must share one definition
+// — a copy local to claimValueSupportedByEvidence left the helper
+// referencing an undefined identifier.
+const NUMERIC_TOKEN_RE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
+
 function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
   // Whether the scan is inside a spelled-out currency annotation
   // (the token just skipped, toward the amount, was a currency
@@ -741,7 +747,7 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     // scan continues past unrecognized words for a bounded window,
     // stopping at another amount (a label is never borrowed across
     // one) or at the window's end.
-    if (numericRE.test(token)) return undefined;
+    if (NUMERIC_TOKEN_RE.test(token)) return undefined;
     unrecognizedSkips++;
     if (unrecognizedSkips > 6) return undefined;
   }
@@ -873,7 +879,7 @@ function claimValueSupportedByEvidence(
   blocks: BlockIndex,
   field: string,
 ): boolean {
-  const numericRE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
+  const numericRE = NUMERIC_TOKEN_RE;
 
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
