@@ -769,8 +769,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
           (d) => d.toLowerCase().replace(/\s+/g, " "),
         ),
       );
-      const priorText = segment.slice(0, coordIndex).toLowerCase();
-      const introducesNewDate = [...spanDates].some((d) => !priorText.includes(d.split(",")[0]!));
+      const priorText = segment.slice(0, coordIndex).toLowerCase().replace(/\s+/g, " ");
+      // Novelty compares the FULL date, year included (review
+      // 6454143095): January 20, 2028 is a different deadline from
+      // January 20, 2027.
+      const introducesNewDate = [...spanDates].some((d) => !priorText.includes(d));
       const ownDeadline =
         deadlineMatch !== null &&
         preWords.length >= 2 &&
