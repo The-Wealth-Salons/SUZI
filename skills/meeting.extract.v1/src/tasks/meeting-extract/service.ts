@@ -651,6 +651,10 @@ function assignmentMatches(
           negated = true;
           break;
         }
+        if (w === "no" && tailWords[wi + 1] === "longer") {
+          negated = true;
+          break;
+        }
         // The scan runs over the adverb prefix only (review
         // 6456463517): the first non-adverb word is the main verb
         // or its object — polarity is decided by then. The phrase
@@ -920,13 +924,19 @@ function clausesForSegment(segment: string): SegmentClause[] {
       if (
         /^(?:will|shall|would|can|could|may|might|must)$/.test(clauseWords[0] ?? "")
       ) {
-        for (let wi = 1; wi < clauseWords.length && wi <= 4; wi++) {
+        for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
           if (w === "not" || w === "never") {
             clauseNegated = true;
             break;
           }
+          // "no longer" is a negator phrase (review 6457637154).
+          if (w === "no" && clauseWords[wi + 1] === "longer") {
+            clauseNegated = true;
+            break;
+          }
           if (w === "the" || w === "a" || w === "an") break;
+          if (ELIDED_TASK_VERBS.has(w)) break;
         }
       }
       const firstPersonGoverns =
@@ -1032,6 +1042,7 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   for (let ti = 0; ti < nextTokens.length; ti++) {
     const t = nextTokens[ti]!;
     if (/^(?:not|never)$/.test(t)) return false;
+    if (t === "no" && nextTokens[ti + 1] === "longer") return false;
     // "in fact" is one adverbial phrase — consume BOTH tokens
     // (review 6457181862).
     if (t === "in" && nextTokens[ti + 1] === "fact") {

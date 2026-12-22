@@ -2220,6 +2220,38 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("covers long elided adverb stacks and 'no longer' polarity (review 6457637154)", async () => {
+    const cases: { text: string; quote: string; owner: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and will almost certainly quite definitely still not draft the schedule.",
+        quote: "draft the schedule",
+        owner: "Marcus Bell",
+      },
+      { text: "Priya Nair: Marcus Bell will no longer order bins.", quote: "order bins", owner: "Marcus Bell" },
+      { text: "Marcus Bell: I will no longer order bins.", quote: "order bins", owner: "Marcus Bell" },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({
