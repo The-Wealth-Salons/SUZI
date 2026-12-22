@@ -900,13 +900,16 @@ function claimValueSupportedByEvidence(
       let segmentOk = false;
       for (const ref of evidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-        // Segment the raw quote text the same way statementSegments
-        // does, keeping the segment text for short-token containment.
-        const segmentTexts = ref.quote
-          .split(/(?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+/)
-          .filter((part) => normalizeForValueSupport(part).length > 0);
-        for (const segmentText of segmentTexts) {
-          const segment = normalizeForValueSupport(segmentText);
+        // Abbreviation-aware segments (review 6452360117): the
+        // fallback must not split "St." from "James" either — a
+        // faithful mixed item line ("St. James Mug 3 red $10 $30",
+        // quantity between description words) has all its words in
+        // ONE merged segment. Merged segments never cross a hard
+        // delimiter, so the cross-statement protection is unchanged.
+        // The segment text for short-token containment is the merged
+        // segment's tokens rejoined.
+        for (const segment of abbreviationMergedSegments(ref.quote)) {
+          const segmentText = segment.join(" ");
           let allInSegment = true;
           for (const word of [...new Set(valueWords)]) {
             if (word.length >= 3) {
