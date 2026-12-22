@@ -1565,6 +1565,32 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("binds structured fields to the label governing their occurrence (review 6457437179)", async () => {
+    const text = "Payment method: Cash, Fulfillment method: Pickup";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["fulfillment_method"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "fulfillment_method", "Pickup", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+    const ok2 = await run(
+      orderInput({
+        requested_fields: ["payment_method"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "payment_method", "Cash", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok2.result.status).toBe("ok");
+  });
+
   it("enforces the concept check for word-only structured fields (review 6457221527)", async () => {
     const cases: { text: string; field: string; value: string }[] = [
       { text: "Fulfillment method: Pickup", field: "payment_method", value: "Pickup" },
