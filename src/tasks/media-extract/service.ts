@@ -699,10 +699,36 @@ const PROSE_OBJECT_SKIP_TOKENS = new Set([
   "a", "an", "the", "her", "his", "their", "its", "my", "our", "your",
 ]);
 
+const PROSE_PASSIVE_BRIDGE_TOKENS = new Set([
+  "for", "photo", "photos", "photograph", "photographs", "picture",
+  "pictures", "video", "videos", "filming",
+]);
+
 function provisionObjectIsConsent(
   tokens: ProseToken[],
   verbIdx: number,
 ): boolean {
+  // Passive construction (review 6451611444): "Consent for photos was
+  // granted by Elena Ruiz." — consent is the subject BEFORE the verb,
+  // bridged only by auxiliaries, "for", and media words. Recognize it
+  // without letting an unrelated object pass: any other content token
+  // between the consent subject and the verb breaks the construction.
+  for (let c = verbIdx - 1; c >= 0; c--) {
+    if (tokens[c]!.word !== "consent") continue;
+    let hasAuxiliary = false;
+    let bridged = true;
+    for (let m = c + 1; m < verbIdx; m++) {
+      const w = tokens[m]!.word;
+      if (PROSE_AUXILIARY_TOKENS.has(w)) {
+        hasAuxiliary = true;
+      } else if (!PROSE_PASSIVE_BRIDGE_TOKENS.has(w)) {
+        bridged = false;
+        break;
+      }
+    }
+    if (bridged && hasAuxiliary) return true;
+    break;
+  }
   let m = verbIdx + 1;
   while (m < tokens.length && PROSE_OBJECT_SKIP_TOKENS.has(tokens[m]!.word)) m++;
   if (m >= tokens.length) return false;
@@ -741,15 +767,28 @@ function dispositionObjectIsConsent(
   return provisionObjectIsConsent(tokens, verbIdx);
 }
 
+// The transitive forms inside PROSE_CONSENT_VERB_FORMS: every grant /
+// give / provide / approve conjugation. The consent conjugations are
+// excluded — they are the disposition verb itself.
+const PROSE_TRANSITIVE_NEGATED_FORMS = new Set([
+  "grant", "grants", "granted", "granting",
+  "give", "gives", "gave", "given", "giving",
+  "provide", "provides", "provided", "providing",
+  "approve", "approves", "approved", "approving",
+]);
+
 function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
   const tokens = proseTokens(segment);
   for (let i = 0; i < tokens.length; i++) {
     if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
-    // Provision verbs bind only when their object is consent itself —
-    // not a document ("a consent form", "a copy of her consent") and
-    // not the media ("provided photos for a consent review").
+    // EVERY transitive form — grant, give, provide, approve families —
+    // binds only when consent itself is its object (review 6451611444):
+    // not a document ("a consent form", "a copy of her consent"), not
+    // the media ("provided photos for a consent review"), and not an
+    // unrelated object ("has not approved photos", "has not granted
+    // access"). The consent conjugations are the verb itself.
     if (
-      PROSE_PROVISION_VERB_FORMS.has(tokens[i]!.word) &&
+      PROSE_TRANSITIVE_NEGATED_FORMS.has(tokens[i]!.word) &&
       !provisionObjectIsConsent(tokens, i)
     ) {
       continue;

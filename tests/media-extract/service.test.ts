@@ -1072,6 +1072,55 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // The negated matcher applies the same object requirement to EVERY
+  // transitive form (review 6451611444): "has not approved photos" and
+  // "has not granted access" manufacture no denial.
+  for (const [label, sentence] of [
+    ["has not approved photos", "Elena Ruiz has not approved photos for a consent review."],
+    ["has not granted access", "Elena Ruiz has not granted access to photos for a consent review."],
+  ] as const) {
+    for (const value of ["denied", "granted"] as const) {
+      it(`rejects the negated unrelated-object sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
+  // Passive consent records are explicit dispositions (review
+  // 6451611444): consent is the subject before the verb, bridged by the
+  // auxiliary — "Consent for photos was granted by Elena Ruiz."
+  for (const [label, sentence, value] of [
+    ["passive grant", "Consent for photos was granted by Elena Ruiz.", "granted"],
+    ["passive denial", "Consent for photos was denied by Elena Ruiz.", "denied"],
+  ] as const) {
+    it(`accepts the ${label} quoted as ${value}`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      if (result.status === "ok") {
+        expect(result.data.claims[0]?.value).toBe(value);
+      }
+    });
+  }
+
   for (const [label, sentence] of [
     ["provided consent directly", "Elena Ruiz provided consent for photos."],
     ["gave consent directly", "Elena Ruiz gave consent for photos."],
