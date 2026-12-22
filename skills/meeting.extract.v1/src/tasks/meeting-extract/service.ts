@@ -857,7 +857,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
     let assignee =
-      matches.find((match) => match.start >= start && match.start < end)?.name ?? null;
+      matches.find((match) => !match.negated && match.start >= start && match.start < end)?.name ?? null;
     let text = segment.slice(start, end);
     // An elided-subject clause inherits its NEAREST governing
     // subject (reviews 6453103555, 6453202801): the split separates
@@ -870,7 +870,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
     // earlier named subject.
     if (elidedStarts.has(start)) {
       const priorNamed = matches
-        .filter((match) => match.start < start)
+        .filter((match) => !match.negated && match.start < start)
         .sort((a, b) => b.start - a.start)[0];
       let priorFirstPerson = -1;
       const fpPattern = new RegExp(FIRST_PERSON_COMMITMENT.source, "gi");
@@ -989,7 +989,7 @@ const THIRD_PARTY_ASSIGNMENT =
   "(?:will|shall|is\\s+going\\s+to|has\\s+agreed\\s+to|agreed\\s+to|is\\s+to|plans\\s+to|has\\s+committed\\s+to|committed\\s+to|has\\s+promised\\s+to|promised\\s+to|volunteered\\s+to|is\\s+responsible\\s+for)";
 
 function thirdPartyAssigneeInSegment(segment: string): string | null {
-  return assignmentMatches(segment)[0]?.name ?? null;
+  return assignmentMatches(segment).find((m) => !m.negated)?.name ?? null;
 }
 
 /**
