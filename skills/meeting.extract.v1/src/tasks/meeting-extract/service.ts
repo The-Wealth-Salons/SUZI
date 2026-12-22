@@ -645,6 +645,29 @@ function clausesForSegment(segment: string): SegmentClause[] {
       splitStarts.push(match.start);
     }
   });
+  // A first-person commitment coordinated AFTER a named assignment
+  // ("Marcus Bell will order bins by January 20, 2027 and I will
+  // draft the schedule by February 10, 2027") is likewise its own
+  // clause (review 6452129395): split where a first-person commitment
+  // immediately follows a coordinating "and" that comes after an
+  // earlier assignment anchor (a named assignment, or a first-person
+  // clause already split off), so the following commitment's own
+  // dates and details do not leak into the named assignee's clause —
+  // and the named clause's dates do not leak into the speaker's.
+  const anchors: number[] = matches.map((match) => match.start);
+  const firstPersonPattern = new RegExp(FIRST_PERSON_COMMITMENT.source, "gi");
+  for (const commitment of segment.matchAll(firstPersonPattern)) {
+    const commitmentStart = commitment.index ?? 0;
+    const previousAnchor = anchors
+      .filter((start) => start < commitmentStart)
+      .sort((a, b) => b - a)[0];
+    if (previousAnchor === undefined) continue;
+    if (!/\band$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
+      continue;
+    }
+    splitStarts.push(commitmentStart);
+    anchors.push(commitmentStart);
+  }
   const starts = [...new Set(splitStarts)].sort((a, b) => a - b);
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
@@ -859,8 +882,13 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     // "Marcus Bell will order bins by January 20, 2027 and Sofia
     // Reyes will draft the schedule by February 10, 2027", the
     // February date belongs to Sofia's clause and must not satisfy
-    // Marcus's action. Single-clause / single-assignment evidence
-    // behaves exactly as before: the whole segment is searched.
+    // Marcus's action. The same binding covers a coordinated
+    // first-person commitment in either order (review 6452129395):
+    // in "Marcus Bell will order bins by January 20, 2027 and I will
+    // draft the schedule by February 10, 2027", the February date
+    // belongs to the speaker's own clause. Single-clause /
+    // single-assignment evidence behaves exactly as before: the
+    // whole segment is searched.
     const statedInSupportingClauses = (member: string): boolean => {
       const needle = normalizeForMatch(member);
       if (needle.length === 0) return false;

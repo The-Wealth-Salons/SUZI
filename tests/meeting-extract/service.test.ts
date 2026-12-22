@@ -1396,6 +1396,58 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("binds the due date when a first-person commitment follows the named assignment: Marcus's clause (review 6452129395)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins by January 20, 2027 and I will draft the schedule by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (due_date: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref("Marcus Bell will order bins")],
+            owner: "Marcus Bell",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("January 20, 2027"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("February 10, 2027"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("binds the due date when a first-person commitment follows the named assignment: the speaker's clause (review 6452129395)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins by January 20, 2027 and I will draft the schedule by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (due_date: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref("I will draft the schedule")],
+            owner: "Priya Nair",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("February 10, 2027"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("January 20, 2027"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps single-action due dates behaving as before after clause binding (review 6451702681)", async () => {
     const text = "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027.";
     const input = meetingInput({
