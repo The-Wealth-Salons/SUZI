@@ -1204,6 +1204,7 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
   for (const [label, sentence] of [
     ["conditional grant", "If Elena Ruiz consented to photos, the team can publish them."],
     ["trailing conditional", "The team can publish the photos if Elena Ruiz granted consent."],
+    ["condition after disposition", "Elena Ruiz granted consent for photos if she attended the event."],
   ] as const) {
     for (const value of ["granted", "denied"] as const) {
       it(`rejects the conditional sentence (${label}) quoted as ${value}`, async () => {

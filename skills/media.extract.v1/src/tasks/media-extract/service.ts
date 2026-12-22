@@ -970,6 +970,12 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
   while ((seg = segmentRe.exec(text)) !== null) {
     const segment = seg[0];
     if (!/\bconsent(?:ed|s|ing)?\b/i.test(segment)) continue;
+    // A conditional segment records no disposition at all (reviews
+    // 6452063498, 6452155132): the condition may precede the verb
+    // ("If Elena consented, ...") or follow it ("Elena granted
+    // consent for photos if she attended the event") — either way the
+    // sentence states a condition on consent, not recorded consent.
+    if (proseTokens(segment).some((token) => token.word === "if")) continue;
 
     // Disposition: negations and refusals first, so "did not grant
     // consent" is a denial and never a grant. Negation is the bounded
