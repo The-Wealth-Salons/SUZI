@@ -545,29 +545,22 @@ function claimValueSupportedByEvidence(
       if (!allQuoteTokens.has(numericToken)) return false;
     }
 
-    // Gather the sequence of numeric tokens from each quote.
-    const quoteNumericSeqs: number[][] = [];
+    // Gather the sequence of full normalized numeric tokens (currency/sign
+    // prefix included) from each quote for subsequence checking.
+    const quoteNumericSeqs: string[][] = [];
     for (const ref of evidence) {
       const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
       if (blockText === undefined) continue;
       const qt = normalizeForValueSupport(ref.quote);
-      const qn: number[] = [];
+      const qn: string[] = [];
       for (const t of qt) {
-        if (numericRE.test(t)) {
-          // Strip the optional leading sign and any currency symbol before
-          // comparing numeric sequence, because sign/currency mismatch is
-          // already handled by the verbatim token match above.
-          const numericCore = t.replace(/^(?:[$€£¥])?-?/, "");
-          qn.push(parseFloat(numericCore));
-        }
+        if (numericRE.test(t)) qn.push(t);
       }
       quoteNumericSeqs.push(qn);
     }
-    const vn = valueNumerics.map((t) => parseFloat(t.replace(/^(?:[$€£¥])?-?/, "")));
-    // Check each quote's numeric sequence for subsequence membership.
     const subseqOk = quoteNumericSeqs.some((qn) => {
       let qi = 0;
-      for (const n of vn) {
+      for (const n of valueNumerics) {
         while (qi < qn.length && qn[qi] !== n) qi++;
         if (qi >= qn.length) return false;
         qi++;
@@ -633,20 +626,32 @@ function normalizeForValueSupport(text: string): string[] {
   ]);
   const normalized = text
     .normalize("NFKC")
+    // NFKC does not fold U+2212 MINUS SIGN to ASCII hyphen-minus; without
+    // this fold the punctuation strip below would silently drop the sign,
+    // turning "−300" into the positive token "300".
+    .replace(/\u2212/g, "-")
     .toLowerCase()
-    // Drop hyphens that are NOT a leading sign on a number, while keeping
-    // currency symbols and leading minus signs attached to amounts so that
-    // "$300", "€300", "-300", and "300" remain distinct tokens.
-    .replace(/(?<![\d$€£¥])-(?!\d)/gu, " ")
-    .replace(/[^\p{L}\p{N}\p{M}$€£¥-]+/gu, " ")
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => {
-      if (token.length === 0) return false;
-      if (/^[$€£¥]?-?\d+(?:\.\d+)?(?:dollars?|euros?|cents?)?$/.test(token)) return true;
-      return /^\p{L}[\p{L}\p{M}]*$/u.test(token) && !stopWords.has(token);
-    });
+    .filter((token) => token.length > 0);
 
   return normalized;
 }
