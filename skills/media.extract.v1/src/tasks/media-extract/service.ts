@@ -704,6 +704,16 @@ const PROSE_PASSIVE_BRIDGE_TOKENS = new Set([
   "pictures", "video", "videos", "filming",
 ]);
 
+// Auxiliaries that establish a RECORDED passive disposition — past or
+// present state ("was granted", "is granted", "has been granted").
+// Future, conditional, and possibility modals (will, may, might, would,
+// could, can, shall, should, must) promise or hypothesize consent; they
+// do not record it, and the passive construction fails closed for them
+// (review 6451731409).
+const PROSE_PASSIVE_AUXILIARY_TOKENS = new Set([
+  "was", "were", "is", "are", "been", "has", "have", "had",
+]);
+
 function provisionObjectIsConsent(
   tokens: ProseToken[],
   verbIdx: number,
@@ -719,8 +729,19 @@ function provisionObjectIsConsent(
     let bridged = true;
     for (let m = c + 1; m < verbIdx; m++) {
       const w = tokens[m]!.word;
-      if (PROSE_AUXILIARY_TOKENS.has(w)) {
+      if (PROSE_PASSIVE_AUXILIARY_TOKENS.has(w)) {
         hasAuxiliary = true;
+      } else if (isProseNegationCue(w)) {
+        // Polarity is the caller's decision (the negated span matcher
+        // runs before the positive matchers): a cue in the bridge
+        // ("was not granted") does not change WHAT the object is.
+        continue;
+      } else if (PROSE_AUXILIARY_TOKENS.has(w)) {
+        // A modal or future auxiliary in the bridge ("will be
+        // granted", "may be granted") breaks the recorded-state
+        // construction outright.
+        bridged = false;
+        break;
       } else if (!PROSE_PASSIVE_BRIDGE_TOKENS.has(w)) {
         bridged = false;
         break;

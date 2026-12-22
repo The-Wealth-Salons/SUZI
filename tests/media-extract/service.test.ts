@@ -1121,6 +1121,48 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     });
   }
 
+  // Future / conditional / possibility passives record nothing
+  // (review 6451731409): "will be granted" and "may be granted"
+  // promise or hypothesize consent — they do not establish it.
+  for (const [label, sentence] of [
+    ["will be granted", "Consent for photos will be granted by Elena Ruiz."],
+    ["may be granted", "Consent for photos may be granted by Elena Ruiz."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the modal passive (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
+  it("still accepts the negated passive as a denial ('was not granted')", async () => {
+    const sentence = "Consent for photos was not granted by Elena Ruiz.";
+    const text = `Media record. ${sentence}`;
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", sentence, { value: "denied" })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("denied");
+    }
+  });
+
   for (const [label, sentence] of [
     ["provided consent directly", "Elena Ruiz provided consent for photos."],
     ["gave consent directly", "Elena Ruiz gave consent for photos."],
