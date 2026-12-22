@@ -551,54 +551,13 @@ function extractConsentEntries(text: string): ConsentEntry[] {
 // signed"); a present-passive event ("is notarized", "is
 // countersigned") or any other after-clause is a prerequisite
 // that has not been recorded as satisfied.
-function trailingAfterIsUnfulfilled(trailing: string): boolean {
-  // EVERY after-clause is evaluated independently (review
-  // 6454916865): a completed first prerequisite must not mask an
-  // unresolved second one ("after she signed the release and
-  // after the coordinator approves publication").
-  const starts: number[] = [];
-  for (const m of trailing.matchAll(/\bafter\b/gi)) {
-    starts.push(m.index ?? 0);
-  }
-  if (starts.length === 0) return false;
-  return starts.some((start, i) => {
-    const end = i + 1 < starts.length ? starts[i + 1]! : trailing.length;
-    return afterClauseIsUnfulfilled(trailing.slice(start, end));
-  });
-}
 
-function afterClauseIsUnfulfilled(afterClause: string): boolean {
-  const m = /\bafter\b([^.;]*)/i.exec(afterClause);
-  if (m === null) return false;
-  // Curly apostrophes normalize to straight ones (review
-  // 6454209979): records use both, and the contraction list below
-  // is written with straight quotes.
-  const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
-  // Negation and future/modal marking void completion (review
-  // 6454067000): "after she has not signed" records a NON-event,
-  // and "after she will have signed" a future one — a participle
-  // token alone establishes nothing.
-  if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
-    return true;
-  }
-  if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
-    return true;
-  }
-  // A coordinated PRESENT-tense event sharing the same "after"
-  // is its own unfulfilled prerequisite (review 6455907864):
-  // "after she signed the release and the coordinator approves
-  // publication" — the completed signing does not discharge the
-  // pending approval.
-  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
-    return true;
-  }
-  // A participle counts as the clause's completed event only when
-  // it is predicative — directly governed by a subject pronoun or
-  // a past/perfect auxiliary (review 6454335602). Preceded by an
-  // article or possessive it is an adjective ("after she receives
-  // the signed release" — the event is the present-tense receipt,
-  // not any signing), and a clause whose only participles are
-  // adjectival records no completed event.
+// Whether a clause states a COMPLETED past event via a
+// predicative participle (shared by the after/when prerequisite
+// checks): the participle must be governed by a subject or
+// auxiliary, not by an article, possessive, document noun, or
+// event noun (where it is an adjective on that noun).
+function clauseHasCompletedEvent(clause: string): boolean {
   const PARTICIPLE_WORDS = new Set([
     "countersigned", "notarized", "signed", "approved", "granted", "paid",
     "submitted", "completed", "recorded", "filed", "issued",
@@ -698,7 +657,82 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
     }
     completed = true;
   }
-  return !completed;
+  return completed;
+}
+
+
+// A trailing "when" clause is an unfulfilled prerequisite
+// unless it narrates a completed past event (review 6456205174):
+// enumerating its event verbs never converged ("when the
+// coordinator notarizes the release"). The test mirrors the
+// after-clause logic: negation/modal or a present-passive or a
+// coordinated present-tense event is unfulfilled; a predicative
+// past participle is the only completion evidence.
+function trailingWhenIsUnfulfilled(trailing: string): boolean {
+  const m = /\bwhen\b([^.;]*)/i.exec(trailing);
+  if (m === null) return false;
+  const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
+  if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
+    return true;
+  }
+  if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
+  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
+    return true;
+  }
+  return !clauseHasCompletedEvent(clause);
+}
+
+function trailingAfterIsUnfulfilled(trailing: string): boolean {
+  // EVERY after-clause is evaluated independently (review
+  // 6454916865): a completed first prerequisite must not mask an
+  // unresolved second one ("after she signed the release and
+  // after the coordinator approves publication").
+  const starts: number[] = [];
+  for (const m of trailing.matchAll(/\bafter\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : trailing.length;
+    return afterClauseIsUnfulfilled(trailing.slice(start, end));
+  });
+}
+
+function afterClauseIsUnfulfilled(afterClause: string): boolean {
+  const m = /\bafter\b([^.;]*)/i.exec(afterClause);
+  if (m === null) return false;
+  // Curly apostrophes normalize to straight ones (review
+  // 6454209979): records use both, and the contraction list below
+  // is written with straight quotes.
+  const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
+  // Negation and future/modal marking void completion (review
+  // 6454067000): "after she has not signed" records a NON-event,
+  // and "after she will have signed" a future one — a participle
+  // token alone establishes nothing.
+  if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
+    return true;
+  }
+  if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
+  // A coordinated PRESENT-tense event sharing the same "after"
+  // is its own unfulfilled prerequisite (review 6455907864):
+  // "after she signed the release and the coordinator approves
+  // publication" — the completed signing does not discharge the
+  // pending approval.
+  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
+    return true;
+  }
+  // A participle counts as the clause's completed event only when
+  // it is predicative — directly governed by a subject pronoun or
+  // a past/perfect auxiliary (review 6454335602). Preceded by an
+  // article or possessive it is an adjective ("after she receives
+  // the signed release" — the event is the present-tense receipt,
+  // not any signing), and a clause whose only participles are
+  // adjectival records no completed event.
+  return !clauseHasCompletedEvent(clause);
 }
 
 function extractDashConsentEntries(text: string): ConsentEntry[] {
@@ -761,8 +795,9 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(trailing) ||
-      trailingAfterIsUnfulfilled(trailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as)\b/i.test(trailing) ||
+      trailingAfterIsUnfulfilled(trailing) ||
+      trailingWhenIsUnfulfilled(trailing)
     ) {
       continue;
     }
@@ -1272,8 +1307,9 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(proseTrailing) ||
-      trailingAfterIsUnfulfilled(proseTrailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as)\b/i.test(proseTrailing) ||
+      trailingAfterIsUnfulfilled(proseTrailing) ||
+      trailingWhenIsUnfulfilled(proseTrailing)
     ) {
       continue;
     }
