@@ -746,10 +746,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // January 20" is an object noun, while "preparing the
       // venue" is a task.
       const secondWord = (spanWords[1] ?? "").toLowerCase();
+      // The -ing/-ed opening needs a determiner object (review
+      // 6454452989): "preparing the venue" is a task, while
+      // "bedding for the shelter" is a noun with a prepositional
+      // phrase — a preposition after the -ing word is not an
+      // object.
       const suffixVerb =
         /(?:ing|ed)$/.test(firstWord) &&
-        secondWord.length > 0 &&
-        !/^(?:by|before|until|due|on)$/.test(secondWord);
+        /^(?:the|a|an|this)$/.test(secondWord);
       const verbLike =
         ELIDED_TASK_VERBS.has(firstWord) ||
         suffixVerb ||
