@@ -823,15 +823,14 @@ function claimValueSupportedByEvidence(
     }
   }
 
-  // Joint word+numeric binding: when a value carries both description
-  // words and numerics, the words and the numerics must be supported by
-  // the SAME statement segment of a single quote — one item line / one
-  // sentence — not by a bag of independently supported tokens drawn from
-  // across the quote union. Without this, "Mug blue 3 $10 $30" is
-  // accepted against "Mug red 3 $10 $30; Tote blue 2 $5 $10": "Mug" and
-  // the numerics come from the mug line and "blue" from the tote line,
-  // but the sheet never states a blue mug.
-  if (valueWords.length > 0 && valueNumerics.length > 0) {
+  // Joint word+numeric binding (including numeric-only): every item
+  // value — whether it carries words, numerics, or both — must be
+  // supported as a complete, single-segment transcription of one
+  // item/fact. Without this, "Mug blue 3 $10 $30" accepted against
+  // "Mug red 3 $10 $30; Tote blue 2 $5 $10", and the numeric-only
+  // "3 $5 $10" accepted against the same quote (quantity from the mug,
+  // prices from the tote — no item line states those figures together).
+  if (valueNumerics.length > 0) {
     let jointOk = false;
     // Faithful contiguous transcription (non-item fields only): the
     // value's complete token sequence occurs verbatim as one contiguous,
