@@ -693,6 +693,9 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
   // (the token just skipped, toward the amount, was a currency
   // word such as "dollars" or "pesos").
   let skippedCurrencyWord = false;
+  // Unrecognized (non-label, non-annotation) words skipped while
+  // looking for the governing label (review 6452863656).
+  let unrecognizedSkips = 0;
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
@@ -730,7 +733,17 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     if (token === "total" && i > 0 && tokens[i - 1] === "sub") {
       return "subtotal";
     }
-    return MONETARY_LABEL_WORDS[token];
+    const label = MONETARY_LABEL_WORDS[token];
+    if (label !== undefined) return label;
+    // Ordinary intervening wording does not erase the governing
+    // label (review 6452863656): "Subtotal estimate: $60.00" and
+    // "Subtotal estimated amount: $60.00" are still subtotals. The
+    // scan continues past unrecognized words for a bounded window,
+    // stopping at another amount (a label is never borrowed across
+    // one) or at the window's end.
+    if (numericRE.test(token)) return undefined;
+    unrecognizedSkips++;
+    if (unrecognizedSkips > 6) return undefined;
   }
   return undefined;
 }
