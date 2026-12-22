@@ -711,7 +711,7 @@ function whenClauseIsUnfulfilled(whenClause: string): boolean {
   // discharge a coordinated second one, whatever verb it uses —
   // the clause is fulfilled only when EVERY coordinated part
   // states a completed event.
-  const parts = clause.split(/\b(?:and|but)\b/i);
+  const parts = clause.split(/\b(?:and|but|or)\b/i);
   if (parts.length > 1) {
     return !parts.every(
       (part) => part.trim() === "" || clauseHasCompletedEvent(part),
@@ -758,7 +758,7 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
   // discharge a coordinated second one, whatever verb it uses —
   // the clause is fulfilled only when EVERY coordinated part
   // states a completed event.
-  const parts = clause.split(/\b(?:and|but)\b/i);
+  const parts = clause.split(/\b(?:and|but|or)\b/i);
   if (parts.length > 1) {
     return !parts.every(
       (part) => part.trim() === "" || clauseHasCompletedEvent(part),
@@ -808,7 +808,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // A clause-initial subordinator (review 6453039050): the
       // segment OPENS with the prerequisite clause ("Once her
       // supervisor signs the form, Elena Ruiz - photo - granted.").
-      /^\s*(once|as soon as|as long as|provided)\b/i.test(dashLeading)
+      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(dashLeading)
     ) {
       continue;
     }
@@ -827,7 +827,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as)\b/i.test(trailing) ||
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|unless)\b/i.test(trailing) ||
       trailingAfterIsUnfulfilled(trailing) ||
       trailingWhenIsUnfulfilled(trailing)
     ) {
@@ -1339,7 +1339,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as)\b/i.test(proseTrailing) ||
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|unless)\b/i.test(proseTrailing) ||
       trailingAfterIsUnfulfilled(proseTrailing) ||
       trailingWhenIsUnfulfilled(proseTrailing)
     ) {
@@ -1364,7 +1364,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // segment OPENS with the prerequisite clause ("Once the event
       // coordinator approves the release, consent for photos was
       // granted by Elena Ruiz.").
-      /^\s*(once|as soon as|as long as|provided)\b/i.test(proseLeading)
+      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(proseLeading)
     ) {
       continue;
     }
