@@ -564,6 +564,18 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       if (at >= 0 && at < segEnd) segEnd = at;
     }
     if (/\bif\b/i.test(text.slice(segStart, segEnd))) continue;
+    // An unresolved qualification trailing the disposition voids the
+    // entry the same way (review 6452277783): "granted pending
+    // approval" is not an actual grant. The qualifier must follow the
+    // disposition word within the segment; an unconditional record
+    // ("granted, no restrictions") carries none of these.
+    const trailing = text.slice(match.index + match[0].length, segEnd);
+    if (
+      /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(trailing) ||
+      /\bsubject to\b/i.test(trailing)
+    ) {
+      continue;
+    }
     const subject = match[1]!.trim();
     const mediaType = match[2]!.toLowerCase() as "photo" | "video";
     const disposition = match[3]!.toLowerCase() as "granted" | "denied";

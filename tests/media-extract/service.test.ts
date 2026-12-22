@@ -634,10 +634,16 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
 
   // Conditional dash entries record no disposition (review
   // 6452221060): "granted if she attended the event" states a
-  // condition, in either polarity.
-  for (const value of ["granted", "denied"] as const) {
-    it(`rejects a conditional dash entry quoted as ${value}`, async () => {
-      const text = `Consent records: Elena Ruiz — photo — ${value} if she attended the event.`;
+  // condition, in either polarity. An unresolved trailing
+  // qualification ("granted pending approval", review 6452277783)
+  // voids the entry the same way.
+  for (const [value, suffix] of [
+    ["granted", " if she attended the event"],
+    ["denied", " if she attended the event"],
+    ["granted", " pending approval"],
+  ] as const) {
+    it(`rejects a conditional dash entry quoted as ${value} (${suffix.trim()})`, async () => {
+      const text = `Consent records: Elena Ruiz — photo — ${value}${suffix}.`;
       const input = mediaInput({
         requested_fields: ["consent_status"],
         evidence: [source("ev1", [{ block_id: "b1", text }])],
