@@ -1195,6 +1195,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("treats party words inside a name as name text, not labels (review 6453280670)", async () => {
+    const t1 = "Seller: Customer First Merch.";
+    const good1 = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: t1 }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Customer First Merch", { evidence: [ref(t1)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good1.result.status).toBe("ok");
+    const t2 = "Customer: Vendor Studio.";
+    const good2 = await run(
+      orderInput({
+        requested_fields: ["customer_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Vendor Studio", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good2.result.status).toBe("ok");
+  });
+
   it("rejects a claimed name that spans two parties across a label (review 6453217761)", async () => {
     const text = "Seller: Blue Market, Customer: Mug Club.";
     const input = orderInput({

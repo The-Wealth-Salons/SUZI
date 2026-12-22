@@ -718,31 +718,67 @@ const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
 // ("Seller: Blue Market, Customer: Mug Club.") — each name belongs
 // to the label that precedes it, on every value path (word-only
 // and numeric-bearing alike: "Studio 54" is a name too).
-function partyGoverningField(
-  tokens: string[],
-  runStart: number,
-): string | undefined {
-  for (let i = runStart - 1; i >= 0; i--) {
-    const field = PARTY_FIELD_FOR_LABEL.get(tokens[i]!);
-    if (field !== undefined) return field;
+//
+// A party word is a LABEL only where the raw text actually labels
+// it — "Seller:" with its colon (review 6453280670). Tokenization
+// drops the colon, so label positions are computed from the raw
+// quote: a party word inside a name ("Customer First Merch") is
+// part of the name, never a label.
+function partyLabelIndicesForQuote(quote: string): Set<number> {
+  const indices = new Set<number>();
+  for (const match of quote.matchAll(/\b(seller|vendor|customer|buyer|client)\s*:/gi)) {
+    const before = normalizeForMatch(quote.slice(0, match.index));
+    const count = before.split(" ").filter(Boolean).length;
+    indices.add(count);
   }
-  return undefined;
+  return indices;
+}
+
+// Abbreviation-merged segments carrying each segment's LOCAL label
+// token indices (global quote label indices rebased by the
+// segments' cumulative token offsets — merged segments are a
+// partition of the quote's token stream).
+function abbreviationMergedSegmentsWithLabels(
+  quote: string,
+): { tokens: string[]; labelIndices: Set<number> }[] {
+  const globalLabels = partyLabelIndicesForQuote(quote);
+  const segments = abbreviationMergedSegments(quote);
+  const out: { tokens: string[]; labelIndices: Set<number> }[] = [];
+  let offset = 0;
+  for (const tokens of segments) {
+    const local = new Set<number>();
+    for (const g of globalLabels) {
+      if (g >= offset && g < offset + tokens.length) local.add(g - offset);
+    }
+    out.push({ tokens, labelIndices: local });
+    offset += tokens.length;
+  }
+  return out;
 }
 
 function partyOccurrenceOk(
   field: string,
   tokens: string[],
+  labelIndices: Set<number>,
   runStart: number,
   runLength = 1,
 ): boolean {
   if (!PARTY_FIELDS.has(field)) return true;
-  const governing = partyGoverningField(tokens, runStart);
+  // Governing label: the nearest LABEL position before the run.
+  let governing: string | undefined;
+  for (let i = runStart - 1; i >= 0; i--) {
+    if (labelIndices.has(i)) {
+      governing = PARTY_FIELD_FOR_LABEL.get(tokens[i]!);
+      break;
+    }
+  }
   if (governing !== undefined && governing !== field) return false;
   // The run itself may not CROSS another party's label (review
   // 6453217761): "Blue Market, Customer: Mug Club" claimed as one
   // seller name starts under the Seller label but consumes the
   // customer's name across the Customer label inside the run.
   for (let k = runStart; k < runStart + runLength && k < tokens.length; k++) {
+    if (!labelIndices.has(k)) continue;
     const inner = PARTY_FIELD_FOR_LABEL.get(tokens[k]!);
     if (inner !== undefined && inner !== field) return false;
   }
@@ -1017,8 +1053,8 @@ function claimValueSupportedByEvidence(
           // rejoins only across abbreviation periods, never across a
           // hard delimiter, so "Co Customer" across "Seller: Co;
           // Customer: Mug" stays a splice, not a name.
-          const segments = abbreviationMergedSegments(ref.quote);
-          for (const segment of segments) {
+          const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
+          for (const { tokens: segment, labelIndices } of segments) {
             // Party-label binding is PER-OCCURRENCE (reviews
             // 6453057363, 6453112323, 6453162865): the occurrence
             // scan below binds each run to its nearest preceding
@@ -1044,7 +1080,7 @@ function claimValueSupportedByEvidence(
               }
               if (!run) continue;
               if (start > 0 && isNegatedAt(segment, start)) continue;
-              if (!partyOccurrenceOk(field, segment, start, valueWords.length)) continue;
+              if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
               occurrenceOk = true;
               break;
             }
@@ -1157,12 +1193,12 @@ function claimValueSupportedByEvidence(
     if (field !== "items") {
       for (const ref of evidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-        for (const seg of abbreviationMergedSegments(ref.quote)) {
+        for (const { tokens: seg, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
           const verbatimAt = findContiguousSubsequence(seg, valueTokens);
           if (
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
-            partyOccurrenceOk(field, seg, verbatimAt, valueTokens.length)
+            partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length)
           ) {
             jointOk = true;
             break;
@@ -1177,7 +1213,7 @@ function claimValueSupportedByEvidence(
       // item line containing "St." is one item line; merged segments
       // rejoin only abbreviation periods, never hard delimiters, so
       // cross-item splices stay rejected.
-      for (const segment of abbreviationMergedSegments(ref.quote)) {
+      for (const { tokens: segment, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
         // The value's COMPLETE token sequence — words and numerics
         // interleaved exactly as written — must occur as one contiguous,
         // non-negated run inside this single segment: the complete
@@ -1201,7 +1237,7 @@ function claimValueSupportedByEvidence(
           }
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
-          if (!partyOccurrenceOk(field, segment, start, valueTokens.length)) continue;
+          if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
           jointOk = true;
           break;
         }
