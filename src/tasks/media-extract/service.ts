@@ -579,7 +579,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz - photo -
       // granted." states a prerequisite, not a recorded grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(dashLeading)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|once\s+(?:approval|approved|consent|permission)|contingent (?:on|upon))\b/i.test(dashLeading)
     ) {
       continue;
     }
@@ -598,7 +598,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(trailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|once\s+(?:approval|approved|consent|permission)|contingent (?:on|upon))\b/i.test(trailing)
     ) {
       continue;
     }
@@ -1108,7 +1108,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(proseTrailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|once\s+(?:approval|approved|consent|permission)|contingent (?:on|upon))\b/i.test(proseTrailing)
     ) {
       continue;
     }
@@ -1126,7 +1126,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz granted
       // consent for photos." states a prerequisite, not a grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(proseLeading)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|once\s+(?:approval|approved|consent|permission)|contingent (?:on|upon))\b/i.test(proseLeading)
     ) {
       continue;
     }
