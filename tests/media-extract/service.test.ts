@@ -795,3 +795,68 @@ describe("media.extract.v1 service: prose consent statements (P2 regression, rev
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 });
+
+describe("media.extract.v1 service: negated 'consented' is a denial, never a grant (P1 regression, review 6450901978)", () => {
+  // The negated matcher previously recognised only the bare stem
+  // "consent", while the positive matcher recognised "consented" — so
+  // both sentences below parsed as `granted` entries and a `granted`
+  // claim quoting the denial in full passed claim integrity with only
+  // consent_status requested. Both must fail closed as grants and be
+  // supported as denials.
+  const NEGATED_CONSENTED: [string, string][] = [
+    ["never consented", "Elena Ruiz never consented to photos."],
+    ["has not consented", "Elena Ruiz has not consented to photos."],
+  ];
+
+  for (const [label, sentence] of NEGATED_CONSENTED) {
+    it(`rejects '${label}' quoted as a grant`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+
+    it(`accepts '${label}' as denied`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "denied" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      if (result.status === "ok") {
+        expect(result.data.claims[0]?.value).toBe("denied");
+      }
+    });
+  }
+
+  it("rejects 'never consents' and 'does not consent' quoted as grants", async () => {
+    for (const sentence of [
+      "Elena Ruiz never consents to photos.",
+      "Elena Ruiz does not consent to photos.",
+    ]) {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+});

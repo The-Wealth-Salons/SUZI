@@ -573,18 +573,24 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
  * The input contract accepts free-text records and no dash-delimited form
  * is required, so the gate must not fail valid extraction on formatting
  * alone. The non-inference safeguard is unchanged: a prose segment only
- * yields an entry when it contains the word "consent" (or "consented"),
- * an explicit disposition phrase, and an explicit media type — a subject
- * merely appearing in a photo/subject list states none of those and
- * still yields no entry. Negated grant phrases ("did not grant", "never
- * gave", …) and refusal verbs ("declined", "refused", "denied",
- * "withheld", "revoked") map to `denied` and are matched BEFORE any
- * positive phrase, so a denial can never be read as a grant.
+ * yields an entry when it contains the word "consent" (or a conjugation
+ * of it: "consented", "consents", "consenting"), an explicit disposition
+ * phrase, and an explicit media type — a subject merely appearing in a
+ * photo/subject list states none of those and still yields no entry.
+ * Negated grant phrases ("did not grant", "never gave", …) and refusal
+ * verbs ("declined", "refused", "denied", "withheld", "revoked") map to
+ * `denied` and are matched BEFORE any positive phrase, so a denial can
+ * never be read as a grant. The negated matcher covers the SAME verb
+ * conjugation family the positive matcher accepts — in particular
+ * "consented", "consents" and "consenting" — because a negated matcher
+ * that only recognised the bare stem "consent" silently turned
+ * "Elena Ruiz never consented to photos." and "Elena Ruiz has not
+ * consented to photos." into grants (review 6450901978).
  */
 const PROSE_NEGATED_GRANT_RE =
-  /\b(?:did not|didn't|does not|doesn't|has not|have not|had not|never|not)\s+(?:explicitly\s+)?(?:grant|grants|granted|give|gives|gave|provide|provides|provided|consent)\b/i;
+  /\b(?:did not|didn't|does not|doesn't|has not|hasn't|have not|haven't|had not|hadn't|is not|isn't|are not|aren't|was not|wasn't|were not|weren't|cannot|can't|can not|will not|won't|would not|wouldn't|never|not)\s+(?:explicitly\s+)?(?:been\s+)?(?:grant|grants|granted|granting|give|gives|gave|given|giving|provide|provides|provided|providing|consent|consents|consented|consenting|approve|approves|approved|approving)\b/i;
 const PROSE_REFUSAL_RE = /\b(?:declined|refused|denied|withheld|revoked|withdrew)\b/i;
-const PROSE_GRANT_RE = /\b(?:granted|gave|provided|consented|approved)\b/i;
+const PROSE_GRANT_RE = /\b(?:granted|gave|provided|consented|consenting|consents|approved)\b/i;
 const PROSE_MEDIA_RE = /\b(photos?|photographs?|pictures?|videos?|filming)\b/i;
 
 const PROSE_SUBJECT_FILLER = new Set([
@@ -601,7 +607,7 @@ function proseSubjectFromPrefix(prefix: string): string | null {
   if (rest.includes(":")) rest = rest.slice(rest.lastIndexOf(":") + 1);
   if (rest.includes(",")) rest = rest.slice(rest.lastIndexOf(",") + 1);
   // "Elena Ruiz's consent was granted": the subject precedes "consent".
-  const consentAt = rest.toLowerCase().search(/\bconsent(?:ed|s)?\b/);
+  const consentAt = rest.toLowerCase().search(/\bconsent(?:ed|s|ing)?\b/);
   if (consentAt >= 0) rest = rest.slice(0, consentAt);
   let subject = rest.trim().replace(/[’']s$/i, "").trim();
   const words = subject.split(/\s+/).filter((w) => w.length > 0);
@@ -626,7 +632,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
   let seg: RegExpExecArray | null;
   while ((seg = segmentRe.exec(text)) !== null) {
     const segment = seg[0];
-    if (!/\bconsent(?:ed|s)?\b/i.test(segment)) continue;
+    if (!/\bconsent(?:ed|s|ing)?\b/i.test(segment)) continue;
 
     // Disposition: negations and refusals first, so "did not grant
     // consent" is a denial and never a grant.

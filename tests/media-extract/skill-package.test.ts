@@ -6,6 +6,7 @@ import {
   createMockAdapter as createSkillMockAdapter,
   createMediaExtractionService as createSkillService,
 } from "../../skills/media.extract.v1/src/tasks/media-extract/index.js";
+import { claim, mediaInput, mediaOutput, source } from "./fixtures/builders.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKILL = join(ROOT, "skills", "media.extract.v1");
@@ -68,6 +69,53 @@ describe("downloadable skill package (skills/media.extract.v1)", () => {
       expect(b.equals(a), `${packaged} drifted from ${canonical}`).toBe(true);
     }
   });
+
+  // P1 regression, review 6450901978: the packaged copy must also treat
+  // negated "consented" as a denial — never as a grant.
+  for (const sentence of [
+    "Elena Ruiz never consented to photos.",
+    "Elena Ruiz has not consented to photos.",
+  ]) {
+    it(`packaged copy rejects '${sentence}' quoted as a grant`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result.status).toBe("failed");
+      if (result.status === "failed") {
+        expect(result.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+      }
+    });
+
+    it(`packaged copy accepts '${sentence}' as denied`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "denied" })],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result.status).toBe("ok");
+      if (result.status === "ok") {
+        expect(result.data.claims[0]?.value).toBe("denied");
+      }
+    });
+  }
 
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
