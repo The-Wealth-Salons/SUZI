@@ -35,13 +35,18 @@ function monetaryLabelAfterNumeric(
 ): string | undefined {
   for (let i = index + 1; i < tokens.length && i <= index + 3; i++) {
     const token = tokens[i]!;
+    // Compound concepts first (review 6454008640): the forward
+    // scan meets the compound's FIRST word ("line", "unit", "sub")
+    // before its head — resolve the pair before any skip rule can
+    // swallow it ("sub" is three letters and reads as a currency
+    // annotation on its own).
+    if (token === "line" && tokens[i + 1] === "total") return "line_total";
+    if (token === "unit" && tokens[i + 1] === "price") return "unit_price";
+    if (token === "sub" && tokens[i + 1] === "total") return "subtotal";
     if (/^[a-z]{3}$/.test(token) && MONETARY_LABEL_WORDS[token] === undefined) {
       continue;
     }
     if (MONETARY_CURRENCY_WORDS.has(token)) continue;
-    if (token === "total" && i > 0 && tokens[i - 1] === "line") {
-      return "line_total";
-    }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) return label;
     return undefined;
