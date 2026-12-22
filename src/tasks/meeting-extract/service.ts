@@ -866,7 +866,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
         priorFirstPerson >= 0 &&
         (priorNamed === undefined || priorFirstPerson > priorNamed.start);
       if (firstPersonGoverns) {
-        text = "I will " + text;
+        // Preserve the clause's own auxiliary and polarity (review
+        // 6455024578): a clause already opening with an auxiliary
+        // ("will not draft the schedule") takes only the subject —
+        // prepending "I will" produced "I will will not draft…"
+        // and hid the negation from the commitment guard.
+        text = /^(?:will|shall|would|can|could|may|might|must)\b/i.test(text)
+          ? "I " + text
+          : "I will " + text;
       } else if (priorNamed !== undefined && assignee === null) {
         assignee = priorNamed.name;
       }
@@ -938,9 +945,12 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   const match = FIRST_PERSON_COMMITMENT.exec(segment);
   if (match === null) return false;
   // A negated commitment states the opposite (review 6454216541):
-  // "I will not order bins" is not the speaker's commitment.
+  // "I will not order bins" is not the speaker's commitment. The
+  // negator may sit a few tokens out (an inherited auxiliary, an
+  // adverb) — scan the next three tokens, not just the first.
   const after = segment.slice((match.index ?? 0) + match[0].length);
-  if (/^\s+(?:not|never)\b/i.test(after)) return false;
+  const nextTokens = after.trim().split(/\s+/).slice(0, 3);
+  if (nextTokens.some((t) => /^(?:not|never)$/i.test(t))) return false;
   return true;
 }
 
