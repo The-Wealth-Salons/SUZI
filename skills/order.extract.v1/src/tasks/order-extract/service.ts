@@ -1401,7 +1401,19 @@ function evaluateValueSupport(
           if (segmentMatchOk) break;
         }
       }
-      if (!segmentMatchOk) return false;
+      // The single-statement requirement binds NAME-like fields
+      // (review 6454894757): party names and other *_name values
+      // must be stated as one phrase in one statement — that is
+      // what stops cross-statement name splices. Free-text fields
+      // (notes and the like) are faithful transcriptions whose
+      // value legitimately spans a semicolon inside its own quote
+      // ("Gift wrap requested; include a handwritten card"); for
+      // them the quote-level contiguous non-negated run
+      // (wordMatchOk) is the support, exactly as quoted.
+      const nameLikeField =
+        PARTY_FIELDS.has(field) || field.endsWith("_name") || field === "payment_status";
+      if (nameLikeField && !segmentMatchOk) return false;
+      if (!nameLikeField && !wordMatchOk) return false;
     }
     if (!wordMatchOk) {
       // Fallback (R4): the verbatim-phrase attempt above (the complete

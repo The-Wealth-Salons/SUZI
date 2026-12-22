@@ -1529,6 +1529,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("supports a faithful free-text value spanning a semicolon in its own quote (review 6454894757)", async () => {
+    const text = "Notes: Gift wrap requested; include a handwritten card";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [
+        claim("c1", "notes", "Gift wrap requested; include a handwritten card", {
+          evidence: [ref(text)],
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("binds a contact claim to its own party's labeled contact (review 6454767662)", async () => {
     const text = "Seller contact: seller@example.com; Customer contact: buyer@example.com";
     const input = orderInput({
