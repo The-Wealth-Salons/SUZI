@@ -1565,6 +1565,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a contact occurrence the source negates (review 6455044479)", async () => {
+    for (const [text, value] of [
+      ["Customer contact: not ann@example.com", "ann@example.com"],
+      ["Customer contact: not 555-0100", "555-0100"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: ["customer_contact"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "customer_contact", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("binds a contact claim to its own party's labeled contact (review 6454767662)", async () => {
     const text = "Seller contact: seller@example.com; Customer contact: buyer@example.com";
     const input = orderInput({

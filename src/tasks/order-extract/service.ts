@@ -1259,7 +1259,13 @@ function evaluateValueSupport(
         const before = at > 0 ? text[at - 1]! : "";
         const after = at + needle.length < text.length ? text[at + needle.length]! : "";
         if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) {
-          if (contactPartyField === undefined) return true;
+          // Occurrence-local checks in the occurrence's own
+          // statement segment: governing party label (above) and
+          // NEGATION (review 6455044479) — "Customer contact: not
+          // ann@example.com" states no customer contact; a value
+          // carrying its own negation ("not ann@example.com")
+          // still matches, because then the negator is part of
+          // the matched needle itself.
           const tokenIndex = normalizeForValueSupport(haystack.slice(0, at)).length;
           let segStart = 0;
           let ok = false;
@@ -1272,7 +1278,12 @@ function evaluateValueSupport(
                   governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
                 }
               }
-              ok = governing === undefined || governing === contactPartyField;
+              const partyOk =
+                contactPartyField === undefined ||
+                governing === undefined ||
+                governing === contactPartyField;
+              const negated = local > 0 && isNegatedAt(seg.tokens, local);
+              ok = partyOk && !negated;
               break;
             }
             segStart += seg.tokens.length;
