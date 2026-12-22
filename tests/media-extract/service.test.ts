@@ -810,6 +810,8 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Consent records: Elena Ruiz — photo — granted only with supervisor approval.",
     "Elena Ruiz granted consent for photos when the coordinator approves the release.",
     "Elena Ruiz granted consent for photos when the coordinator notarizes the release.",
+    "Elena Ruiz granted consent for photos when she signed the release and when the coordinator notarizes the release.",
+    "Consent records: Elena Ruiz — photo — granted when she signed the release and when the coordinator notarizes the release.",
     "Consent records: Elena Ruiz — photo — granted when the coordinator notarizes the release.",
     "Consent records: Elena Ruiz — photo — granted when the coordinator approves the release.",
     "Elena Ruiz granted consent for photos when the event coordinator finally signs the release.",

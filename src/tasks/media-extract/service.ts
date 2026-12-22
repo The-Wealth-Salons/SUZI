@@ -669,7 +669,23 @@ function clauseHasCompletedEvent(clause: string): boolean {
 // coordinated present-tense event is unfulfilled; a predicative
 // past participle is the only completion evidence.
 function trailingWhenIsUnfulfilled(trailing: string): boolean {
-  const m = /\bwhen\b([^.;]*)/i.exec(trailing);
+  // EVERY when-clause is evaluated independently (review
+  // 6456456853): a completed first prerequisite must not mask an
+  // unresolved second one ("when she signed the release and
+  // when the coordinator notarizes the release").
+  const starts: number[] = [];
+  for (const m of trailing.matchAll(/\bwhen\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : trailing.length;
+    return whenClauseIsUnfulfilled(trailing.slice(start, end));
+  });
+}
+
+function whenClauseIsUnfulfilled(whenClause: string): boolean {
+  const m = /\bwhen\b([^.;]*)/i.exec(whenClause);
   if (m === null) return false;
   const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
   if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
