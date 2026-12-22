@@ -979,6 +979,50 @@ function normalizeForContainmentFallback(text: string): string {
     .trim();
 }
 
+// The support context for an evidence reference (review
+// 6453452180): guards (party labels, monetary labels, negation)
+// must resolve against the SOURCE BLOCK's statement containing
+// the quote, not the model-selected quote alone — the contract
+// allows any unique contiguous substring as a quote, so a shortened
+// quote ("Mug Club", "$60.00", "paid") would otherwise omit the
+// very context that governs it. The quote is expanded to its
+// enclosing statement in the block (delimiters as in
+// statementSegmentsWithBoundaries); an unlocatable quote falls
+// back to itself.
+function supportTextForRef(
+  ref: EvidenceReference,
+  blocks: BlockIndex,
+): string {
+  const block = blocks.get(ref.evidence_id)?.get(ref.block_id);
+  if (block === undefined) return ref.quote;
+  const at = block.indexOf(ref.quote);
+  if (at < 0) return ref.quote;
+  const quoteEnd = at + ref.quote.length;
+  const isBoundary = (i: number): boolean => {
+    const ch = block[i]!;
+    if (ch === ";" || ch === "\n" || ch === "\r") return true;
+    if (ch === "." || ch === "!" || ch === "?") {
+      return i + 1 >= block.length || /\s/.test(block[i + 1]!);
+    }
+    return false;
+  };
+  let start = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    if (isBoundary(i)) {
+      start = i + 1;
+      break;
+    }
+  }
+  let stop = block.length;
+  for (let i = quoteEnd; i < block.length; i++) {
+    if (isBoundary(i)) {
+      stop = i;
+      break;
+    }
+  }
+  return block.slice(start, stop);
+}
+
 function claimValueSupportedByEvidence(
   value: string,
   evidence: EvidenceReference[],
@@ -986,6 +1030,12 @@ function claimValueSupportedByEvidence(
   field: string,
 ): boolean {
   const numericRE = NUMERIC_TOKEN_RE;
+  // All support evaluation runs on the block-statement support
+  // texts, never the bare model-selected quotes (review 6453452180).
+  const supportEvidence = evidence.map((ref) => ({
+    ...ref,
+    quote: supportTextForRef(ref, blocks),
+  }));
 
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
@@ -995,7 +1045,7 @@ function claimValueSupportedByEvidence(
     // quote's collapsed string with a real token boundary on both sides.
     const collapsedValue = normalizeForContainmentFallback(value);
     if (collapsedValue.length === 0) return false;
-    for (const ref of evidence) {
+    for (const ref of supportEvidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
     }
@@ -1004,7 +1054,7 @@ function claimValueSupportedByEvidence(
 
   // Collect all quote token sequences per evidence / quote.
   const quoteTokenSeqs: string[][] = [];
-  for (const ref of evidence) {
+  for (const ref of supportEvidence) {
     if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
     quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
   }
@@ -1053,7 +1103,7 @@ function claimValueSupportedByEvidence(
       // stated in one statement, or it is not stated.
       let segmentMatchOk = false;
       if (wordMatchOk) {
-        for (const ref of evidence) {
+        for (const ref of supportEvidence) {
           if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
           // Abbreviation-aware segments (reviews 6451825672,
           // 6451940161): statementSegments splits at every period,
@@ -1129,7 +1179,7 @@ function claimValueSupportedByEvidence(
       // negates its start). Claims that OMIT the qualifier still
       // fail: their shorter sequence's run is a different run, and
       // the co-occurrence check below still applies to them.
-      for (const ref of evidence) {
+      for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         for (const seg of abbreviationMergedSegments(ref.quote)) {
           const at = findContiguousSubsequence(seg, valueTokens);
@@ -1140,7 +1190,7 @@ function claimValueSupportedByEvidence(
         }
         if (segmentOk) break;
       }
-      for (const ref of evidence) {
+      for (const ref of supportEvidence) {
         if (segmentOk) break;
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         // Abbreviation-aware segments (review 6452360117): the
@@ -1200,7 +1250,7 @@ function claimValueSupportedByEvidence(
     // across a "; ". The `items` binding below is deliberately
     // unchanged: item claims get no exception in any case.
     if (field !== "items") {
-      for (const ref of evidence) {
+      for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         for (const { tokens: seg, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
           const verbatimAt = findContiguousSubsequence(seg, valueTokens);
@@ -1216,7 +1266,7 @@ function claimValueSupportedByEvidence(
         if (jointOk) break;
       }
     }
-    for (const ref of evidence) {
+    for (const ref of supportEvidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       // Abbreviation-aware segments (review 6452302453): a faithful
       // item line containing "St." is one item line; merged segments
@@ -1267,7 +1317,7 @@ function claimValueSupportedByEvidence(
   // a single statement segment.
   if (field === "items" && valueNumerics.length === 0 && valueWords.length > 0) {
     let runOk = false;
-    for (const ref of evidence) {
+    for (const ref of supportEvidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       for (const segment of abbreviationMergedSegments(ref.quote)) {
         for (let start = 0; start + valueTokens.length <= segment.length; start++) {

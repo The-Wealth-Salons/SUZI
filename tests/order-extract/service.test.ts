@@ -1195,6 +1195,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("resolves governing context from the source block, not the shortened quote (review 6453452180)", async () => {
+    const cases: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Seller: Blue Market; Customer: Mug Club", field: "seller_name", value: "Mug Club", quote: "Mug Club" },
+      { text: "Subtotal: $60.00", field: "total_amount", value: "$60.00", quote: "$60.00" },
+      { text: "Payment status: Not paid", field: "payment_status", value: "paid", quote: "paid" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("recognizes full-width colon party labels (review 6453380730)", async () => {
     const text = "Seller： Blue Market, Customer： Mug Club.";
     const input = orderInput({
