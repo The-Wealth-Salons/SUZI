@@ -775,6 +775,23 @@ const PROSE_TRANSITIVE_REFUSAL_WORDS = new Set([
   "declined", "refused", "denied", "withheld", "revoked", "withdrew",
 ]);
 
+// Hypothetical, conditional, and future modals governing a disposition
+// verb void the disposition (review 6451817728): "may have granted
+// consent" and "would have consented" record no actual grant, exactly
+// as the modal passives failed the recorded-state test in review
+// 6451731409. The guard applies to the positive matchers (grant and
+// refusal regexes); the negated span matcher has its own polarity
+// logic, where "cannot consent" is a recorded inability.
+const PROSE_MODAL_TOKENS = new Set([
+  "may", "might", "would", "could", "will", "shall",
+]);
+
+function modalGovernsVerb(segment: string, verbIndex: number): boolean {
+  return proseTokens(segment).some(
+    (token) => token.start < verbIndex && PROSE_MODAL_TOKENS.has(token.word),
+  );
+}
+
 function dispositionObjectIsConsent(
   segment: string,
   match: RegExpExecArray,
@@ -946,12 +963,14 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // are not consent dispositions in either polarity.
       const refusal =
         rawRefusal !== null &&
-        !dispositionObjectIsConsent(segment, rawRefusal, PROSE_TRANSITIVE_REFUSAL_WORDS)
+        (!dispositionObjectIsConsent(segment, rawRefusal, PROSE_TRANSITIVE_REFUSAL_WORDS) ||
+          modalGovernsVerb(segment, rawRefusal.index))
           ? null
           : rawRefusal;
       const grant =
         rawGrant !== null &&
-        !dispositionObjectIsConsent(segment, rawGrant, PROSE_TRANSITIVE_GRANT_WORDS)
+        (!dispositionObjectIsConsent(segment, rawGrant, PROSE_TRANSITIVE_GRANT_WORDS) ||
+          modalGovernsVerb(segment, rawGrant.index))
           ? null
           : rawGrant;
       if (refusal !== null) {

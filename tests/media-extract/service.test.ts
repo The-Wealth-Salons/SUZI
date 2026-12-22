@@ -1145,6 +1145,31 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Active hypothetical / conditional clauses record no disposition
+  // either (review 6451817728): "may have granted" and "would have
+  // consented" are not recorded grants, with only consent_status
+  // requested (no subject claim to catch them).
+  for (const [label, sentence] of [
+    ["may have granted", "Elena Ruiz may have granted consent for photos."],
+    ["would have consented", "Elena Ruiz would have consented to photos."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the active modal sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   it("still accepts the negated passive as a denial ('was not granted')", async () => {
     const sentence = "Consent for photos was not granted by Elena Ruiz.";
     const text = `Media record. ${sentence}`;
