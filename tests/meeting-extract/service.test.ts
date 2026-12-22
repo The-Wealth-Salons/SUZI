@@ -1658,6 +1658,36 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("splits an elided task coordinated with 'as well as' (review 6453593275)", async () => {
+    const text =
+      "Priya Nair: I will order bins by January 20, 2027 as well as draft the schedule on February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (value: string, quote: string, due_date: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", value, {
+            evidence: [ref(quote)],
+            owner: "Priya Nair",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const binsOk = await run(input, outputFor("Order bins", "I will order bins", "January 20, 2027"));
+    expect(binsOk.result.status).toBe("ok");
+    const binsBad = await run(input, outputFor("Order bins", "I will order bins", "February 10, 2027"));
+    expect(code(binsBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const schedOk = await run(input, outputFor("Draft the schedule", "draft the schedule", "February 10, 2027"));
+    expect(schedOk.result.status).toBe("ok");
+    const schedBad = await run(input, outputFor("Draft the schedule", "draft the schedule", "January 20, 2027"));
+    expect(code(schedBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("splits an elided task joined with 'but' (review 6453340206)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 but draft the schedule on February 10, 2027.";

@@ -697,12 +697,12 @@ function clausesForSegment(segment: string): SegmentClause[] {
   const elidedStarts = new Set<number>();
   if (anchors.length > 0) {
     const firstAnchor = Math.min(...anchors);
-    for (const coord of segment.matchAll(/\b(?:and|but)\s+/gi)) {
+    for (const coord of segment.matchAll(/\b(?:and|but|as well as)\s+/gi)) {
       const coordIndex = coord.index ?? 0;
       if (coordIndex <= firstAnchor) continue;
       const verbStart = coordIndex + coord[0].length;
       const rest = segment.slice(verbStart);
-      const spanEnd = rest.search(/\b(?:and|but)\s+/i);
+      const spanEnd = rest.search(/\b(?:and|but|as well as)\s+/i);
       const span = spanEnd >= 0 ? rest.slice(0, spanEnd) : rest;
       // The coordinated task's own deadline may be stated with
       // by / before / until / due / on (reviews 6453247260,
