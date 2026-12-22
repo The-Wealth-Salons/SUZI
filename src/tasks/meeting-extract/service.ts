@@ -886,9 +886,29 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // 6455351019): "… and will not draft the schedule" denies
       // the commitment — neither the named subject nor the speaker
       // owns it.
-      const clauseNegated =
-        /^(?:will|shall|would|can|could|may|might|must)\s+(?:(?!(?:not|never)\b)[a-z]+\s+){0,3}?(?:not|never)\b/i.test(text) ||
-        /\b\w+n['’]t\b/i.test(text.split(/\s+/).slice(0, 3).join(" "));
+      // Polarity by whole words (review 6455660335): "not"
+      // inside a hyphenated compound ("not-for-profit") is not a
+      // negator. Scan the first few whitespace-delimited words
+      // after the auxiliary for an exact not/never token,
+      // stopping at the verb's object (a determiner).
+      const clauseWords = text
+        .split(/\s+/)
+        .map((w) => w.toLowerCase().replace(/[^a-z'-]/g, ""));
+      let clauseNegated = /\b\w+n['’]t\b/i.test(
+        text.split(/\s+/).slice(0, 3).join(" "),
+      );
+      if (
+        /^(?:will|shall|would|can|could|may|might|must)$/.test(clauseWords[0] ?? "")
+      ) {
+        for (let wi = 1; wi < clauseWords.length && wi <= 4; wi++) {
+          const w = clauseWords[wi]!;
+          if (w === "not" || w === "never") {
+            clauseNegated = true;
+            break;
+          }
+          if (w === "the" || w === "a" || w === "an") break;
+        }
+      }
       const firstPersonGoverns =
         !clauseNegated &&
         priorFirstPerson >= 0 &&
