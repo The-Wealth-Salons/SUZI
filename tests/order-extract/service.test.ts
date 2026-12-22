@@ -1195,6 +1195,21 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("binds postfix labels even when the amount is the first token (review 6453929800)", async () => {
+    for (const text of ["$60.00 (subtotal)", "$60.00 (line total)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("binds postfix and parenthetical monetary labels to their amounts (review 6453877854)", async () => {
     for (const text of ["$60.00 (subtotal)", "Amount: $60.00 subtotal"]) {
       const input = orderInput({

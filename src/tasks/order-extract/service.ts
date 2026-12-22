@@ -1456,7 +1456,7 @@ function evaluateValueSupport(
       for (let i = 0; i < valueTokens.length; i++) {
         if (numericRE.test(valueTokens[i]!)) lastNumericIdx = i;
       }
-      if (lastNumericIdx > 0) {
+      if (lastNumericIdx >= 0) {
         const ownLabel =
           monetaryLabelForNumeric(valueTokens, lastNumericIdx) ??
           monetaryLabelAfterNumeric(valueTokens, lastNumericIdx);
@@ -1517,7 +1517,7 @@ function evaluateValueSupport(
           // "Subtotal amount: $60.00" does not support total_amount while
           // "Total amount: $60.00" and "Shipping amount: $12.00" support
           // their own fields.
-          if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex > 0) {
+          if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex >= 0) {
             const labelField =
               monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex) ??
               monetaryLabelAfterNumeric(qn.fullSeq, lastMatchedFullIndex);
