@@ -632,6 +632,31 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 
+  it("validates a legitimate multi-entry extraction with per-entry claim sets (review 6453677055)", async () => {
+    const text =
+      "Consent records: Elena Ruiz — photo — granted. Elena Ruiz — video — denied. Marco Silva — photo — granted.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", "Elena Ruiz", { evidence: [ref("Elena Ruiz — photo — granted")] }),
+        claim("c2", "consent_media_type", "photo", { evidence: [ref("Elena Ruiz — photo — granted")] }),
+        claim("c3", "consent_status", "granted", { evidence: [ref("Elena Ruiz — photo — granted")] }),
+        claim("c4", "consent_subject_name", "Elena Ruiz", { evidence: [ref("Elena Ruiz — video — denied")] }),
+        claim("c5", "consent_media_type", "video", { evidence: [ref("Elena Ruiz — video — denied")] }),
+        claim("c6", "consent_status", "denied", { evidence: [ref("Elena Ruiz — video — denied")] }),
+        claim("c7", "consent_subject_name", "Marco Silva", { evidence: [ref("Marco Silva — photo — granted")] }),
+        claim("c8", "consent_media_type", "photo", { evidence: [ref("Marco Silva — photo — granted")] }),
+        claim("c9", "consent_status", "granted", { evidence: [ref("Marco Silva — photo — granted")] }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("binds subject/media claims to the status entry across evidence blocks (review 6453607542)", async () => {
     const b1 = "Elena Ruiz appears in a video; no consent recorded.";
     const b2 = "Media record. Marco Silva - photo - granted.";

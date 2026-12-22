@@ -1196,7 +1196,7 @@ function consentStatusHasEntrySupport(
     for (const entry of extractConsentEntries(text)) {
       if (entry.disposition !== statusClaim.value) continue;
       if (!quoteSpanContainsDisposition(resolution, entry)) continue;
-      if (!consentSubjectAndMediaMatchEntry(allClaims, entry, blocks)) {
+      if (!consentSubjectAndMediaMatchEntry(statusClaim, allClaims, entry, ref.evidence_id, ref.block_id, blocks)) {
         continue;
       }
       return true;
@@ -1206,33 +1206,91 @@ function consentStatusHasEntrySupport(
 }
 
 function consentSubjectAndMediaMatchEntry(
+  statusClaim: ModelClaim,
   allClaims: ModelClaim[],
   entry: ConsentEntry,
+  entryEvidenceId: string,
+  entryBlockId: string,
   blocks: BlockIndex,
 ): boolean {
-  for (const claim of allClaims) {
-    if (claim.field !== "consent_subject_name" && claim.field !== "consent_media_type") continue;
-    for (const ref of claim.evidence) {
-      // Identity/media binding is claim-set-wide, not block-local
-      // (review 6453607542): the claim set describes one consent
-      // record, so a subject/media claim binds to the status entry
-      // wherever its evidence lives — each quote resolves against
-      // its OWN block.
+  // Per-entry association (reviews 6453548514, 6453607542,
+  // 6453677055): the output carries one claim set PER consent
+  // entry, grouped by shared evidence. A subject/media claim
+  // ASSOCIATES with an entry when one of its quotes (resolved in
+  // its own block) overlaps that entry, or when it shares an exact
+  // evidence quote with a status claim. Rules:
+  //  - a claim associated with THIS entry must match it;
+  //  - a claim associated with another entry is fine only when
+  //    that entry supports some status claim in the output (a
+  //    complete sibling record set);
+  //  - a claim associated with nothing — no overlapped entry and
+  //    no shared status quote — is orphaned and rejects the set:
+  //    it cannot ride on an unrelated entry in another block.
+  const entriesByBlock = new Map<string, ConsentEntry[]>();
+  const entriesFor = (evidenceId: string, blockId: string): ConsentEntry[] => {
+    const key = evidenceId + " " + blockId;
+    let list = entriesByBlock.get(key);
+    if (list === undefined) {
+      const text = blocks.get(evidenceId)?.get(blockId);
+      list = text === undefined ? [] : extractConsentEntries(text);
+      entriesByBlock.set(key, list);
+    }
+    return list;
+  };
+  const supportedEntryKeys = new Set<string>();
+  const statusQuoteKeys = new Set<string>();
+  for (const other of allClaims) {
+    if (other.field !== "consent_status") continue;
+    for (const ref of other.evidence) {
+      statusQuoteKeys.add(ref.evidence_id + " " + ref.block_id + " " + ref.quote);
+      if (other.value !== "granted" && other.value !== "denied") continue;
       const text = blocks.get(ref.evidence_id)?.get(ref.block_id);
       if (text === undefined) continue;
       const resolution = resolveQuote(text, ref.quote);
       if (resolution.kind !== "resolved") continue;
-      // The claim set describes ONE consent record (the requested
-      // fields are singular), so a subject/media claim binds to the
-      // entry supporting the status claim WHETHER OR NOT its own
-      // quote overlaps that entry (review 6453548514): skipping
-      // non-overlapping claims let Elena's subject/media claims
-      // ride on Marco's grant entry in the same block.
+      for (const candidate of entriesFor(ref.evidence_id, ref.block_id)) {
+        if (candidate.disposition !== other.value) continue;
+        if (!quoteSpanContainsDisposition(resolution, candidate)) continue;
+        supportedEntryKeys.add(
+          ref.evidence_id + " " + ref.block_id + " " + candidate.start + ":" + candidate.end,
+        );
+      }
+    }
+  }
+  const thisKey = entryEvidenceId + " " + entryBlockId + " " + entry.start + ":" + entry.end;
+  for (const claim of allClaims) {
+    if (claim.field !== "consent_subject_name" && claim.field !== "consent_media_type") continue;
+    let associatedHere = false;
+    let associatedElsewhere = false;
+    for (const ref of claim.evidence) {
+      if (statusQuoteKeys.has(ref.evidence_id + " " + ref.block_id + " " + ref.quote)) {
+        // Sharing the status claim's exact quote associates the
+        // claim with the status claim's own record set; which entry
+        // that is gets decided by the overlap test below and, for
+        // not_recorded sets, by the shared quote itself.
+        associatedElsewhere = true;
+      }
+      const text = blocks.get(ref.evidence_id)?.get(ref.block_id);
+      if (text === undefined) continue;
+      const resolution = resolveQuote(text, ref.quote);
+      if (resolution.kind !== "resolved") continue;
+      for (const candidate of entriesFor(ref.evidence_id, ref.block_id)) {
+        if (resolution.span.start >= candidate.end || resolution.span.end <= candidate.start) {
+          continue;
+        }
+        const key = ref.evidence_id + " " + ref.block_id + " " + candidate.start + ":" + candidate.end;
+        if (key === thisKey) associatedHere = true;
+        else if (supportedEntryKeys.has(key)) associatedElsewhere = true;
+      }
+    }
+    if (associatedHere) {
       if (claim.field === "consent_subject_name") {
         if (claim.value.trim().toLowerCase() !== entry.subject.toLowerCase()) return false;
       } else {
         if (claim.value.trim().toLowerCase() !== entry.mediaType) return false;
       }
+    } else if (!associatedElsewhere) {
+      return false;
     }
   }
   return true;
