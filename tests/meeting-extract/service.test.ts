@@ -1976,6 +1976,29 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("does not inherit an affirmative owner into a negated elided clause (review 6455351019)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins by January 20, 2027 and will not draft the schedule by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("will not draft the schedule by February 10, 2027")],
+          owner: "Marcus Bell",
+          due_date: "February 10, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({

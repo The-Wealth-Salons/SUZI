@@ -882,7 +882,15 @@ function clausesForSegment(segment: string): SegmentClause[] {
       for (const fp of segment.slice(0, start).matchAll(fpPattern)) {
         priorFirstPerson = Math.max(priorFirstPerson, fp.index ?? -1);
       }
+      // A NEGATED elided clause inherits no owner at all (review
+      // 6455351019): "… and will not draft the schedule" denies
+      // the commitment — neither the named subject nor the speaker
+      // owns it.
+      const clauseNegated =
+        /^(?:will|shall|would|can|could|may|might|must)\s+(?:not|never)\b/i.test(text) ||
+        /\b\w+n['’]t\b/i.test(text.split(/\s+/).slice(0, 3).join(" "));
       const firstPersonGoverns =
+        !clauseNegated &&
         priorFirstPerson >= 0 &&
         (priorNamed === undefined || priorFirstPerson > priorNamed.start);
       if (firstPersonGoverns) {
@@ -894,7 +902,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
         text = /^(?:will|shall|would|can|could|may|might|must)\b/i.test(text)
           ? "I " + text
           : "I will " + text;
-      } else if (priorNamed !== undefined && assignee === null) {
+      } else if (!clauseNegated && priorNamed !== undefined && assignee === null) {
         assignee = priorNamed.name;
       }
     }
