@@ -940,3 +940,48 @@ describe("media.extract.v1 service: a negated refusal is neither a denial nor a 
     }
   }
 });
+
+describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regression, review 6451358515)", () => {
+  // "Elena Ruiz has not recorded consent for photos." states that
+  // consent is NOT RECORDED — the PR body requires that to surface as
+  // not_recorded / unknown, never as a denial. The bounded-window
+  // matcher treated the noun "consent" as a disposition verb and bound
+  // "not" to it, certifying a `denied` claim. The bare stem now counts
+  // as a verb only in its verbal use ("consent to …"); the conjugated
+  // forms were always verbs.
+  const MISSING_RECORD = "Elena Ruiz has not recorded consent for photos.";
+
+  for (const value of ["denied", "granted"] as const) {
+    it(`rejects the missing-record sentence quoted as ${value}`, async () => {
+      const text = `Media record. ${MISSING_RECORD}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", MISSING_RECORD, { value })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  it("still accepts the verbal bare stem as a denial ('did not consent to')", async () => {
+    const sentence = "Elena Ruiz did not consent to photos.";
+    const text = `Media record. ${sentence}`;
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", sentence, { value: "denied" })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.claims[0]?.value).toBe("denied");
+    }
+  });
+});

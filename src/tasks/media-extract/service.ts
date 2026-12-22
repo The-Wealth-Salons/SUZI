@@ -670,6 +670,14 @@ function negatedConsentVerbSpan(segment: string): { start: number; end: number }
   const tokens = proseTokens(segment);
   for (let i = 0; i < tokens.length; i++) {
     if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
+    // The bare stem "consent" is a disposition verb only in its verbal
+    // use — "consent to …". Everywhere else it is the noun: the object of
+    // another verb ("has not recorded consent", "has not granted
+    // consent", review 6451358515). Binding a negation cue to the noun
+    // certified ABSENCE of a record as a denial. The conjugated forms
+    // (consented / consents / consenting) are unambiguous verbs and are
+    // unaffected.
+    if (tokens[i]!.word === "consent" && tokens[i + 1]?.word !== "to") continue;
     for (let j = Math.max(0, i - PROSE_NEGATION_WINDOW_TOKENS); j < i; j++) {
       if (!isProseNegationCue(tokens[j]!.word)) continue;
       let start = tokens[j]!.start;
