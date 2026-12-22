@@ -911,9 +911,12 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     // alone would let ANY clause's owner/date satisfy the claim. The
     // clause(s) whose text contains the claimed action phrase (the
     // claim value as a contiguous normalized token run) are the
-    // supporting ones for both owner and date binding; only when no
-    // clause contains the action phrase does the quote-overlap set
-    // apply.
+    // supporting ones for both owner and date binding. When NO clause
+    // contains the action phrase in a multi-clause segment, support
+    // FAILS CLOSED (review 6452737656): paraphrased task text ("Order
+    // storage bins" for "order the storage bins") must not fall back
+    // to treating every overlapping clause as support — the claim
+    // needs narrower evidence instead.
     const actionTokens = normalizeForMatch(claim.value).split(" ").filter(Boolean);
     const containsAction = (clauseText: string): boolean => {
       if (actionTokens.length === 0) return false;
@@ -930,10 +933,7 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     }): SegmentClause[] => {
       const clauses = clausesForSegment(segment.raw);
       if (clauses.length <= 1) return clauses;
-      const actionClauses = clauses.filter((clause) => containsAction(clause.text));
-      return actionClauses.length > 0
-        ? actionClauses
-        : clausesSupportingQuote(segment.raw, segment.quoteStart, segment.quoteEnd);
+      return clauses.filter((clause) => containsAction(clause.text));
     };
     const statedInSupportingClauses = (member: string): boolean => {
       const needle = normalizeForMatch(member);

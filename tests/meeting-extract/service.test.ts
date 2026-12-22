@@ -1632,6 +1632,31 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("fails closed when paraphrased task text cannot locate its clause in a multi-clause quote (review 6452737656)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027 and Sofia Reyes will draft the schedule by February 10, 2027.";
+    const fullQuote =
+      "Marcus Bell will order the storage bins by January 20, 2027 and Sofia Reyes will draft the schedule by February 10, 2027";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order storage bins", {
+          evidence: [ref(fullQuote)],
+          owner: "Sofia Reyes",
+          due_date: "February 10, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("binds the date to the claimed action's clause even when the quote spans both tasks (review 6452663323)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 and also I will draft the schedule by February 10, 2027.";
