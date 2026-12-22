@@ -638,7 +638,7 @@ function normalizeForValueSupport(text: string): string[] {
     // currency symbols and leading minus signs attached to amounts so that
     // "$300", "€300", "-300", and "300" remain distinct tokens.
     .replace(/(?<![\d$€£¥])-(?!\d)/gu, " ")
-    .replace(/[^\p{L}\p{N}\p{M}$€£¥\-]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}$€£¥-]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
