@@ -596,15 +596,21 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
     // 6454457154): in "a signed and notarized release" the "and"
     // chains back over the first participle to the same article.
     let gi = beforeWords.length - 1;
-    while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
-    if (
-      gi >= 0 &&
-      (beforeWords[gi] === "and" || beforeWords[gi] === "or") &&
-      gi - 1 >= 0 &&
-      PARTICIPLE_WORDS.has(beforeWords[gi - 1]!)
-    ) {
-      gi -= 2;
+    // Follow the WHOLE chain (review 6454510777): adverbs and
+    // coordinated participles ("a signed and notarized and
+    // approved release") chain back to the one governor.
+    for (;;) {
       while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
+      if (
+        gi >= 0 &&
+        (beforeWords[gi] === "and" || beforeWords[gi] === "or") &&
+        gi - 1 >= 0 &&
+        PARTICIPLE_WORDS.has(beforeWords[gi - 1]!)
+      ) {
+        gi -= 2;
+        continue;
+      }
+      break;
     }
     const prevWord = gi >= 0 ? beforeWords[gi]! : "";
     if (
