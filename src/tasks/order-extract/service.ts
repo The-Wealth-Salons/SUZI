@@ -1575,6 +1575,25 @@ function evaluateValueSupport(
         if (NUMERIC_TOKEN_RE.test(valueTokens[k]!)) lastNumeric = runStart + k;
       }
       if (lastNumeric < 0) return true;
+      // A separated minus binds the run's amount too (review
+      // 6455970015).
+      {
+        let firstNumeric = -1;
+        for (let k = 0; k < valueTokens.length; k++) {
+          if (NUMERIC_TOKEN_RE.test(valueTokens[k]!)) {
+            firstNumeric = runStart + k;
+            break;
+          }
+        }
+        if (
+          firstNumeric > 0 &&
+          seg[firstNumeric - 1] === "-" &&
+          !valueTokens[firstNumeric - runStart]!.startsWith("-") &&
+          !valueTokens[firstNumeric - runStart]!.startsWith("$-")
+        ) {
+          return false;
+        }
+      }
       const labelField =
         monetaryLabelForNumeric(seg, lastNumeric) ??
         monetaryLabelAfterNumeric(seg, lastNumeric);
@@ -1804,6 +1823,22 @@ function evaluateValueSupport(
             if (labelField !== undefined && labelField !== field) {
               startQi = firstQi; // for-loop increment moves past it
               continue;
+            }
+            // A separated minus binds its amount (review
+            // 6455970015): "Total: - $60.00" states a NEGATIVE
+            // amount — an unsigned value may not certify from an
+            // occurrence immediately preceded by a "-" token.
+            {
+              const firstValueNumeric = valueNumerics[0]!;
+              const firstFullIdx = qn.fullIndices[firstQi]!;
+              if (
+                !firstValueNumeric.startsWith("-") &&
+                !firstValueNumeric.startsWith("$-") &&
+                qn.fullSeq[firstFullIdx - 1] === "-"
+              ) {
+                startQi = firstQi; // for-loop increment moves past it
+                continue;
+              }
             }
           }
           subseqOk = true;

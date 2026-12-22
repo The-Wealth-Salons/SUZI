@@ -1565,6 +1565,22 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("binds a separated minus to its amount (review 6455970015)", async () => {
+    const text = "Total: - $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const quote of ["$60.00", text]) {
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("binds a mixed value's numerics to the complete run's own occurrence (review 6455813271)", async () => {
     const text = "Subtotal: Estimated $60.00; Total: $60.00";
     const input = orderInput({
