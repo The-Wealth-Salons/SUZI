@@ -1565,6 +1565,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("applies the absent-field veto to textual monetary values (review 6455408875)", async () => {
+    const text = "Subtotal is not yet provided, amount due: Free";
+    const input = orderInput({
+      requested_fields: ["subtotal"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "subtotal", "Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("binds a textual monetary value's own embedded label (review 6455303629)", async () => {
     const text = "Shipping: Free";
     const input = orderInput({

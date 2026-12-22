@@ -1424,8 +1424,13 @@ function evaluateValueSupport(
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
               // transfers another field's fact exactly like a
-              // numeric amount would.
+              // numeric amount would. The segment-local
+              // existence-negation veto applies here as at the
+              // numeric gate (review 6455408875): an explicitly
+              // absent concept ("Subtotal is not yet provided,
+              // amount due: Free") rejects its own field.
               if (MONETARY_FIELDS.has(field)) {
+                if (statementNegatesField(segment, field)) continue;
                 const labelField =
                   monetaryLabelForNumeric(segment, start) ??
                   monetaryLabelAfterNumeric(segment, start);
