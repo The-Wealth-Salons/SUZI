@@ -671,13 +671,24 @@ function negatedConsentVerbSpan(segment: string): { start: number; end: number }
   for (let i = 0; i < tokens.length; i++) {
     if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
     // The bare stem "consent" is a disposition verb only in its verbal
-    // use — "consent to …". Everywhere else it is the noun: the object of
-    // another verb ("has not recorded consent", "has not granted
-    // consent", review 6451358515). Binding a negation cue to the noun
-    // certified ABSENCE of a record as a denial. The conjugated forms
-    // (consented / consents / consenting) are unambiguous verbs and are
-    // unaffected.
-    if (tokens[i]!.word === "consent" && tokens[i + 1]?.word !== "to") continue;
+    // use: the infinitive complement "consent to …" with the stem
+    // directly governed by a negation cue or an auxiliary/modal — "did
+    // not consent to photos", "cannot consent to photos". In "has not
+    // recorded consent to photos" (review 6451413105) and "has not
+    // recorded consent for photos" (review 6451358515) the stem is the
+    // NOUN — the object of the recordkeeping verb "recorded", which
+    // directly precedes it — and binding the cue to the noun certified
+    // ABSENCE of a record as a denial. The conjugated forms (consented /
+    // consents / consenting) are unambiguous verbs and are unaffected,
+    // as are grant verbs ("has not given consent" binds at "given").
+    if (tokens[i]!.word === "consent") {
+      const prev = tokens[i - 1]?.word;
+      const verbal =
+        tokens[i + 1]?.word === "to" &&
+        prev !== undefined &&
+        (isProseNegationCue(prev) || PROSE_AUXILIARY_TOKENS.has(prev) || prev === "to");
+      if (!verbal) continue;
+    }
     for (let j = Math.max(0, i - PROSE_NEGATION_WINDOW_TOKENS); j < i; j++) {
       if (!isProseNegationCue(tokens[j]!.word)) continue;
       let start = tokens[j]!.start;

@@ -950,21 +950,26 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
   // as a verb only in its verbal use ("consent to …"); the conjugated
   // forms were always verbs.
   const MISSING_RECORD = "Elena Ruiz has not recorded consent for photos.";
+  // The same noun construction with the infinitive complement: "consent
+  // to photos" is still the object of "recorded" (review 6451413105).
+  const MISSING_RECORD_TO = "Elena Ruiz has not recorded consent to photos.";
 
-  for (const value of ["denied", "granted"] as const) {
-    it(`rejects the missing-record sentence quoted as ${value}`, async () => {
-      const text = `Media record. ${MISSING_RECORD}`;
-      const input = mediaInput({
-        requested_fields: ["consent_status"],
-        evidence: [source("ev1", [{ block_id: "b1", text }])],
+  for (const [label, sentence] of [["for-photos", MISSING_RECORD], ["to-photos", MISSING_RECORD_TO]] as const) {
+    for (const value of ["denied", "granted"] as const) {
+      it(`rejects the missing-record sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
       });
-      const output = mediaOutput({
-        claims: [claim("c1", "consent_status", MISSING_RECORD, { value })],
-        unknown_fields: [],
-      });
-      const { result } = await run(input, output);
-      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
-    });
+    }
   }
 
   it("still accepts the verbal bare stem as a denial ('did not consent to')", async () => {
