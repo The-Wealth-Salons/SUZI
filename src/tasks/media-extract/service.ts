@@ -575,6 +575,10 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
   // the signed release" — the event is the present-tense receipt,
   // not any signing), and a clause whose only participles are
   // adjectival records no completed event.
+  const PARTICIPLE_WORDS = new Set([
+    "countersigned", "notarized", "signed", "approved", "granted", "paid",
+    "submitted", "completed", "recorded", "filed", "issued",
+  ]);
   const participleRe =
     /\b(countersigned|notarized|signed|approved|granted|paid|submitted|completed|recorded|filed|issued)\b/gi;
   let completed = false;
@@ -587,9 +591,21 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
     // Adverbs between the governor and the participle do not
     // change its role (review 6454393877): "a fully signed
     // release" is still an adjective on the release. Walk back
-    // over -ly adverbs to the governing word.
+    // over -ly adverbs to the governing word. A coordinated
+    // participle shares its predecessor's governor (review
+    // 6454457154): in "a signed and notarized release" the "and"
+    // chains back over the first participle to the same article.
     let gi = beforeWords.length - 1;
     while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
+    if (
+      gi >= 0 &&
+      (beforeWords[gi] === "and" || beforeWords[gi] === "or") &&
+      gi - 1 >= 0 &&
+      PARTICIPLE_WORDS.has(beforeWords[gi - 1]!)
+    ) {
+      gi -= 2;
+      while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
+    }
     const prevWord = gi >= 0 ? beforeWords[gi]! : "";
     if (
       prevWord === "the" || prevWord === "a" || prevWord === "an" ||
