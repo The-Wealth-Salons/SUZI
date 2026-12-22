@@ -1565,6 +1565,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("does not read dash punctuation as a negative sign (review 6456809448)", async () => {
+    const text = "Total: \u2014 $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("preserves Unicode minus signs in monetary values (review 6456534840)", async () => {
     const text = "Total: \u2212 $60.00";
     const input = orderInput({

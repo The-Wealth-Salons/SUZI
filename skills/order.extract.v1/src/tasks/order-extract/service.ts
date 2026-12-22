@@ -1077,11 +1077,15 @@ function statementSegmentsWithBoundaries(
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
-    // Unicode minus/dash variants fold to ASCII "-" (review
-    // 6456534840): NFKC leaves U+2212 untouched, so a stated
-    // negative amount ("Total: − $60.00") lost its sign in the
-    // strip below and certified as positive.
-    .replace(/[\u2212\u2010-\u2015]/g, "-")
+    // The Unicode MINUS folds to ASCII "-" (review 6456534840):
+    // NFKC leaves U+2212 untouched, so a stated negative amount
+    // ("Total: − $60.00") lost its sign in the strip below and
+    // certified as positive. Only U+2212 and the hyphen forms
+    // U+2010/U+2011 fold — the dash PUNCTUATION range
+    // (U+2012–U+2015: figure/en/em dashes, horizontal bar) is
+    // ordinary punctuation, not a sign (review 6456809448:
+    // "Total — $60.00" states a positive total).
+    .replace(/[\u2212\u2010\u2011]/g, "-")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
