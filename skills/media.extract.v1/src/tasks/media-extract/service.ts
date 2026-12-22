@@ -602,7 +602,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(trailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(trailing)
     ) {
       continue;
     }
@@ -1112,7 +1112,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(proseTrailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(proseTrailing)
     ) {
       continue;
     }
