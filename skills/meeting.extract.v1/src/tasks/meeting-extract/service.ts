@@ -685,6 +685,31 @@ function clausesForSegment(segment: string): SegmentClause[] {
     splitStarts.push(commitmentStart);
     anchors.push(commitmentStart);
   }
+  // An elided-subject coordinated task (review 6453046709): "I will
+  // order bins by January 20, 2027 and draft the schedule by
+  // February 10, 2027" coordinates TWO tasks under one subject; the
+  // second has no repeated "I will" and no named assignment, so no
+  // anchor split it off and its date leaked into the first task's
+  // clause. When an anchor already exists, an "and" followed by a
+  // verb phrase carrying its own "by <date>" — and not starting a
+  // named or first-person construction (those anchor themselves) —
+  // starts a new clause at the verb.
+  if (anchors.length > 0) {
+    const firstAnchor = Math.min(...anchors);
+    for (const coord of segment.matchAll(/\band\s+/gi)) {
+      const coordIndex = coord.index ?? 0;
+      if (coordIndex <= firstAnchor) continue;
+      const verbStart = coordIndex + coord[0].length;
+      const rest = segment.slice(verbStart);
+      const spanEnd = rest.search(/\band\s+/i);
+      const span = spanEnd >= 0 ? rest.slice(0, spanEnd) : rest;
+      if (!/\bby\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span)) {
+        continue;
+      }
+      if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
+      splitStarts.push(verbStart);
+    }
+  }
   const starts = [...new Set(splitStarts)].sort((a, b) => a - b);
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
