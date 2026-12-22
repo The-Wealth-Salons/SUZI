@@ -584,6 +584,14 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
   if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
+  // A coordinated PRESENT-tense event sharing the same "after"
+  // is its own unfulfilled prerequisite (review 6455907864):
+  // "after she signed the release and the coordinator approves
+  // publication" — the completed signing does not discharge the
+  // pending approval.
+  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
+    return true;
+  }
   // A participle counts as the clause's completed event only when
   // it is predicative — directly governed by a subject pronoun or
   // a past/perfect auxiliary (review 6454335602). Preceded by an
