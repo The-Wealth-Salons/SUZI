@@ -648,7 +648,16 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
       prevWord === "the" || prevWord === "a" || prevWord === "an" ||
       prevWord === "this" || prevWord === "that" ||
       prevWord === "her" || prevWord === "his" || prevWord === "their" ||
-      prevWord === "its"
+      prevWord === "its" ||
+      // A postpositive participle after a document noun is an
+      // adjective on the document (review 6455559668): "a release
+      // signed by Elena" — the signing describes the release; the
+      // clause's event is its (unrecorded) receipt.
+      prevWord === "release" || prevWord === "form" ||
+      prevWord === "document" || prevWord === "agreement" ||
+      prevWord === "contract" || prevWord === "letter" ||
+      prevWord === "waiver" || prevWord === "permit" ||
+      prevWord === "certificate"
     ) {
       continue;
     }
