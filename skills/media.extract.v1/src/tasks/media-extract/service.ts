@@ -587,7 +587,7 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
       .slice(0, pm.index)
       .trimEnd()
       .split(/\s+/)
-      .map((w) => w.toLowerCase());
+      .map((w) => w.toLowerCase().replace(/[,;]+$/, ""));
     // Adverbs between the governor and the participle do not
     // change its role (review 6454393877): "a fully signed
     // release" is still an adjective on the release. Walk back
@@ -608,6 +608,14 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
         PARTICIPLE_WORDS.has(beforeWords[gi - 1]!)
       ) {
         gi -= 2;
+        continue;
+      }
+      // A comma-coordinated participle is transparent too
+      // (review 6454574854): "a signed, notarized and approved
+      // release" — each participle takes the previous one's
+      // governor.
+      if (gi >= 0 && PARTICIPLE_WORDS.has(beforeWords[gi]!)) {
+        gi--;
         continue;
       }
       break;
