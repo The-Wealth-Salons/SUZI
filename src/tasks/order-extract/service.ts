@@ -647,6 +647,33 @@ function statementSegments(text: string): string[][] {
     .filter((tokens) => tokens.length > 0);
 }
 
+// The same segmentation, retaining WHAT the boundary before each
+// segment was made of (review 6451940161): a run of periods only
+// ("period") versus any run containing a semicolon, newline, or
+// sentence-final !/? ("hard"). Abbreviation rejoining in the word-only
+// gate may cross a period boundary only — never a hard delimiter.
+function statementSegmentsWithBoundaries(
+  text: string,
+): { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] {
+  const parts = text.split(/((?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+)/);
+  const out: { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const tokens = normalizeForValueSupport(parts[i]!);
+    if (tokens.length === 0) continue;
+    const delim = i === 0 ? null : (parts[i - 1] ?? "");
+    out.push({
+      tokens,
+      boundaryBefore:
+        delim === null
+          ? null
+          : /[;\n\r!?]/.test(delim)
+            ? "hard"
+            : "period",
+    });
+  }
+  return out;
+}
+
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
@@ -786,27 +813,31 @@ function claimValueSupportedByEvidence(
       if (wordMatchOk) {
         for (const ref of evidence) {
           if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-          // Abbreviation-aware segments (review 6451825672):
-          // statementSegments splits at every period, dividing faithful
-          // abbreviated names ("St. James Merch", "Dr. Jane Smith")
-          // mid-phrase. Rejoin a segment to its successor when it ends
-          // in an abbreviation token or a single-letter initial — the
-          // period there is not a statement boundary. Delimiter splits
-          // (";" / newline) and ordinary sentence periods are untouched,
-          // so cross-statement splices stay rejected.
-          const rawSegments = statementSegments(ref.quote);
+          // Abbreviation-aware segments (reviews 6451825672,
+          // 6451940161): statementSegments splits at every period,
+          // dividing faithful abbreviated names ("St. James Merch",
+          // "Dr. Jane Smith") mid-phrase. Rejoin a segment to its
+          // successor ONLY when the boundary between them was a period
+          // (boundary metadata retained by
+          // statementSegmentsWithBoundaries) AND the earlier segment
+          // ends in an abbreviation token or a single-letter initial.
+          // A semicolon/newline/!/? boundary is never rejoined, so
+          // "Co Customer" across "Seller: Co; Customer: Mug" stays a
+          // splice, not a name.
+          const rawSegments = statementSegmentsWithBoundaries(ref.quote);
           const segments: string[][] = [];
           for (const seg of rawSegments) {
             const prev = segments[segments.length - 1];
             if (
               prev !== undefined &&
               prev.length > 0 &&
+              seg.boundaryBefore === "period" &&
               (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
                 prev[prev.length - 1]!.length === 1)
             ) {
-              prev.push(...seg);
+              prev.push(...seg.tokens);
             } else {
-              segments.push([...seg]);
+              segments.push([...seg.tokens]);
             }
           }
           for (const segment of segments) {

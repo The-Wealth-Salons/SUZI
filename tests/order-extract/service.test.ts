@@ -1054,6 +1054,29 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("rejects word-only names spliced across hard delimiters after abbreviation-ending segments (review 6451940161)", async () => {
+    // The abbreviation rejoin may cross a PERIOD boundary only. A
+    // segment ending in "Co" or the initial "A" followed by a
+    // semicolon or newline is two statements, not one name.
+    for (const [text, value] of [
+      ["Seller: Co; Customer: Mug", "Co Customer"],
+      ["Seller: Co\nCustomer: Mug", "Co Customer"],
+      ["Seller: A; Customer: Mug", "A Customer"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
