@@ -1195,6 +1195,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("keeps party-label positions aligned across decimal content before the labels (review 6453327707)", async () => {
+    const text = "Order 1.0; Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("treats party words inside a name as name text, not labels (review 6453280670)", async () => {
     const t1 = "Seller: Customer First Merch.";
     const good1 = await run(

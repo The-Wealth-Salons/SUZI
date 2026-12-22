@@ -727,9 +727,12 @@ const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
 function partyLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();
   for (const match of quote.matchAll(/\b(seller|vendor|customer|buyer|client)\s*:/gi)) {
-    const before = normalizeForMatch(quote.slice(0, match.index));
-    const count = before.split(" ").filter(Boolean).length;
-    indices.add(count);
+    // Count with the SAME tokenizer the segments use
+    // (normalizeForValueSupport, review 6453327707): the match
+    // tokenizer splits decimals, grouped amounts, and hyphenated
+    // text the support tokenizer preserves, which shifted every
+    // label position after such content.
+    indices.add(normalizeForValueSupport(quote.slice(0, match.index)).length);
   }
   return indices;
 }
