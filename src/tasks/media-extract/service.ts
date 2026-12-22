@@ -554,12 +554,15 @@ function extractConsentEntries(text: string): ConsentEntry[] {
 function trailingAfterIsUnfulfilled(trailing: string): boolean {
   const m = /\bafter\b([^.;]*)/i.exec(trailing);
   if (m === null) return false;
-  const clause = m[1]!;
+  // Curly apostrophes normalize to straight ones (review
+  // 6454209979): records use both, and the contraction list below
+  // is written with straight quotes.
+  const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
   // Negation and future/modal marking void completion (review
   // 6454067000): "after she has not signed" records a NON-event,
   // and "after she will have signed" a future one — a participle
   // token alone establishes nothing.
-  if (/\b(?:not|never|will|shall|would|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
+  if (/\b(?:not|never|will|shall|would|could|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
     return true;
   }
   if (/\b(?:is|are)\s+(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
