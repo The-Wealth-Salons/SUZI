@@ -24,6 +24,31 @@ import type {
   SpannedEvidenceReference,
 } from "./types.js";
 
+// Postfix monetary labels (review 6453877854): "$60.00 (subtotal)"
+// and "Amount: $60.00 subtotal" state their concept AFTER the
+// amount. The forward scan mirrors the backward one's discipline:
+// currency annotations are skipped, the first real label word
+// governs, anything else ends the scan unlabeled.
+function monetaryLabelAfterNumeric(
+  tokens: string[],
+  index: number,
+): string | undefined {
+  for (let i = index + 1; i < tokens.length && i <= index + 3; i++) {
+    const token = tokens[i]!;
+    if (/^[a-z]{3}$/.test(token) && MONETARY_LABEL_WORDS[token] === undefined) {
+      continue;
+    }
+    if (MONETARY_CURRENCY_WORDS.has(token)) continue;
+    if (token === "total" && i > 0 && tokens[i - 1] === "line") {
+      return "line_total";
+    }
+    const label = MONETARY_LABEL_WORDS[token];
+    if (label !== undefined) return label;
+    return undefined;
+  }
+  return undefined;
+}
+
 /**
  * Task budget for model-visible evidence text, in UTF-16 code units, across
  * all sources. Inputs above it are rejected (INVALID_INPUT), never truncated.
@@ -1432,7 +1457,9 @@ function evaluateValueSupport(
         if (numericRE.test(valueTokens[i]!)) lastNumericIdx = i;
       }
       if (lastNumericIdx > 0) {
-        const ownLabel = monetaryLabelForNumeric(valueTokens, lastNumericIdx);
+        const ownLabel =
+          monetaryLabelForNumeric(valueTokens, lastNumericIdx) ??
+          monetaryLabelAfterNumeric(valueTokens, lastNumericIdx);
         if (ownLabel !== undefined && ownLabel !== field) return false;
       }
     }
@@ -1491,7 +1518,9 @@ function evaluateValueSupport(
           // "Total amount: $60.00" and "Shipping amount: $12.00" support
           // their own fields.
           if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex > 0) {
-            const labelField = monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex);
+            const labelField =
+              monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex) ??
+              monetaryLabelAfterNumeric(qn.fullSeq, lastMatchedFullIndex);
             if (labelField !== undefined && labelField !== field) {
               startQi = firstQi; // for-loop increment moves past it
               continue;
