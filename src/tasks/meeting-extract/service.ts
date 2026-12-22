@@ -644,7 +644,26 @@ const ELIDED_TASK_VERBS = new Set([
   "attach", "record", "file", "pay", "purchase", "reserve", "hire",
   "train", "launch", "publish", "announce", "follow", "meet", "visit",
   "ship", "pack", "label", "clean", "fix", "build", "test", "deploy",
+  "negotiate", "discuss", "handle", "manage", "organize", "monitor",
+  "track", "escalate", "resolve", "address", "complete", "finish",
+  "close", "open", "process", "approve", "countersign", "notarize",
+  "witness", "photograph", "film", "interview", "survey", "inspect",
+  "audit", "evaluate", "assess", "screen", "recruit", "mentor",
+  "coach", "teach", "brief", "debrief", "summarize", "document",
+  "archive", "migrate", "integrate", "configure", "install",
+  "maintain", "repair", "replace", "upgrade",
 ]);
+
+// Inflected forms of the elided-task verbs (review 6454574512):
+// base, -ing (with and without the silent e), -ed, and -s forms —
+// so "negotiating"/"ordering"/"preparing" read as verbs while
+// noun lookalikes ("bedding") do not.
+const ELIDED_TASK_VERB_FORMS = new Set<string>(
+  [...ELIDED_TASK_VERBS].flatMap((v) => {
+    const stem = v.replace(/e$/, "");
+    return [v, `${v}ing`, `${stem}ing`, `${v}ed`, `${stem}ed`, `${v}s`, `${stem}s`];
+  }),
+);
 
 function clausesForSegment(segment: string): SegmentClause[] {
   const matches = assignmentMatches(segment);
@@ -746,14 +765,16 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // January 20" is an object noun, while "preparing the
       // venue" is a task.
       const secondWord = (spanWords[1] ?? "").toLowerCase();
-      // The -ing/-ed opening needs an OBJECT after it (reviews
-      // 6454452989, 6454516679): a determiner object ("preparing
-      // the venue") or a bare object ("negotiating contracts")
-      // marks the task; a preposition or deadline marker after
-      // the -ing word ("bedding for the shelter", "bedding by
-      // January 20") marks a noun with a modifier, not a task.
+      // The -ing/-ed opening must be a FORM OF A KNOWN VERB with
+      // an object after it (reviews 6454452989, 6454516679,
+      // 6454574512): "negotiating contracts" is a task (negotiate
+      // is a verb; contracts its bare object), while "bedding
+      // supplies" and "bedding for the shelter" are noun phrases
+      // — "bedding" is no verb's form, and a preposition or
+      // deadline marker after the opening is a modifier, not an
+      // object.
       const suffixVerb =
-        /(?:ing|ed)$/.test(firstWord) &&
+        ELIDED_TASK_VERB_FORMS.has(firstWord) &&
         secondWord.length > 0 &&
         !/^(?:for|with|in|on|at|to|from|of|by|before|until|due)$/.test(secondWord);
       const verbLike =
