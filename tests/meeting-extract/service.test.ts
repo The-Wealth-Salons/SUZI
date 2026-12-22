@@ -1683,24 +1683,6 @@ describe("meeting.extract.v1 service: model output failures", () => {
     const rejected = await run(input, outputFor("January 20, 2027"));
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
-    const outputFor = (due_date: string) =>
-      meetingOutput({
-        claims: [
-          claim("c1", "action_items", "Order bins", {
-            evidence: [ref("I will order bins")],
-            owner: "Priya Nair",
-            due_date,
-            owner_unknown_reason: null,
-            due_date_unknown_reason: null,
-          }),
-        ],
-        unknown_fields: [],
-      });
-    const accepted = await run(input, outputFor("January 20, 2027"));
-    expect(accepted.result.status).toBe("ok");
-    const rejected = await run(input, outputFor("February 10, 2027"));
-    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
-  });
 
   it("splits a following first-person commitment joined with 'whereas' (review 6452981604)", async () => {
     const text =
