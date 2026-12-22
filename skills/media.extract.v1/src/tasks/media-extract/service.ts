@@ -644,6 +644,22 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
       break;
     }
     const prevWord = gi >= 0 ? beforeWords[gi]! : "";
+    // Plural governors read like their singulars (review
+    // 6455766013): "approvals granted by…", "releases signed
+    // by…" — check the singular form against the exclusions too.
+    const prevSingular = prevWord.replace(/s$/, "");
+    if (
+      [
+        "the", "a", "an", "this", "that", "her", "his", "their", "its",
+        "release", "form", "document", "agreement", "contract", "letter",
+        "waiver", "permit", "certificate", "approval", "payment", "notice",
+        "application", "request", "signature", "receipt", "invoice",
+        "authorization", "confirmation", "endorsement", "submission",
+        "filing",
+      ].includes(prevSingular)
+    ) {
+      continue;
+    }
     if (
       prevWord === "the" || prevWord === "a" || prevWord === "an" ||
       prevWord === "this" || prevWord === "that" ||
