@@ -635,7 +635,10 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // assignment ("I will draft the schedule and Marcus Bell will
       // order bins") is its own clause: split at the assignment.
       const prefix = segment.slice(0, match.start);
-      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\band\b/i.test(prefix)) {
+      // Coordinated by "and" or contrastively by "but" (review
+      // 6452555660): "I will order bins … but Marcus Bell will draft
+      // the schedule …" is two clauses, exactly as with "and".
+      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\b(?:and|but)\b/i.test(prefix)) {
         splitStarts.push(match.start);
       }
     } else {
