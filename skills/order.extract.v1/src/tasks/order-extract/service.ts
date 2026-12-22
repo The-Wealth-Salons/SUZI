@@ -650,10 +650,38 @@ const MONETARY_LABEL_MODIFIERS = new Set(["amount", "due", "is", "the", "of"]);
  * Returns the label's concept, or undefined when no label governs the
  * numeric (start of quote, another numeric, or an unrelated word first).
  */
+// Spelled-out currency words that form annotations with the same
+// effect as codes (review 6452570916): "Subtotal (US dollars)".
+const MONETARY_CURRENCY_WORDS = new Set([
+  "dollars", "dollar", "euros", "euro", "pounds", "pound", "pesos",
+  "peso", "rupees", "rupee", "yen", "francs", "franc", "kronor",
+  "krona", "yuan", "won", "reals", "real", "rand", "cents", "cent",
+]);
+
 function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
+  // Whether the scan is inside a spelled-out currency annotation
+  // (the token just skipped, toward the amount, was a currency
+  // word such as "dollars" or "pesos").
+  let skippedCurrencyWord = false;
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
+    if (MONETARY_CURRENCY_WORDS.has(token)) {
+      skippedCurrencyWord = true;
+      continue;
+    }
+    // Inside a spelled-out annotation ("US dollars", "Mexican
+    // pesos", "New Taiwan dollars"), the qualifier tokens preceding
+    // the currency word belong to the annotation too: skip them
+    // until a label word (or the compound "total") stops the scan.
+    if (
+      skippedCurrencyWord &&
+      MONETARY_LABEL_WORDS[token] === undefined &&
+      token !== "total"
+    ) {
+      continue;
+    }
+    skippedCurrencyWord = false;
     // A currency annotation between label and amount does not change
     // the governing label (reviews 6452497054, 6452535143):
     // "Subtotal (USD): $60.00" is still the subtotal. An allowlist of

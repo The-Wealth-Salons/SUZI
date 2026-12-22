@@ -1103,6 +1103,8 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       ["total_amount", "$6.50", "Shipping (USD): $6.50"],
       ["total_amount", "$60.00", "Subtotal (MXN): $60.00"],
       ["total_amount", "$60.00", "Subtotal (INR): $60.00"],
+      ["total_amount", "$60.00", "Subtotal (US dollars): $60.00"],
+      ["total_amount", "$60.00", "Shipping (Mexican pesos): $60.00"],
     ] as const) {
       const input = orderInput({
         requested_fields: [field],
@@ -1126,6 +1128,18 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     });
     const { result } = await run(okInput, okOutput);
     expect(result.status).toBe("ok");
+    // Positive spelled-out annotation control (review 6452570916).
+    const spelledText = "Total (US dollars): $60.00";
+    const spelledInput = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: spelledText }])],
+    });
+    const spelledOutput = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(spelledText)] })],
+      unknown_fields: [],
+    });
+    const spelled = await run(spelledInput, spelledOutput);
+    expect(spelled.result.status).toBe("ok");
     // Positive own-field case for an unlisted code (review
     // 6452535143): shipping under an SEK annotation supports
     // shipping_amount.
