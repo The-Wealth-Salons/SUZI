@@ -620,6 +620,11 @@ function assignmentMatches(segment: string): { name: string; start: number }[] {
   const matches: { name: string; start: number }[] = [];
   for (const match of segment.matchAll(pattern)) {
     if (match[1] !== undefined && match[1] !== "I") {
+      // A negated construction assigns nothing (review 6454216541):
+      // "Marcus Bell will not order bins" explicitly denies the
+      // commitment — the word right after the auxiliary decides.
+      const tailStart = (match.index ?? 0) + (match[0]?.length ?? 1) - 1;
+      if (/^(?:not|never)\b/i.test(segment.slice(tailStart))) continue;
       matches.push({ name: match[1], start: match.index ?? 0 });
     }
   }
@@ -882,7 +887,13 @@ const FIRST_PERSON_COMMITMENT =
   /(?:\bI\s*['’]\s*ll\b|\bI\s+(?:will|shall|am\s+going\s+to)\b|\bI\s*['’]\s*m\s+going\s+to\b)/i;
 
 function segmentStatesFirstPersonCommitment(segment: string): boolean {
-  return FIRST_PERSON_COMMITMENT.test(segment);
+  const match = FIRST_PERSON_COMMITMENT.exec(segment);
+  if (match === null) return false;
+  // A negated commitment states the opposite (review 6454216541):
+  // "I will not order bins" is not the speaker's commitment.
+  const after = segment.slice((match.index ?? 0) + match[0].length);
+  if (/^\s+(?:not|never)\b/i.test(after)) return false;
+  return true;
 }
 
 /**
