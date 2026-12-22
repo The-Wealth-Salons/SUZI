@@ -856,35 +856,33 @@ function claimValueSupportedByEvidence(
     for (const ref of evidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       for (const segment of statementSegments(ref.quote)) {
-        // Numerics: complete subsequence, in order, within this segment.
-        const segNumerics = segment.filter((t) => numericRE.test(t));
-        let si = 0;
-        let matched = 0;
-        for (const n of valueNumerics) {
-          while (si < segNumerics.length && segNumerics[si] !== n) si++;
-          if (si >= segNumerics.length) break;
-          si++;
-          matched++;
-        }
-        if (matched !== valueNumerics.length) continue;
-        // Words: a contiguous non-negated run within this segment, or
-        // every distinct word present in this segment with a
-        // non-negated occurrence.
-        const contiguousAt = findContiguousSubsequence(segment, valueWords);
-        if (contiguousAt >= 0 && !(contiguousAt > 0 && isNegatedAt(segment, contiguousAt))) {
+        // The value's COMPLETE token sequence — words and numerics
+        // interleaved exactly as written — must occur as one contiguous,
+        // non-negated run inside this single segment: the complete
+        // transcription of one item/fact (review 6451437323). Matching
+        // the words and the numeric subsequence independently within
+        // the segment still transferred another item's numerics to the
+        // matched words: "Mug red 2 $5 $10" passed against "Mug red 3
+        // $10 $30, Tote blue 2 $5 $10" (the mug's words, the tote's
+        // numbers). Bag membership was removed for the same reason in
+        // review 6451382743 ("Mug blue 3 $10 $30"; "Blue Mug 3"). A
+        // value whose parts are merely co-present in a segment is not
+        // stated by that segment.
+        for (let start = 0; start + valueTokens.length <= segment.length; start++) {
+          if (segment[start] !== valueTokens[0]) continue;
+          let run = true;
+          for (let k = 1; k < valueTokens.length; k++) {
+            if (segment[start + k] !== valueTokens[k]) {
+              run = false;
+              break;
+            }
+          }
+          if (!run) continue;
+          if (start > 0 && isNegatedAt(segment, start)) continue;
           jointOk = true;
           break;
         }
-        // Bag membership is NOT a second chance here (review
-        // 6451382743): independently present words plus an ordered
-        // numeric subsequence within one comma-joined segment fabricated
-        // "Mug blue 3 $10 $30" from "Mug red 3 $10 $30, Tote blue 2 $5
-        // $10" (the tote's variant transferred to the mug) and "Blue Mug
-        // 3" from "Seller: Blue Market, Customer: Mug Club 3." (separate
-        // parties joined). Mixed values are supported only by the
-        // complete verbatim token sequence (attempted above) or by the
-        // contiguous word run + ordered numerics within one segment —
-        // i.e. by the same item/fact, never by a bag of its parts.
+        if (jointOk) break;
       }
       if (jointOk) break;
     }

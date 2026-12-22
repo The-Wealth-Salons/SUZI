@@ -959,6 +959,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(adapter.calls).toBe(1);
   });
 
+  it("rejects an items value borrowing another item's numerics within one segment (numeric transfer, review 6451437323)", async () => {
+    // The words match the mug; every numeric matches the tote. Support
+    // requires the complete transcription of ONE item — words and
+    // numerics interleaved as written, contiguous in one segment.
+    const text = "Mug red 3 $10 $30, Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug red 2 $5 $10", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
