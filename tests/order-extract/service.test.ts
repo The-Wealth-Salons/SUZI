@@ -892,6 +892,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a word-only seller_name fabricated within one comma-joined segment (Blue Mug, review 6451315989)", async () => {
+    // A comma does not split statement segments, so segment-scoped token
+    // membership still joined the seller's "Blue" with the customer's
+    // "Mug". Word-only values are phrase-only: no complete phrase, no
+    // support.
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts the faithful word-only seller_name in the comma-joined form (Blue Market, review 6451315989)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({

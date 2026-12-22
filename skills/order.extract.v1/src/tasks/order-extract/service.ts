@@ -761,6 +761,18 @@ function claimValueSupportedByEvidence(
       wordMatchOk = true;
       break;
     }
+    if (!wordMatchOk && valueNumerics.length === 0) {
+      // Word-only values (names and other pure-word fields) are supported
+      // ONLY as a complete phrase: the contiguous, non-negated run above
+      // or nothing (review 6451315989). Token membership — even scoped to
+      // one punctuation-delimited segment — fabricates values from
+      // separate facts sharing a segment: "Blue Mug" was accepted from
+      // the single segment "Seller: Blue Market, Customer: Mug Club."
+      // because a comma does not split segments, joining the seller's
+      // "Blue" with the customer's "Mug". A name is its phrase; if the
+      // phrase does not occur, the value is not stated.
+      return false;
+    }
     if (!wordMatchOk) {
       // Fallback (R4): the verbatim-phrase attempt above (the complete
       // word sequence as one contiguous, non-negated run in a single
@@ -773,7 +785,9 @@ function claimValueSupportedByEvidence(
       // one statement with a word from an unrelated statement. Values
       // whose words are spread across segments or quotes fail here.
       // Short tokens (< 3 chars) keep the boundary-aware containment
-      // check, scoped to the same single segment's text.
+      // check, scoped to the same single segment's text. Word-only
+      // values never reach this fallback (see above); the joint
+      // word+numeric binding below is the guard for mixed values.
       let segmentOk = false;
       for (const ref of evidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
