@@ -1434,8 +1434,13 @@ function evaluateValueSupport(
       // (wordMatchOk) is the support, exactly as quoted.
       const nameLikeField =
         PARTY_FIELDS.has(field) || field.endsWith("_name") || field === "payment_status";
-      if (nameLikeField && !segmentMatchOk) return false;
-      if (!nameLikeField && !wordMatchOk) return false;
+      // Monetary fields require the segment result too (review
+      // 6455198181): the label guard for textual amounts lives in
+      // the segment loop, so a monetary field may not fall through
+      // on the quote-level run alone.
+      const segmentRequired = nameLikeField || MONETARY_FIELDS.has(field);
+      if (segmentRequired && !segmentMatchOk) return false;
+      if (!segmentRequired && !wordMatchOk) return false;
     }
     if (!wordMatchOk) {
       // Fallback (R4): the verbatim-phrase attempt above (the complete

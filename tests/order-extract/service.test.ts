@@ -1565,6 +1565,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("requires the segment label result for textual monetary values (review 6455198181)", async () => {
+    const cross = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal: waived" }])],
+    });
+    const bad = await run(
+      cross,
+      orderOutput({
+        claims: [claim("c1", "shipping_amount", "waived", { evidence: [ref("Subtotal: waived")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const own = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Shipping: Free" }])],
+    });
+    const good = await run(
+      own,
+      orderOutput({
+        claims: [claim("c1", "shipping_amount", "Free", { evidence: [ref("Shipping: Free")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good.result.status).toBe("ok");
+  });
+
   it("binds textual monetary values to their governing label (review 6455121378)", async () => {
     for (const text of ["Shipping: Free", "Subtotal: Free"]) {
       const input = orderInput({
