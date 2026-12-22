@@ -583,6 +583,8 @@ const NEGATION_INTERVENING_MODIFIERS = new Set([
   // paid" — the negator's scope runs through them.
   "currently", "actually", "really", "necessarily", "technically",
   "officially", "formally", "simply", "merely", "even",
+  // Non--ly degree modifiers (review 6453057363): "not quite paid".
+  "quite", "somewhat", "nearly", "almost", "rather",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
@@ -696,6 +698,18 @@ const MONETARY_CURRENCY_WORDS = new Set([
   "dollars", "dollar", "euros", "euro", "pounds", "pound", "pesos",
   "peso", "rupees", "rupee", "yen", "francs", "franc", "kronor",
   "krona", "yuan", "won", "reals", "real", "rand", "cents", "cent",
+]);
+
+// Party-name fields and the statement labels that identify them
+// (review 6453057363): a statement opening with a party label
+// ("Seller:", "Customer:") states THAT party's name.
+const PARTY_FIELDS = new Set(["seller_name", "customer_name"]);
+const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
+  ["seller", "seller_name"],
+  ["vendor", "seller_name"],
+  ["customer", "customer_name"],
+  ["buyer", "customer_name"],
+  ["client", "customer_name"],
 ]);
 
 // Numeric-token matcher at module scope (review 6452920905): the
@@ -968,6 +982,19 @@ function claimValueSupportedByEvidence(
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegments(ref.quote);
           for (const segment of segments) {
+            // Party-label binding (review 6453057363): a statement
+            // labeled for the OTHER party ("Customer: Mug Club")
+            // cannot support this party's name claim ("seller_name:
+            // Mug Club"). Unlabeled statements support either party;
+            // a statement labeled for this field supports it.
+            const partyField = PARTY_FIELD_FOR_LABEL.get(segment[0] ?? "");
+            if (
+              PARTY_FIELDS.has(field) &&
+              partyField !== undefined &&
+              partyField !== field
+            ) {
+              continue;
+            }
             // Same occurrence enumeration within the segment (review
             // 6452236649): a negated first occurrence does not end
             // the search inside this statement either.

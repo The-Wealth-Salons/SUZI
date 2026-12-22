@@ -1195,6 +1195,47 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("binds party names to their labeled statements (review 6453057363)", async () => {
+    const text = "Seller: Blue Market. Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const swapped = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, swapped);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("rejects an affirmative payment status negated as 'not quite paid' (review 6453057363)", async () => {
+    const text = "Payment status: not quite paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful qualified transcription still passes.
+    const negOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "not quite paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const neg = await run(input, negOutput);
+    expect(neg.result.status).toBe("ok");
+  });
+
   it("validates a total across intervening wording without throwing (review 6452920905)", async () => {
     const text = "Total estimated amount: $60.00";
     const input = orderInput({
