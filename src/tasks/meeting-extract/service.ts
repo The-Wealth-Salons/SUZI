@@ -707,6 +707,29 @@ function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | n
  * punctuation/case differences do not defeat it and a name embedded
  * in a longer word does not satisfy it.
  */
+/**
+ * True when the normalized full owner name occurs in at least one
+ * evidence block across any source.  Used to verify that an expanded
+ * owner (e.g. "Ben Carter") actually appears in the transcript when
+ * the speaker label is only a prefix (e.g. "Ben").  The speaker label
+ * is excluded from the search — a name that only matches the label has
+ * no independent occurrence.
+ */
+function expandedNameInEvidence(ownerNeedle: string, index: BlockIndex, speaker: string): boolean {
+  const speakerNeedle = normalizeForMatch(speaker);
+  // Only guard when the owner expands the speaker.
+  if (ownerNeedle.length <= speakerNeedle.length) return true;
+  if (!ownerNeedle.startsWith(speakerNeedle)) return true;
+  // The owner is longer than the speaker — verify it occurs independently.
+  for (const blockMap of index.values()) {
+    for (const text of blockMap.values()) {
+      const normalized = normalizeForMatch(text);
+      if (labelOccursInText(ownerNeedle, normalized)) return true;
+    }
+  }
+  return false;
+}
+
 function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOutput): void {
   for (const claim of output.claims) {
     if (claim.field !== "action_items") continue;
@@ -737,10 +760,18 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
       const owner = claim.owner;
       const needle = normalizeForMatch(owner);
       // The owner is named as the action's assignee inside its own
-      // segment (the leading speaker label does not count).
+      // segment (the leading speaker label does not count).  A bare
+      // occurrence is not enough — "Sofia Reyes" in "Marcus Bell will
+      // send the report to Sofia Reyes" is a recipient, not the
+      // assignee.  The segment must assign the action to this owner
+      // with the "X will …" pattern.
       const namedAsAssignee =
         needle.length > 0 &&
-        actionSegments.some((segment) => labelOccursInText(needle, segment.stripped));
+        actionSegments.some((segment) => {
+          if (!labelOccursInText(needle, segment.stripped)) return false;
+          const assignee = thirdPartyAssigneeInSegment(segment.raw);
+          return assignee !== null && normalizeForMatch(assignee) === needle;
+        });
       // Or the owner is the speaker and the segment states that
       // speaker's own first-person commitment — unless the segment
       // explicitly assigns the action to someone else.
@@ -750,7 +781,13 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         }
         if (!segmentStatesFirstPersonCommitment(segment.raw)) return false;
         const assignee = thirdPartyAssigneeInSegment(segment.raw);
-        return assignee === null || speakerIdentifiesOwner(assignee, owner);
+        if (assignee !== null && !speakerIdentifiesOwner(assignee, owner)) return false;
+        // When the speaker label is a prefix (e.g. "Ben" → "Ben
+        // Carter"), the expanded name must appear in the evidence
+        // somewhere — otherwise the owner is an invented identity
+        // that the transcript never states.
+        if (!expandedNameInEvidence(needle, index, segment.speaker)) return false;
+        return true;
       });
       if (!namedAsAssignee && !speakerCommitment) {
         throw new TaskFailure("CLAIM_INTEGRITY_INVALID");

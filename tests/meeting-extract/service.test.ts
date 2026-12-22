@@ -1125,11 +1125,19 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
-  it("accepts a first-person commitment under a first-name-only speaker label for the fully named owner (review 6450949778)", async () => {
+  it("accepts a first-person commitment under a first-name-only speaker label for the fully named owner (review 6450949778, 6451088780)", async () => {
     const text = "Ben: I will buy the seeds by February 10, 2027.";
     const input = meetingInput({
       requested_fields: ["action_items"],
-      evidence: [source("ev1", [{ block_id: "b1", text }])],
+      evidence: [
+        source("ev1", [
+          { block_id: "b1", text },
+          {
+            block_id: "b2",
+            text: "Ben Carter is the community garden coordinator and leads several teams.",
+          },
+        ]),
+      ],
     });
     const output = meetingOutput({
       claims: [
@@ -1182,6 +1190,50 @@ describe("meeting.extract.v1 service: model output failures", () => {
     });
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
+  });
+
+  it("rejects an action item that assigns the recipient as owner (review 6451088780)", async () => {
+    const text = "Priya Nair: Marcus Bell will send the report to Sofia Reyes.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Send the report", {
+          evidence: [ref("Marcus Bell will send the report to Sofia Reyes")],
+          owner: "Sofia Reyes",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a speaker-prefix owner whose expanded name never appears in the evidence (review 6451088780)", async () => {
+    const text = "Ben: I will buy the seeds.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Buy the seeds", {
+          evidence: [ref("I will buy the seeds")],
+          owner: "Ben InventedSurname",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
   it("rejects quotes that follow injected instructions instead of the evidence", async () => {
