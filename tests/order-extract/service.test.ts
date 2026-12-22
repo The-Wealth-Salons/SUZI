@@ -1054,6 +1054,35 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("rejects a total claimed from a spaced or hyphenated subtotal label (review 6452302453)", async () => {
+    for (const text of ["Sub total: $60.00", "Sub-total: $60.00"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("accepts a faithful item line containing an abbreviation (review 6452302453)", async () => {
+    const text = "St. James Mug red 3 $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug red 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts a word-only value affirmed by a later occurrence after a negated one (review 6452236649)", async () => {
     // First occurrence negated, a later statement (or a later
     // occurrence in the same statement) affirms the value.

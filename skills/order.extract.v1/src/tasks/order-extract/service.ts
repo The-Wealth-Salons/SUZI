@@ -654,6 +654,13 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
+    // Compound label (review 6452302453): "Sub total" is a subtotal,
+    // not a total — a "total" token directly preceded by "sub"
+    // resolves to the subtotal concept. (The hyphenated "sub-total"
+    // survives normalization as one token and is in the table.)
+    if (token === "total" && i > 0 && tokens[i - 1] === "sub") {
+      return "subtotal";
+    }
     return MONETARY_LABEL_WORDS[token];
   }
   return undefined;
@@ -961,7 +968,11 @@ function claimValueSupportedByEvidence(
     }
     for (const ref of evidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-      for (const segment of statementSegments(ref.quote)) {
+      // Abbreviation-aware segments (review 6452302453): a faithful
+      // item line containing "St." is one item line; merged segments
+      // rejoin only abbreviation periods, never hard delimiters, so
+      // cross-item splices stay rejected.
+      for (const segment of abbreviationMergedSegments(ref.quote)) {
         // The value's COMPLETE token sequence — words and numerics
         // interleaved exactly as written — must occur as one contiguous,
         // non-negated run inside this single segment: the complete
@@ -1007,7 +1018,7 @@ function claimValueSupportedByEvidence(
     let runOk = false;
     for (const ref of evidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-      for (const segment of statementSegments(ref.quote)) {
+      for (const segment of abbreviationMergedSegments(ref.quote)) {
         for (let start = 0; start + valueTokens.length <= segment.length; start++) {
           if (segment[start] !== valueTokens[0]) continue;
           let run = true;
