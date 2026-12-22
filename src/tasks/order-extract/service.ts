@@ -657,19 +657,34 @@ function statementSegmentsWithBoundaries(
 ): { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] {
   const parts = text.split(/((?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+)/);
   const out: { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] = [];
-  for (let i = 0; i < parts.length; i += 2) {
+  // Boundary state ACCUMULATES across skipped empty segments (review
+  // 6452020675): in "Seller: Co; . Customer: Mug" the middle segment
+  // normalizes to zero tokens, and the boundary before "Customer" must
+  // still remember the semicolon — hard if ANY intervening delimiter
+  // run was hard, period only if every run was periods.
+  let pendingSeen = false;
+  let pendingHard = false;
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 1) {
+      pendingSeen = true;
+      if (/[;\n\r!?]/.test(parts[i]!)) pendingHard = true;
+      continue;
+    }
     const tokens = normalizeForValueSupport(parts[i]!);
     if (tokens.length === 0) continue;
-    const delim = i === 0 ? null : (parts[i - 1] ?? "");
     out.push({
       tokens,
       boundaryBefore:
-        delim === null
+        out.length === 0
           ? null
-          : /[;\n\r!?]/.test(delim)
+          : pendingHard
             ? "hard"
-            : "period",
+            : pendingSeen
+              ? "period"
+              : null,
     });
+    pendingSeen = false;
+    pendingHard = false;
   }
   return out;
 }

@@ -1077,6 +1077,27 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("rejects splices where a hard delimiter hides behind a tokenless segment (review 6452020675)", async () => {
+    // "Seller: Co; . Customer: Mug": the middle segment normalizes to
+    // zero tokens; the boundary before "Customer" must still remember
+    // the semicolon.
+    for (const text of [
+      "Seller: Co; . Customer: Mug",
+      "Seller: Co\n. Customer: Mug",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", "Co Customer", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
