@@ -1,0 +1,131 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "meeting_title",
+      "value": "Book Club Planning Meeting",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Book Club Planning Meeting"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "meeting_date",
+      "value": "February 5, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "February 5, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "facilitator",
+      "value": "Dana Cole",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Facilitated by Dana Cole"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "attendees",
+      "value": "Dana Cole",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Attendees: Dana Cole"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "attendees",
+      "value": "Sam Ortiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Sam Ortiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "decisions",
+      "value": "Read one novel each month",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "We decided to read one novel each month"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "action_items",
+      "value": "Reserve the library room",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "I will reserve the library room"
+        }
+      ],
+      "owner": "Sam Ortiz",
+      "due_date": null,
+      "owner_unknown_reason": null,
+      "due_date_unknown_reason": "not_stated"
+    },
+    {
+      "claim_id": "c8",
+      "field": "action_items",
+      "value": "Email the group about snacks",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Someone should email the group about snacks"
+        }
+      ],
+      "owner": null,
+      "due_date": null,
+      "owner_unknown_reason": "not_stated",
+      "due_date_unknown_reason": "not_stated"
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "open_questions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "next_meeting_date",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

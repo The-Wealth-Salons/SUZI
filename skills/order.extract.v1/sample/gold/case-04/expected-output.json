@@ -1,0 +1,77 @@
+{
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "abstention_reason": "multiple_documents",
+  "claims": [],
+  "unknown_fields": [
+    {
+      "field": "seller_name",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "order_date",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "customer_name",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "customer_contact",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "items",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "subtotal",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "shipping_amount",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "total_amount",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "currency",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "payment_method",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "payment_status",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "fulfillment_method",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "delivery_address",
+      "reason": "target_unclear"
+    },
+    {
+      "field": "notes",
+      "reason": "target_unclear"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": [
+    {
+      "code": "possible_multiple_documents",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Merch Order Sheet. Seller: Blue Mesa Leather Goods"
+        }
+      ]
+    }
+  ]
+}

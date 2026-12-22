@@ -284,22 +284,6 @@ function normalizeForMatch(text: string): string {
 const UNSPACED_SCRIPT_CHAR =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}]/u;
 
-/** True when every character of the token belongs to a script written without word spaces. */
-function isUnspacedScriptToken(token: string): boolean {
-  if (token.length === 0) return false;
-  for (const char of token) {
-    if (!UNSPACED_SCRIPT_CHAR.test(char)) return false;
-  }
-  return true;
-}
-
-/** Contiguous substring containment for tokens in unspaced scripts, after NFKC case folding. */
-function quoteContainsUnspacedToken(word: string, quote: string): boolean {
-  const normalizedWord = word.normalize("NFKC").toLowerCase();
-  const normalizedQuote = quote.normalize("NFKC").toLowerCase();
-  return normalizedQuote.includes(normalizedWord);
-}
-
 /**
  * One edge of a candidate match is a real boundary unless the match
  * plainly continues a longer word: both the label's edge character and
@@ -509,62 +493,13 @@ function checkFieldCoverage(requested: NeedField[], output: NeedInterpretationOu
  * path where a genuine quote is paired with an arbitrary value such as an
  * unstated sensitive attribute or a materially different amount.
  */
-function normalizeForContainmentFallback(text: string): string {
-  return text
-    .normalize("NFKC")
-    // NFKC does not fold U+2212 MINUS SIGN to ASCII hyphen-minus; without
-    // this fold the punctuation strip below would silently drop the sign,
-    // turning "\u2212300" into the positive token "300".
-    .replace(/\u2212/g, "-")
-    .toLowerCase()
-    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
-    .replace(/\$/g, "\u0001USD\u0002")
-    .replace(/€/g, "\u0001EUR\u0002")
-    .replace(/£/g, "\u0001GBP\u0002")
-    .replace(/¥/g, "\u0001JPY\u0002")
-    .replace(/(\d)-(\d)/g, "$1\u0003$2")
-    .replace(/-/g, "\u0001MINUS\u0002")
-    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
-    .replace(/\u0000/g, ".")
-    .replace(/\u0001USD\u0002/g, "$")
-    .replace(/\u0001EUR\u0002/g, "€")
-    .replace(/\u0001GBP\u0002/g, "£")
-    .replace(/\u0001JPY\u0002/g, "¥")
-    .replace(/\u0001MINUS\u0002/g, "-")
-    .replace(/\u0001/g, "")
-    .replace(/\u0002/g, "")
-    .replace(/\u0003/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function claimValueSupportedByEvidence(
   value: string,
   evidence: SpannedEvidenceReference[],
   blocks: BlockIndex,
 ): boolean {
-  const numericRE = /^[$€£¥]?-?\d+(?:\.\d+)?$/;
-
   const valueTokens = normalizeForValueSupport(value);
-  if (valueTokens.length === 0) {
-    // Short content/literal values (e.g. "LA", "東京") are dropped by the
-    // length filter.  Fall back to boundary-aware normalized-string
-    // containment: the collapsed value must occur inside at least one
-    // quote's collapsed string with a real token boundary on both sides.
-    // For space-delimited scripts this stops "LA" matching inside
-    // "place"; for unspaced scripts (Han/kana/Hangul/Thai/Lao) a script
-    // change itself counts as a boundary, so "東京" still matches inside
-    // a Japanese sentence with no spaces.
-    const collapsedValue = normalizeForContainmentFallback(value);
-    if (collapsedValue.length > 0) {
-      for (const ref of evidence) {
-        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
-        if (blockText === undefined) continue;
-        if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
-      }
-    }
-    return false;
-  }
+  if (valueTokens.length === 0) return false;
 
   // Collect all quote tokens (the union across all evidence / quotes).
   const allQuoteTokens = new Set<string>();
@@ -576,65 +511,38 @@ function claimValueSupportedByEvidence(
     }
   }
 
-  // Classify value tokens into numeric (integer or decimal, possibly
-  // prefixed with currency symbol or minus sign) and word tokens.
+  // Classify value tokens into numeric (integer or decimal, retaining sign
+  // and currency symbol) and word tokens.
+  const numericRE = /^(?:[$€£¥])?-?\d+(\.\d+)?$/;
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
-  // Word tokens: every distinct word token must be accounted for.
-  // Tokens written in scripts without word spaces (Han, kana, Hangul,
-  // Thai, Lao) are verified by contiguous substring containment in the
-  // quote text — in these scripts script change, not whitespace, is the
-  // only available boundary.  Tokens in space-delimited scripts are
-  // verified with the boundary-aware fallback so a short value like "LA"
-  // still matches "live in LA" but does not match as a substring inside
-  // "place", and every token (short or long) is validated so a mixed-
-  // length value cannot hide an unsupported short token such as "LA" or
-  // "no" behind a longer word such as "housing".
+  // Every distinct word token from the value must appear verbatim in at
+  // least one quote. A majority or floor-n threshold lets unsupported
+  // sensitive content through whenever enough innocuous words also match
+  // (e.g. "I prefer to speak in Spanish and am an undocumented immigrant"
+  // against a Spanish-preference quote). Deduplicating the value tokens
+  // closes token-padding bypasses like "Spanish Spanish undocumented".
   const distinctWords = [...new Set(valueWords)];
-  for (const word of distinctWords) {
-    if (isUnspacedScriptToken(word)) {
-      let found = false;
-      for (const ref of evidence) {
-        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
-        if (blockText === undefined) continue;
-        if (quoteContainsUnspacedToken(word, ref.quote)) {
-          found = true;
-          break;
-        }
-      }
-      if (!found) return false;
-    } else {
-      const collapsedWord = normalizeForContainmentFallback(word);
-      if (collapsedWord.length === 0) continue;
-      let found = false;
-      for (const ref of evidence) {
-        const blockText = blocks.get(ref.evidence_id)?.get(ref.block_id);
-        if (blockText === undefined) continue;
-        if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
-          found = true;
-          break;
-        }
-      }
-      if (!found) return false;
+  if (distinctWords.length > 0) {
+    let matches = 0;
+    for (const word of distinctWords) {
+      if (allQuoteTokens.has(word)) matches++;
     }
+    if (matches < distinctWords.length) return false;
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
-  // a quote (including its currency/sign prefix), AND the sequence of
-  // the full normalized numeric tokens must be a subsequence of their
-  // order in at least one quote.  The verbatim check closes the path
-  // where a currency or sign is changed (e.g. "$300" vs "€300").  The
-  // full-token sequence check closes the path where amounts are
-  // reassigned between facts or currencies/signs are swapped
-  // (e.g. value "The rent is $300 and I can pay $850" against a
-  // "$850 rent / $300 payment" quote, or "€300 $300" against
-  // "$300 €300").
+  // at least one quote (preserving sign and currency symbol), AND their
+  // sequence order in the value must be a subsequence of their order in at
+  // least one quote.  This closes the path where amounts are reassigned
+  // between facts (e.g. value "The rent is $300 and I can pay $850"
+  // against a "$850 rent / $300 payment" quote), and it prevents a
+  // currency or sign mismatch such as "$300" vs "€300" or "-300" vs "300"
+  // from being silently accepted.
   if (valueNumerics.length > 0) {
-    // Every distinct numeric token must appear verbatim in the quote set.
-    const distinctNumerics = [...new Set(valueNumerics)];
-    for (const num of distinctNumerics) {
-      if (!allQuoteTokens.has(num)) return false;
+    for (const numericToken of valueNumerics) {
+      if (!allQuoteTokens.has(numericToken)) return false;
     }
 
     // Gather the sequence of full normalized numeric tokens (currency/sign
@@ -667,33 +575,68 @@ function claimValueSupportedByEvidence(
 
 /**
  * Normalization for the value-support check. Unicode NFKC normalization,
- * case folding, and tokenisation on non-word boundaries. Numeric tokens
- * (amounts, decimals, or currency-prefixed numbers) are kept as single
- * tokens so that "$300", "€300", "$-300", and "50.18" remain distinct.
- * All other letter/digit tokens are also kept, including short location
- * codes like "LA" and negations like "no": discarding them whenever a
- * longer token survived let unsupported short content bypass the gate.
- * Callers must apply boundary-aware matching to short word tokens so they
- * do not match as substrings inside longer words.
+ * case folding, and tokenisation on non-word boundaries. Currency symbols
+ * and leading minus signs on numeric amounts are preserved so that
+ * "$300" is distinguishable from "€300" and "-300" from "300". Decimal
+ * numbers (e.g. "50.18") are kept as a single token. Short content words
+ * such as "no" and two-character location tokens such as "la" are kept;
+ * only a small closed stop-word list is removed.
  */
 function normalizeForValueSupport(text: string): string[] {
-  return text
+  const stopWords = new Set([
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "of",
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "with",
+    "from",
+    "by",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "it",
+    "its",
+    "i",
+    "we",
+    "you",
+    "he",
+    "she",
+    "they",
+    "my",
+    "our",
+    "your",
+    "his",
+    "her",
+    "their",
+    "this",
+    "that",
+    "these",
+    "those",
+  ]);
+  const normalized = text
     .normalize("NFKC")
     // NFKC does not fold U+2212 MINUS SIGN to ASCII hyphen-minus; without
     // this fold the punctuation strip below would silently drop the sign,
-    // turning "\u2212300" into the positive token "300".
+    // turning "−300" into the positive token "300".
     .replace(/\u2212/g, "-")
     .toLowerCase()
-    // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
-    // Preserve currency symbols and minus signs adjacent to digits so
-    // that "$300", "€300", "$-300", and "-300" remain distinct tokens.
-    // Encode them as ASCII marker strings that survive the next strip.
     .replace(/\$/g, "\u0001USD\u0002")
     .replace(/€/g, "\u0001EUR\u0002")
     .replace(/£/g, "\u0001GBP\u0002")
     .replace(/¥/g, "\u0001JPY\u0002")
-    .replace(/(\d)-(\d)/g, "$1\u0003$2") // protect dash in phone numbers etc.
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
     .replace(/-/g, "\u0001MINUS\u0002")
     .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003]+/gu, " ")
     .replace(/\u0000/g, ".")
@@ -709,6 +652,8 @@ function normalizeForValueSupport(text: string): string[] {
     .trim()
     .split(" ")
     .filter((token) => token.length > 0);
+
+  return normalized;
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {

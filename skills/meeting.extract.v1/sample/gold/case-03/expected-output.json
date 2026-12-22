@@ -1,0 +1,105 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "meeting_title",
+      "value": "Neighborhood Watch Meeting",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Neighborhood Watch Meeting"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "meeting_date",
+      "value": "February 8, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "February 8, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "facilitator",
+      "value": "Robin Ellis",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Facilitated by Robin Ellis"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "attendees",
+      "value": "Robin Ellis",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Attendees: Robin Ellis"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "attendees",
+      "value": "Pat Morgan",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Pat Morgan"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "attendees",
+      "value": "Jamie Fox",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Jamie Fox"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "decisions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "action_items",
+      "reason": "not_stated"
+    },
+    {
+      "field": "open_questions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "next_meeting_date",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

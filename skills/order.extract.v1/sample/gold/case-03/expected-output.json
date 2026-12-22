@@ -1,0 +1,66 @@
+{
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "abstention_reason": "not_an_order_sheet",
+  "claims": [],
+  "unknown_fields": [
+    {
+      "field": "seller_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "order_date",
+      "reason": "not_stated"
+    },
+    {
+      "field": "customer_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "customer_contact",
+      "reason": "not_stated"
+    },
+    {
+      "field": "items",
+      "reason": "not_stated"
+    },
+    {
+      "field": "subtotal",
+      "reason": "not_stated"
+    },
+    {
+      "field": "shipping_amount",
+      "reason": "not_stated"
+    },
+    {
+      "field": "total_amount",
+      "reason": "not_stated"
+    },
+    {
+      "field": "currency",
+      "reason": "not_stated"
+    },
+    {
+      "field": "payment_method",
+      "reason": "not_stated"
+    },
+    {
+      "field": "payment_status",
+      "reason": "not_stated"
+    },
+    {
+      "field": "fulfillment_method",
+      "reason": "not_stated"
+    },
+    {
+      "field": "delivery_address",
+      "reason": "not_stated"
+    },
+    {
+      "field": "notes",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

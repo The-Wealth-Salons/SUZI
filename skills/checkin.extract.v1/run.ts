@@ -131,15 +131,7 @@ function buildAdapter(kind: string | undefined): ExtractionAdapter {
       "WARNING: MOCK MODE, NO MODEL. The adapter returns a canned response written for the bundled sample evidence. " +
         "This demonstrates the offline workflow and real validation; it is not inference and says nothing about model accuracy.\n",
     );
-    let canned: string;
-    try {
-      canned = readFileSync(MOCK_OUTPUT, "utf8");
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? "unknown";
-      throw new UsageError(
-        `cannot read canned model output (${code === "ENOENT" ? "file not found" : code})`,
-      );
-    }
+    const canned = readFileSync(MOCK_OUTPUT, "utf8");
     return createMockAdapter({ cannedOutputText: canned });
   }
   if (adapterKind === "live") {
@@ -184,14 +176,7 @@ async function main(): Promise<number> {
   const result = await service.execute(input);
   const text = `${JSON.stringify(result, null, 2)}\n`;
   if (values.out !== undefined) {
-    try {
-      writeFileSync(values.out, text, "utf8");
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? "unknown";
-      throw new UsageError(
-        `cannot write output file (${code === "ENOENT" ? "file not found" : code})`,
-      );
-    }
+    writeFileSync(values.out, text, "utf8");
   } else {
     process.stdout.write(text);
   }
