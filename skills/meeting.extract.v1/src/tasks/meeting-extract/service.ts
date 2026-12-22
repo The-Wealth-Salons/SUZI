@@ -738,10 +738,13 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // "<word> the/a/an <word>" ("negotiate the contract") is a
       // verb with its object — an object list never opens that way
       // ("the blue pens" starts with the determiner itself).
+      // "that" is NOT a determiner for this shape (review
+      // 6454340644): "pens that match" is a noun with a relative
+      // clause, not a verb phrase.
       const verbLike =
         ELIDED_TASK_VERBS.has(firstWord) ||
         /(?:ing|ed)$/.test(firstWord) ||
-        /^[a-z]+\s+(?:the|a|an|this|that)\s+[a-z]+/i.test(span);
+        /^[a-z]+\s+(?:the|a|an|this)\s+[a-z]+/i.test(span);
       // A span carrying its OWN explicit deadline is a separate
       // task whatever verb opens it (review 6453773002): the
       // date-based split the verb gate replaced must keep working

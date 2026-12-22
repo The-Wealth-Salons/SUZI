@@ -1772,6 +1772,28 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("keeps a noun-relative object phrase under its single task (review 6454340644)", async () => {
+    const text = "Priya Nair: I will order bins by January 20, 2027 and pens that match.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins by January 20, 2027 and pens that match", {
+          evidence: [ref("I will order bins by January 20, 2027 and pens that match")],
+          owner: "Priya Nair",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({
