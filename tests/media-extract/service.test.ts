@@ -972,6 +972,31 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // Missing PAPERWORK is not a denial either (review 6451450144): a
+  // provision verb whose object is a document — a consent FORM, a COPY
+  // of her consent — records absent paperwork, which must remain
+  // not_recorded / unknown, never a certified denial.
+  for (const [label, sentence] of [
+    ["provided a consent form", "Elena Ruiz has not provided a consent form for photos."],
+    ["given a copy of her consent", "Elena Ruiz has not given a copy of her consent for photos."],
+  ] as const) {
+    for (const value of ["denied", "granted"] as const) {
+      it(`rejects the missing-paperwork sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   it("still accepts the verbal bare stem as a denial ('did not consent to')", async () => {
     const sentence = "Elena Ruiz did not consent to photos.";
     const text = `Media record. ${sentence}`;

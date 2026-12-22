@@ -666,10 +666,52 @@ function isProseNegationCue(word: string): boolean {
  * consented", "did not grant") — or null when no consent-verb form has a
  * negation cue inside the bounded window before it.
  */
+const PROSE_PROVISION_VERB_FORMS = new Set([
+  "give", "gives", "gave", "given", "giving",
+  "provide", "provides", "provided", "providing",
+]);
+
+// Document objects: what paperwork is made of. A provision verb whose
+// object is one of these — "has not provided a consent form", "has not
+// given a copy of her consent" (review 6451450144) — records MISSING
+// PAPERWORK, not a withheld disposition: the sentence never states the
+// subject refused anything.
+const PROSE_DOCUMENT_OBJECT_TOKENS = new Set([
+  "form", "forms", "copy", "copies", "record", "records", "document",
+  "documents", "paperwork", "documentation", "release", "waiver",
+  "signature", "signatures",
+]);
+
 function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
   const tokens = proseTokens(segment);
   for (let i = 0; i < tokens.length; i++) {
     if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
+    // Provision verbs bind only when their object is consent itself.
+    // When a document noun stands between the verb and "consent", the
+    // object is the document ("a consent form", "a copy of her
+    // consent") and the sentence is about paperwork, not disposition.
+    if (PROSE_PROVISION_VERB_FORMS.has(tokens[i]!.word)) {
+      let documentObject = false;
+      for (let m = i + 1; m < tokens.length; m++) {
+        if (PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m]!.word)) {
+          documentObject = true;
+          break;
+        }
+        // "consent" itself ends the scan — except that in the compound
+        // "a consent form" the document noun FOLLOWS it, so exactly one
+        // token past "consent" is inspected before stopping.
+        if (tokens[m]!.word === "consent") {
+          if (
+            tokens[m + 1] !== undefined &&
+            PROSE_DOCUMENT_OBJECT_TOKENS.has(tokens[m + 1]!.word)
+          ) {
+            documentObject = true;
+          }
+          break;
+        }
+      }
+      if (documentObject) continue;
+    }
     // The bare stem "consent" is a disposition verb only in its verbal
     // use: the infinitive complement "consent to …" with the stem
     // directly governed by a negation cue or an auxiliary/modal — "did
