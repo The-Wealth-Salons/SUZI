@@ -575,7 +575,11 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
     const dashLeading = text.slice(segStart, match.index) + " " + (match[1] ?? "");
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(dashLeading) ||
-      /\bsubject to\b/i.test(dashLeading)
+      /\bsubject to\b/i.test(dashLeading) ||
+      // Leading conditional constructions (review 6452867096):
+      // "Only after approval is obtained, Elena Ruiz - photo -
+      // granted." states a prerequisite, not a recorded grant.
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(dashLeading)
     ) {
       continue;
     }
@@ -1118,7 +1122,11 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     const proseLeading = segment.slice(0, disp.index);
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(proseLeading) ||
-      /\bsubject to\b/i.test(proseLeading)
+      /\bsubject to\b/i.test(proseLeading) ||
+      // Leading conditional constructions (review 6452867096):
+      // "Only after approval is obtained, Elena Ruiz granted
+      // consent for photos." states a prerequisite, not a grant.
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(proseLeading)
     ) {
       continue;
     }

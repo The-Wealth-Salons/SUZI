@@ -682,6 +682,27 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // Leading conditional constructions void entries too (review
+  // 6452867096): "Only after approval is obtained, Elena Ruiz
+  // granted consent for photos." states a prerequisite.
+  for (const text of [
+    "Only after approval is obtained, Elena Ruiz granted consent for photos.",
+    "Only after approval is obtained, Elena Ruiz — photo — granted.",
+  ]) {
+    it(`rejects a leading conditional construction: ${text.slice(0, 40)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
   // Leading qualifications void dash entries too (review
   // 6452670148): "Pending approval, Elena Ruiz — photo — granted."
   for (const prefix of ["Pending approval, ", "Subject to approval, "]) {
