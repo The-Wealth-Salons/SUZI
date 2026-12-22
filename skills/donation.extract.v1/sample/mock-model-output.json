@@ -1,0 +1,192 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "sender_organization",
+      "value": "Bright Corner Collective",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Bright Corner Collective"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "sender_name",
+      "value": "Marisol Vega",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Marisol Vega"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "sender_role",
+      "value": "Development Director",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Development Director"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "recipient_name",
+      "value": "Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Ms. Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "recipient_organization",
+      "value": "Harborview Partners Foundation",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Harborview Partners Foundation"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "request_type",
+      "value": "cash_donation",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "a cash donation of $7,500"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "amount_requested",
+      "value": "$7,500",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "cash donation of $7,500"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "items_requested",
+      "value": "fresh produce and shelf-stable staples",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "fresh produce and shelf-stable staples"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "purpose",
+      "value": "purchase fresh produce and shelf-stable staples for the drive",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "to purchase fresh produce and shelf-stable staples for the drive"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "program_or_event_name",
+      "value": "Spring Pantry Restock Drive",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Spring Pantry Restock Drive"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "event_date",
+      "value": "Saturday, April 17, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Saturday, April 17, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "response_deadline",
+      "value": "March 5, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "by March 5, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "contact_name",
+      "value": "Tomas Reed",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b6",
+          "quote": "Tomas Reed"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "contact_detail",
+      "value": "treed@brightcorner.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b6",
+          "quote": "treed@brightcorner.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}

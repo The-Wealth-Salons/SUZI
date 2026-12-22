@@ -1,0 +1,34 @@
+{
+  "skill": "event.extract.v1",
+  "model": "qwen2.5:7b",
+  "baseUrl": "http://127.0.0.1:11434/v1",
+  "route": "E2B swarm sandbox / local Ollama",
+  "ollamaContextLength": 16384,
+  "timestamp": "2026-12-21T13:40:19.412Z",
+  "speedGuardTokPerSec": 3.204769498205705,
+  "latencyMs": 301323,
+  "status": "failed",
+  "failureCode": "MODEL_UNAVAILABLE",
+  "exitCode": 1,
+  "testSuite": {
+    "command": "npm test",
+    "testFilesPassed": 17,
+    "testFilesFailed": 0,
+    "testsPassed": 218,
+    "testsFailed": 0,
+    "failingTests": []
+  },
+  "typecheck": {
+    "command": "npm run typecheck",
+    "passed": false,
+    "errors": [
+      "src/routes/sitemap[.]xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+    ]
+  },
+  "result": {
+    "status": "failed",
+    "error": {
+      "code": "MODEL_UNAVAILABLE"
+    }
+  }
+}

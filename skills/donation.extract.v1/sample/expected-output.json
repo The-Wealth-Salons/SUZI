@@ -1,0 +1,293 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "donation.extract.v1",
+    "request_id": "example-req-donation-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "claim_id": "c1",
+        "field": "sender_organization",
+        "value": "Bright Corner Collective",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Bright Corner Collective",
+            "span": {
+              "start": 17,
+              "end": 41,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "field": "sender_name",
+        "value": "Marisol Vega",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Marisol Vega",
+            "span": {
+              "start": 32,
+              "end": 44,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "field": "sender_role",
+        "value": "Development Director",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Development Director",
+            "span": {
+              "start": 61,
+              "end": 81,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "field": "recipient_name",
+        "value": "Priya Nair",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Ms. Priya Nair",
+            "span": {
+              "start": 5,
+              "end": 19,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c5",
+        "field": "recipient_organization",
+        "value": "Harborview Partners Foundation",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Harborview Partners Foundation",
+            "span": {
+              "start": 84,
+              "end": 114,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c6",
+        "field": "request_type",
+        "value": "cash_donation",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "a cash donation of $7,500",
+            "span": {
+              "start": 15,
+              "end": 40,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c7",
+        "field": "amount_requested",
+        "value": "$7,500",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "cash donation of $7,500",
+            "span": {
+              "start": 17,
+              "end": 40,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c8",
+        "field": "items_requested",
+        "value": "fresh produce and shelf-stable staples",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "fresh produce and shelf-stable staples",
+            "span": {
+              "start": 53,
+              "end": 91,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c9",
+        "field": "purpose",
+        "value": "purchase fresh produce and shelf-stable staples for the drive",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "to purchase fresh produce and shelf-stable staples for the drive",
+            "span": {
+              "start": 41,
+              "end": 105,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c10",
+        "field": "program_or_event_name",
+        "value": "Spring Pantry Restock Drive",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Spring Pantry Restock Drive",
+            "span": {
+              "start": 123,
+              "end": 150,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c11",
+        "field": "event_date",
+        "value": "Saturday, April 17, 2027",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Saturday, April 17, 2027",
+            "span": {
+              "start": 51,
+              "end": 75,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c12",
+        "field": "response_deadline",
+        "value": "March 5, 2027",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "by March 5, 2027",
+            "span": {
+              "start": 19,
+              "end": 35,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c13",
+        "field": "contact_name",
+        "value": "Tomas Reed",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b6",
+            "quote": "Tomas Reed",
+            "span": {
+              "start": 29,
+              "end": 39,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c14",
+        "field": "contact_detail",
+        "value": "treed@brightcorner.example",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b6",
+            "quote": "treed@brightcorner.example",
+            "span": {
+              "start": 67,
+              "end": 93,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "unknown_fields": [],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "donation.extract.v1@1.0.0",
+      "prompt_digest": "960ffb28a0e41d87e33038b47a6cc2168d92084e69d0914a4500ab4d0b268039",
+      "input_schema_digest": "a766661a59203d10be9bfc8766813fc3494c157fb5685707caecced4a9f4645a",
+      "output_schema_digest": "140c78efab8fd2dd4631cd2cb375e63c6177de0fadfa843fbdd37239d665cb70",
+      "input_digest": "99ccd263e80d34079b4f22bf3fc120d78133acd09c2a5ec7306eba27519d14ad",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}
