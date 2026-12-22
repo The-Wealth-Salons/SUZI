@@ -1195,6 +1195,25 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("requires the complete value inside the quote itself, not only its block statement (review 6453576092)", async () => {
+    const cases: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Mug red 3 $10 $30", field: "items", value: "Mug red 3 $10 $30", quote: "Mug" },
+      { text: "Customer: Jane Smith", field: "customer_name", value: "Jane Smith", quote: "Jane" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("rejects label-only quotes and keeps labels across abbreviation periods (review 6453513581)", async () => {
     const labelOnly: { text: string; field: string; value: string; quote: string }[] = [
       { text: "Seller: Blue Market", field: "seller_name", value: "Blue Market", quote: "Seller:" },

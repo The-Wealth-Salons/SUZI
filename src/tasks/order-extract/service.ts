@@ -1036,19 +1036,35 @@ function supportTextForRef(
   return block.slice(start, stop);
 }
 
+// Dual evaluation (reviews 6453452180, 6453513581, 6453576092):
+// the value must be FULLY supported by the model-selected quotes
+// themselves (membership — the complete value is stated inside the
+// quoted evidence), AND fully supported when each quote is
+// expanded to its enclosing source-block statement (governing
+// context — party labels, monetary labels, and negation the
+// shortened quote omitted). Either failure rejects the claim.
 function claimValueSupportedByEvidence(
   value: string,
   evidence: EvidenceReference[],
   blocks: BlockIndex,
   field: string,
 ): boolean {
-  const numericRE = NUMERIC_TOKEN_RE;
-  // All support evaluation runs on the block-statement support
-  // texts, never the bare model-selected quotes (review 6453452180).
+  if (!evaluateValueSupport(value, evidence, blocks, field)) return false;
   const supportEvidence = evidence.map((ref) => ({
     ...ref,
     quote: supportTextForRef(ref, blocks),
   }));
+  return evaluateValueSupport(value, supportEvidence, blocks, field);
+}
+
+function evaluateValueSupport(
+  value: string,
+  evidence: EvidenceReference[],
+  blocks: BlockIndex,
+  field: string,
+): boolean {
+  const numericRE = NUMERIC_TOKEN_RE;
+  const supportEvidence = evidence;
 
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
@@ -1070,26 +1086,6 @@ function claimValueSupportedByEvidence(
   for (const ref of supportEvidence) {
     if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
     quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
-  }
-
-  // Quote-local membership precondition (review 6453513581): the
-  // expanded context validates the GOVERNING labels/negation of a
-  // quoted occurrence — it must never supply the value itself. A
-  // label-only quote ("Seller:", "Total:") contains none of the
-  // claimed value's tokens and supports nothing, however the
-  // surrounding statement reads.
-  {
-    const valueTokenSet = new Set(valueTokens);
-    let anyIntersection = false;
-    for (const ref of evidence) {
-      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-      const own = normalizeForValueSupport(ref.quote);
-      if (own.some((token) => valueTokenSet.has(token))) {
-        anyIntersection = true;
-        break;
-      }
-    }
-    if (!anyIntersection) return false;
   }
 
   // Collect all quote tokens as a union set for verbatim-membership checks.
