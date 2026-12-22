@@ -642,6 +642,7 @@ function assignmentMatches(
       const NON_LY_ADVERBS = new Set([
         "then", "now", "already", "just", "fully", "still", "yet",
         "almost", "quite", "rather", "even", "also", "too", "very",
+        "most", "more", "less", "least", "much", "far", "so",
       ]);
       for (const w of tailWords) {
         if (/^(?:not|never)$/.test(w)) {
