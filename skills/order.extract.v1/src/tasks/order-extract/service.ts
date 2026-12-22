@@ -563,6 +563,15 @@ const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont"
 // immediately preceding token.
 const NEGATION_INTERVENING_MODIFIERS = new Set(["yet", "still"]);
 
+// Tokens whose trailing period is an abbreviation, not a statement
+// boundary (review 6451825672): "St. James Merch", "Dr. Jane Smith".
+// Used to rejoin statement segments split mid-name by the period rule;
+// single-letter initials ("J. Smith") are handled alongside by length.
+const WORD_ONLY_ABBREVIATION_TOKENS = new Set([
+  "st", "dr", "mr", "mrs", "ms", "jr", "sr", "prof", "hon", "vs",
+  "etc", "inc", "ltd", "co", "corp", "ave", "blvd", "rd", "mt",
+]);
+
 /**
  * True when the token at `index` in `tokens` is negated: scanning backwards
  * from the token, a negator appears before any word other than an
@@ -777,7 +786,30 @@ function claimValueSupportedByEvidence(
       if (wordMatchOk) {
         for (const ref of evidence) {
           if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-          for (const segment of statementSegments(ref.quote)) {
+          // Abbreviation-aware segments (review 6451825672):
+          // statementSegments splits at every period, dividing faithful
+          // abbreviated names ("St. James Merch", "Dr. Jane Smith")
+          // mid-phrase. Rejoin a segment to its successor when it ends
+          // in an abbreviation token or a single-letter initial — the
+          // period there is not a statement boundary. Delimiter splits
+          // (";" / newline) and ordinary sentence periods are untouched,
+          // so cross-statement splices stay rejected.
+          const rawSegments = statementSegments(ref.quote);
+          const segments: string[][] = [];
+          for (const seg of rawSegments) {
+            const prev = segments[segments.length - 1];
+            if (
+              prev !== undefined &&
+              prev.length > 0 &&
+              (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
+                prev[prev.length - 1]!.length === 1)
+            ) {
+              prev.push(...seg);
+            } else {
+              segments.push([...seg]);
+            }
+          }
+          for (const segment of segments) {
             const matchStart = findContiguousSubsequence(segment, valueWords);
             if (matchStart < 0) continue;
             if (matchStart > 0 && isNegatedAt(segment, matchStart)) continue;

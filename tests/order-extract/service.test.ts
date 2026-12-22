@@ -1034,6 +1034,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("accepts faithfully transcribed abbreviated word-only names (review 6451825672)", async () => {
+    // statementSegments splits at the abbreviation period; the phrase
+    // is one name in one statement and must stay supported.
+    for (const [field, value] of [
+      ["seller_name", "St. James Merch"],
+      ["customer_name", "Dr. Jane Smith"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text: value }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(value)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
