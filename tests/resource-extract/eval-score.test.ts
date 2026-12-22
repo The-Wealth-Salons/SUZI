@@ -200,6 +200,19 @@ describe("resource extraction evaluation scoring", () => {
     },
   );
 
+  it("rejects independent prices joined by ordinary prose as a sum", () => {
+    // "$10 for intake and $15 for follow-up" should not match "$25"
+    // because the two prices are independent and not a single $25 service.
+    expect(valueMatches("$25", "$10 for intake and $15 for follow-up", "cost")).toBe(false);
+    const score = scoreCase(
+      fixture("d01-clean-career-center"),
+      accepted([{ field: "cost", value: "$10 for intake and $15 for follow-up" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
   it("rejects a negated numeric cost claim as a match", () => {
     expect(valueMatches("$25", "No charge of $25", "cost")).toBe(false);
     const score = scoreCase(

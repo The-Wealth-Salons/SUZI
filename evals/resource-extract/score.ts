@@ -284,57 +284,71 @@ export function valueMatches(
 
     /**
      * Enumerate each denomination-aware monetary amount in `value` with
-     * its original clause. A component is either a single "$X.Y" / "X
-     * dollars" / "X cents" token, or a phrase that combines a dollar or word
-     * amount with an explicit cents phrase ("$25 and 50 cents", "25 dollars
-     * and 50 cents"). Independent service prices separated by clause
-     * delimiters are returned as separate components so they are never summed.
+     * its original clause. Every "$X.Y" / "X dollars" / "X cents" token
+     * becomes its own component so independent prices joined by ordinary
+     * prose are never summed. Only an explicit trailing "and N cents"
+     * phrase attaches to the immediately preceding dollar amount
+     * ("$25 and 50 cents"). Independent service prices separated by clause
+     * delimiters also stay separate.
      */
     const costAmountComponents = (value: string): CostComponent[] => {
       const clauses = normalizeForComparison(value).split(/[;:,](?=\s|$)/);
-      return clauses
-        .map((clause) => {
-          // Explicit word-boundary dollar token(s). Combine a primary
-          // dollar amount with an attached "and N cents" phrase only.
-          const dollarAmounts = [...clause.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
-          if (dollarAmounts.length > 0) {
-            const baseCents = dollarAmounts.reduce(
-              (sum, m) => sum + Math.round(Number(m[1]!) * 100),
-              0,
-            );
-            // Only one "and N cents" adjuster is expected for a total.
-            const centsAddon = clause.match(/\band\s+(\d+)\s+cents?\b/);
-            const total = centsAddon ? baseCents + Number(centsAddon[1]!) : baseCents;
-            return { key: String(total), clause };
+      const components: CostComponent[] = [];
+      for (const clause of clauses) {
+        const trimmed = clause.trim();
+        if (!trimmed) continue;
+
+        // Explicit word-boundary dollar token(s). Emit a separate
+        // component for each independent dollar amount so prices joined
+        // by ordinary prose ("$10 for intake and $15 for follow-up")
+        // are never accidentally summed. A trailing "and N cents" phrase
+        // attaches to the last dollar amount in the clause only.
+        const dollarAmounts = [...trimmed.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
+        if (dollarAmounts.length > 0) {
+          // Determine whether an "and N cents" adjuster belongs to the last amount.
+          const centsAddon = trimmed.match(/\band\s+(\d+)\s+cents?\b/);
+          dollarAmounts.forEach((m, idx) => {
+            const base = Math.round(Number(m[1]!) * 100);
+            const isLast = idx === dollarAmounts.length - 1;
+            const total = isLast && centsAddon ? base + Number(centsAddon[1]!) : base;
+            components.push({ key: String(total), clause: trimmed });
+          });
+          continue;
+        }
+
+        // Spelled-out dollars / cents. Same attached-cents handling.
+        const wordAmounts = [...trimmed.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
+        if (wordAmounts.length > 0) {
+          const first = wordAmounts[0]!;
+          const isCentsWord = first[2]!.toLowerCase().startsWith("cent");
+          let total = isCentsWord
+            ? Math.round(Number(first[1]!))
+            : Math.round(Number(first[1]!) * 100);
+          const centsAddon = trimmed.match(/\band\s+(\d+)\s+cents?\b/);
+          if (centsAddon) {
+            total += Number(centsAddon[1]!);
           }
-          // Spelled-out dollars / cents. Same attached-cents handling.
-          const wordAmounts = [...clause.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
-          if (wordAmounts.length > 0) {
-            const first = wordAmounts[0]!;
-            const isCentsWord = first[2]!.toLowerCase().startsWith("cent");
-            let total = isCentsWord
-              ? Math.round(Number(first[1]!))
-              : Math.round(Number(first[1]!) * 100);
-            const centsAddon = clause.match(/\band\s+(\d+)\s+cents?\b/);
-            if (centsAddon) {
-              total += Number(centsAddon[1]!);
-            }
-            return { key: String(total), clause };
-          }
-          // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
-          // Require a word boundary and disallow hyphenated forms so
-          // "25 cost-free sessions" is not treated as a price.
-          const unitAmounts = [
-            ...clause.matchAll(
-              /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
-            ),
-          ];
-          if (unitAmounts.length > 0) {
-            return { key: String(Math.round(Number(unitAmounts[0]![1]!) * 100)), clause };
-          }
-          return null;
-        })
-        .filter((c): c is CostComponent => c !== null);
+          components.push({ key: String(total), clause: trimmed });
+          continue;
+        }
+
+        // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
+        // Require a word boundary and disallow hyphenated forms so
+        // "25 cost-free sessions" is not treated as a price.
+        const unitAmounts = [
+          ...trimmed.matchAll(
+            /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
+          ),
+        ];
+        if (unitAmounts.length > 0) {
+          components.push({
+            key: String(Math.round(Number(unitAmounts[0]![1]!) * 100)),
+            clause: trimmed,
+          });
+          continue;
+        }
+      }
+      return components;
     };
     const costAmountKeys = (value: string): string[] =>
       costAmountComponents(value).map((c) => c.key);
