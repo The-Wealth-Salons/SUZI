@@ -712,6 +712,33 @@ const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
   ["client", "customer_name"],
 ]);
 
+// The party label governing an occurrence (review 6453112323): the
+// nearest party-label token BEFORE the occurrence within the same
+// statement segment. A statement can carry several labeled parties
+// ("Seller: Blue Market, Customer: Mug Club.") — each name belongs
+// to the label that precedes it, on every value path (word-only
+// and numeric-bearing alike: "Studio 54" is a name too).
+function partyGoverningField(
+  tokens: string[],
+  runStart: number,
+): string | undefined {
+  for (let i = runStart - 1; i >= 0; i--) {
+    const field = PARTY_FIELD_FOR_LABEL.get(tokens[i]!);
+    if (field !== undefined) return field;
+  }
+  return undefined;
+}
+
+function partyOccurrenceOk(
+  field: string,
+  tokens: string[],
+  runStart: number,
+): boolean {
+  if (!PARTY_FIELDS.has(field)) return true;
+  const governing = partyGoverningField(tokens, runStart);
+  return governing === undefined || governing === field;
+}
+
 // Numeric-token matcher at module scope (review 6452920905): the
 // label scan and the claim-support check must share one definition
 // — a copy local to claimValueSupportedByEvidence left the helper
@@ -997,8 +1024,27 @@ function claimValueSupportedByEvidence(
             }
             // Same occurrence enumeration within the segment (review
             // 6452236649): a negated first occurrence does not end
-            // the search inside this statement either.
-            if (!hasNonNegatedOccurrence(segment, valueWords)) continue;
+            // the search inside this statement either. Each
+            // occurrence must ALSO sit under its own party label
+            // (review 6453112323): in "Seller: Blue Market, Customer:
+            // Mug Club." the Mug Club occurrence is governed by the
+            // Customer label, not the statement's opening Seller.
+            let occurrenceOk = false;
+            for (let start = 0; start + valueWords.length <= segment.length; start++) {
+              let run = true;
+              for (let k = 0; k < valueWords.length; k++) {
+                if (segment[start + k] !== valueWords[k]) {
+                  run = false;
+                  break;
+                }
+              }
+              if (!run) continue;
+              if (start > 0 && isNegatedAt(segment, start)) continue;
+              if (!partyOccurrenceOk(field, segment, start)) continue;
+              occurrenceOk = true;
+              break;
+            }
+            if (!occurrenceOk) continue;
             segmentMatchOk = true;
             break;
           }
@@ -1109,7 +1155,11 @@ function claimValueSupportedByEvidence(
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         for (const seg of abbreviationMergedSegments(ref.quote)) {
           const verbatimAt = findContiguousSubsequence(seg, valueTokens);
-          if (verbatimAt >= 0 && !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt))) {
+          if (
+            verbatimAt >= 0 &&
+            !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
+            partyOccurrenceOk(field, seg, verbatimAt)
+          ) {
             jointOk = true;
             break;
           }
@@ -1147,6 +1197,7 @@ function claimValueSupportedByEvidence(
           }
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
+          if (!partyOccurrenceOk(field, segment, start)) continue;
           jointOk = true;
           break;
         }

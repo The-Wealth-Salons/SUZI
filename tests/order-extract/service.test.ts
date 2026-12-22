@@ -1195,6 +1195,49 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("binds each name occurrence to its governing party label on all paths (review 6453112323)", async () => {
+    // Numeric-bearing name under the other party's label.
+    const t1 = "Customer: Studio 54";
+    const in1 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t1 }])],
+    });
+    const bad1 = await run(
+      in1,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Studio 54", { evidence: [ref(t1)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad1.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const good1 = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: "Seller: Studio 54" }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Studio 54", { evidence: [ref("Seller: Studio 54")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good1.result.status).toBe("ok");
+    // Two labeled parties in ONE statement: the second name belongs
+    // to the second label.
+    const t2 = "Seller: Blue Market, Customer: Mug Club.";
+    const in2 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+    });
+    const bad2 = await run(
+      in2,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad2.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("binds party names to their labeled statements (review 6453057363)", async () => {
     const text = "Seller: Blue Market. Customer: Mug Club.";
     const input = orderInput({
