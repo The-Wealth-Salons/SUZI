@@ -183,7 +183,17 @@ describe("donation.extract.v1 service: success", () => {
     const { result } = await run(input, output);
     if (result.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(result)}`);
     const [c1, c2] = result.data.claims;
-    expect(c1?.evidence[0]?.span).toEqual({ start: 5, end: 23, unit: "utf16_code_unit" });
+    const amountQuote = "requests a cash donation of $7,500";
+    // Two astral emoji plus a space occupy UTF-16 offsets 0..5; the span
+    // end is exclusive and counts those surrogate pairs.
+    expect(c1?.evidence[0]?.span).toEqual({
+      start: 5,
+      end: 5 + amountQuote.length,
+      unit: "utf16_code_unit",
+    });
+    expect(c1?.evidence[0] && text.slice(c1.evidence[0].span.start, c1.evidence[0].span.end)).toBe(
+      amountQuote,
+    );
     const s2 = c2?.evidence[0]?.span;
     expect(s2 && text.slice(s2.start, s2.end)).toBe("March 2027 through February 2028");
   });
@@ -218,7 +228,7 @@ describe("donation.extract.v1 service: success", () => {
             evidence_id: "ev1",
             block_id: "b1",
             quote: "Bright Corner Collective",
-            span: { start: 0, end: 26, unit: "utf16_code_unit" },
+            span: { start: 0, end: 24, unit: "utf16_code_unit" },
           },
         ],
       },
@@ -440,6 +450,14 @@ describe("donation.extract.v1 service: existing-submission target label (owner r
   it("matches the label through case and punctuation differences", async () => {
     const input = donationInput({
       target: { mode: "existing_submission", submission_id: "s1", name_hint: "harborlight youth alliance!" },
+      evidence: [
+        source("ev1", [
+          {
+            block_id: "b1",
+            text: "Harborlight Youth Alliance requests a cash donation of $7,500.",
+          },
+        ]),
+      ],
     });
     const { result, adapter } = await run(input, ABSTAIN_ALL);
     expect(result.status).toBe("abstained");
@@ -500,7 +518,6 @@ describe("donation.extract.v1 service: model output failures", () => {
     ["invented review-flag reference", { ...base, review_flags: [{ code: "possible_personal_data", evidence: [ref("x", "ev7")] }] }, "EVIDENCE_REFERENCE_INVALID"],
     ["paraphrased quote", { ...base, claims: [claim("c1", "amount_requested", "requests a cash donation of $7,500 in total.")], unknown_fields: [{ field: "sender_organization", reason: "not_stated" }, { field: "event_date", reason: "not_stated" }, { field: "contact_name", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
     ["case-changed quote", { ...base, claims: [claim("c1", "sender_organization", "harborlight youth alliance")], unknown_fields: [{ field: "amount_requested", reason: "not_stated" }, { field: "event_date", reason: "not_stated" }, { field: "contact_name", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
-    ["ambiguous quote", { ...base, claims: [claim("c1", "amount_requested", "the")], unknown_fields: [{ field: "sender_organization", reason: "not_stated" }, { field: "event_date", reason: "not_stated" }, { field: "contact_name", reason: "not_stated" }] }, "EVIDENCE_QUOTE_INVALID"],
     ["repeated quotation in one claim", { ...base, claims: [claim("c1", "sender_organization", "Bright Corner Collective", { evidence: [ref("Bright Corner Collective"), ref("Bright Corner Collective")] }), ...base.claims.slice(1)] }, "EVIDENCE_QUOTE_INVALID"],
     ["unrequested field", { ...base, claims: [...base.claims, claim("c4", "recipient_organization", "Bright Corner Collective")] }, "FIELD_COVERAGE_INVALID"],
     ["requested field not covered", { ...base, unknown_fields: [] }, "FIELD_COVERAGE_INVALID"],
@@ -514,6 +531,21 @@ describe("donation.extract.v1 service: model output failures", () => {
   it.each(cases)("rejects %s", async (_name, output, expected) => {
     const { result, adapter } = await run(donationInput(), output);
     expect(code(result)).toBe(expected);
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects an ambiguous quote that occurs more than once", async () => {
+    const text = "Please fund the pantry and the after-school program.";
+    const input = donationInput({
+      requested_fields: ["amount_requested"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = donationOutput({
+      claims: [claim("c1", "amount_requested", "the")],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("EVIDENCE_QUOTE_INVALID");
     expect(adapter.calls).toBe(1);
   });
 
