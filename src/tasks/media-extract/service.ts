@@ -1068,6 +1068,18 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     }
     if (disposition === null || disp === null) continue;
 
+    // An unresolved qualification trailing the disposition voids the
+    // prose entry too (review 6452336997): "granted consent for
+    // photos pending approval" and "subject to approval" are not
+    // recorded consent — the same rule the dash extractor applies.
+    const proseTrailing = segment.slice(disp.index + disp.length);
+    if (
+      /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(proseTrailing) ||
+      /\bsubject to\b/i.test(proseTrailing)
+    ) {
+      continue;
+    }
+
     const media = PROSE_MEDIA_RE.exec(segment);
     if (media === null) continue;
     const mediaType: "photo" | "video" = /^(?:photo|picture)/i.test(media[1]!)
