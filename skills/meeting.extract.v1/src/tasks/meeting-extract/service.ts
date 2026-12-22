@@ -626,6 +626,21 @@ function assignmentMatches(segment: string): { name: string; start: number }[] {
   return matches;
 }
 
+// Common action verbs that can open an elided-subject coordinated
+// task ("… and draft the schedule") — see the elided split in
+// clausesForSegment (review 6453718289).
+const ELIDED_TASK_VERBS = new Set([
+  "draft", "send", "order", "book", "call", "email", "write", "prepare",
+  "review", "create", "submit", "deliver", "arrange", "schedule",
+  "confirm", "finalize", "update", "check", "present", "share", "post",
+  "upload", "print", "sign", "collect", "gather", "bring", "take",
+  "make", "set", "plan", "coordinate", "assemble", "distribute",
+  "notify", "invite", "research", "compile", "circulate", "forward",
+  "attach", "record", "file", "pay", "purchase", "reserve", "hire",
+  "train", "launch", "publish", "announce", "follow", "meet", "visit",
+  "ship", "pack", "label", "clean", "fix", "build", "test", "deploy",
+]);
+
 function clausesForSegment(segment: string): SegmentClause[] {
   const matches = assignmentMatches(segment);
   const splitStarts: number[] = [0];
@@ -704,14 +719,19 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const rest = segment.slice(verbStart);
       const spanEnd = rest.search(/\b(?:and|but|as well as)\s+/i);
       const span = spanEnd >= 0 ? rest.slice(0, spanEnd) : rest;
-      // The coordinated task's own deadline may be stated with
-      // by / before / until / due / on (reviews 6453247260,
-      // 6453290863): "draft the schedule before February 10, 2027"
-      // and "draft the schedule on February 10, 2027" are separate
-      // tasks with their own dates, exactly like the by-form.
-      if (!/\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span)) {
-        continue;
-      }
+      // The coordinated span must read as a TASK, with or without
+      // its own deadline (review 6453718289): "and draft the
+      // schedule" is a second task even when only the first task
+      // carries a date — requiring the second task's own
+      // by/before/until/due/on date left dateless second tasks in
+      // the first clause, free to borrow its deadline. A verb-form
+      // opening (a common action verb, or an -ing/-ed form) marks
+      // the task; a bare noun span ("and pens by January 20") is
+      // an object list under the first task and does not split.
+      const firstWord = (span.split(/\s+/)[0] ?? "").toLowerCase();
+      const verbLike =
+        ELIDED_TASK_VERBS.has(firstWord) || /(?:ing|ed)$/.test(firstWord);
+      if (!verbLike) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
       elidedStarts.add(verbStart);

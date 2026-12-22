@@ -1658,6 +1658,34 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("does not lend the first task's deadline to a dateless elided second task (review 6453718289)", async () => {
+    const text =
+      "Priya Nair: I will order bins by January 20, 2027 and draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (value: string, quote: string, due_date: string | null, reason: string | null) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", value, {
+            evidence: [ref(quote)],
+            owner: "Priya Nair",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: reason,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const borrowed = await run(input, outputFor("Draft the schedule", "draft the schedule", "January 20, 2027", null));
+    expect(code(borrowed.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const dateless = await run(input, outputFor("Draft the schedule", "draft the schedule", null, "not_stated"));
+    expect(dateless.result.status).toBe("ok");
+    const binsOk = await run(input, outputFor("Order bins", "I will order bins", "January 20, 2027", null));
+    expect(binsOk.result.status).toBe("ok");
+  });
+
   it("splits repeated first-person commitments joined with 'as well as' (review 6453655682)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 as well as I will draft the schedule on February 10, 2027.";
