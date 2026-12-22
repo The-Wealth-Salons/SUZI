@@ -1838,6 +1838,29 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("splits a gerund task with a bare object and no deadline of its own (review 6454516679)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell is responsible for ordering bins by January 20, 2027 and negotiating contracts.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Negotiating contracts", {
+          evidence: [ref("Marcus Bell is responsible for ordering bins by January 20, 2027 and negotiating contracts")],
+          owner: "Marcus Bell",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({
