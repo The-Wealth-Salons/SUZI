@@ -1,0 +1,35 @@
+{
+  "skill": "need.interpret.v1",
+  "model": "qwen2.5:7b",
+  "baseUrl": "http://127.0.0.1:11434/v1",
+  "route": "E2B swarm sandbox / local Ollama",
+  "ollamaContextLength": 16384,
+  "timestamp": "2026-12-21T14:06:00Z",
+  "speedGuardTokPerSec": 3.38,
+  "latencyMs": 274234,
+  "status": "failed",
+  "failureCode": "CLAIM_VALUE_UNSUPPORTED",
+  "exitCode": 1,
+  "testSuite": {
+    "command": "npm test",
+    "testFilesPassed": null,
+    "testFilesFailed": null,
+    "testsPassed": null,
+    "testsFailed": null,
+    "failingTests": [],
+    "note": "Suite exit 0 measured at this head in two prior attempts (2026-12-21); counts not re-measured in this lean retry."
+  },
+  "typecheck": {
+    "command": "npm run typecheck",
+    "passed": false,
+    "errors": [
+      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+    ]
+  },
+  "result": {
+    "status": "failed",
+    "error": {
+      "code": "CLAIM_VALUE_UNSUPPORTED"
+    }
+  }
+}
