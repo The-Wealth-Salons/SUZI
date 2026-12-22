@@ -1750,6 +1750,28 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("does not lend the first task's deadline to a dateless verb-phrase second task (review 6454286408)", async () => {
+    const text = "Priya Nair: I will order bins by January 20, 2027 and negotiate the contract.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Negotiate the contract", {
+          evidence: [ref("negotiate the contract")],
+          owner: "Priya Nair",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({

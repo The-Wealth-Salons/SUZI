@@ -734,8 +734,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // the task; a bare noun span ("and pens by January 20") is
       // an object list under the first task and does not split.
       const firstWord = (span.split(/\s+/)[0] ?? "").toLowerCase();
+      // A verb-phrase SHAPE also marks a task (review 6454286408):
+      // "<word> the/a/an <word>" ("negotiate the contract") is a
+      // verb with its object — an object list never opens that way
+      // ("the blue pens" starts with the determiner itself).
       const verbLike =
-        ELIDED_TASK_VERBS.has(firstWord) || /(?:ing|ed)$/.test(firstWord);
+        ELIDED_TASK_VERBS.has(firstWord) ||
+        /(?:ing|ed)$/.test(firstWord) ||
+        /^[a-z]+\s+(?:the|a|an|this|that)\s+[a-z]+/i.test(span);
       // A span carrying its OWN explicit deadline is a separate
       // task whatever verb opens it (review 6453773002): the
       // date-based split the verb gate replaced must keep working
