@@ -579,7 +579,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz - photo -
       // granted." states a prerequisite, not a recorded grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(dashLeading) ||
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,2}?(?:approval|consent|permission)\b|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(dashLeading) ||
       // A clause-initial subordinator (review 6453039050): the
       // segment OPENS with the prerequisite clause ("Once her
       // supervisor signs the form, Elena Ruiz - photo - granted.").
@@ -602,7 +602,7 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(trailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,2}?(?:approval|consent|permission)\b|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|after\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(trailing)
     ) {
       continue;
     }
@@ -1066,7 +1066,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     } else {
       const rawRefusal = PROSE_REFUSAL_RE.exec(segment);
       const rawGrant = PROSE_GRANT_RE.exec(segment);
-      // A disposition verb binds only with consent as its object
+      // A disposition verb binds only with\s+(?:\w+\s+){0,2}?(?:approval|consent|permission)\b consent as its object
       // (reviews 6451491663, 6451525174, 6451574399): paperwork
       // provision, media provision, review approval, and access grants
       // are not consent dispositions in either polarity.
@@ -1112,7 +1112,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(proseTrailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,2}?(?:approval|consent|permission)\b|upon approval|on condition that|(?:once\b|as long as)|contingent (?:on|upon)|after\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed)\b)\b/i.test(proseTrailing)
     ) {
       continue;
     }
@@ -1130,7 +1130,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz granted
       // consent for photos." states a prerequisite, not a grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(proseLeading) ||
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,2}?(?:approval|consent|permission)\b|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(proseLeading) ||
       // A clause-initial subordinator (review 6453039050): the
       // segment OPENS with the prerequisite clause ("Once the event
       // coordinator approves the release, consent for photos was

@@ -632,6 +632,20 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 
+  it("keeps a restriction that is not an approval prerequisite (review 6453384830)", async () => {
+    const text = "Elena Ruiz granted consent for photos only with attribution.";
+    const input = mediaInput({
+      requested_fields: ["consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   // Conditional dash entries record no disposition (review
   // 6452221060): "granted if she attended the event" states a
   // condition, in either polarity. An unresolved trailing
@@ -665,6 +679,8 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Consent records: Elena Ruiz — photo — granted only upon approval.",
     "Elena Ruiz granted consent for photos only when the coordinator approves the release.",
     "Elena Ruiz granted consent for photos only with supervisor approval.",
+    "Elena Ruiz granted consent for photos after her supervisor approves the release.",
+    "Consent records: Elena Ruiz — photo — granted after her supervisor approves the release.",
     "Consent records: Elena Ruiz — photo — granted only with supervisor approval.",
     "Elena Ruiz granted consent for photos when the coordinator approves the release.",
     "Consent records: Elena Ruiz — photo — granted when the coordinator approves the release.",
