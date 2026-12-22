@@ -631,7 +631,6 @@ function assignmentMatches(
       const tailWords = segment
         .slice(tailStart)
         .split(/\s+/)
-        .slice(0, 8)
         .map((w) => w.toLowerCase().replace(/[^a-z']/g, ""));
       let negated = false;
       // Clause-aware polarity (reviews 6455766108, 6456269855):
@@ -1023,7 +1022,6 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   const nextTokens = after
     .trim()
     .split(/\s+/)
-    .slice(0, 8)
     .map((t) => t.toLowerCase().replace(/[^a-z']/g, ""));
   const NON_LY_ADVERBS_FP = new Set([
     "then", "now", "already", "just", "fully", "still", "yet",
