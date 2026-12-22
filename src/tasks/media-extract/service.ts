@@ -1196,7 +1196,7 @@ function consentStatusHasEntrySupport(
     for (const entry of extractConsentEntries(text)) {
       if (entry.disposition !== statusClaim.value) continue;
       if (!quoteSpanContainsDisposition(resolution, entry)) continue;
-      if (!consentSubjectAndMediaMatchEntry(allClaims, ref.evidence_id, ref.block_id, entry, text)) {
+      if (!consentSubjectAndMediaMatchEntry(allClaims, entry, blocks)) {
         continue;
       }
       return true;
@@ -1207,15 +1207,19 @@ function consentStatusHasEntrySupport(
 
 function consentSubjectAndMediaMatchEntry(
   allClaims: ModelClaim[],
-  evidenceId: string,
-  blockId: string,
   entry: ConsentEntry,
-  text: string,
+  blocks: BlockIndex,
 ): boolean {
   for (const claim of allClaims) {
     if (claim.field !== "consent_subject_name" && claim.field !== "consent_media_type") continue;
     for (const ref of claim.evidence) {
-      if (ref.evidence_id !== evidenceId || ref.block_id !== blockId) continue;
+      // Identity/media binding is claim-set-wide, not block-local
+      // (review 6453607542): the claim set describes one consent
+      // record, so a subject/media claim binds to the status entry
+      // wherever its evidence lives — each quote resolves against
+      // its OWN block.
+      const text = blocks.get(ref.evidence_id)?.get(ref.block_id);
+      if (text === undefined) continue;
       const resolution = resolveQuote(text, ref.quote);
       if (resolution.kind !== "resolved") continue;
       // The claim set describes ONE consent record (the requested

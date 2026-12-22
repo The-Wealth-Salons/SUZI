@@ -632,6 +632,36 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 
+  it("binds subject/media claims to the status entry across evidence blocks (review 6453607542)", async () => {
+    const b1 = "Elena Ruiz appears in a video; no consent recorded.";
+    const b2 = "Media record. Marco Silva - photo - granted.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [
+        source("ev1", [
+          { block_id: "b1", text: b1 },
+          { block_id: "b2", text: b2 },
+        ]),
+      ],
+    });
+    const refIn = (block_id: string, text: string, quote: string) => ({
+      evidence_id: "ev1",
+      block_id,
+      quote,
+      span: { start: text.indexOf(quote), end: text.indexOf(quote) + quote.length, unit: "utf16_code_unit" as const },
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", "Elena Ruiz", { evidence: [refIn("b1", b1, "Elena Ruiz")] }),
+        claim("c2", "consent_media_type", "video", { evidence: [refIn("b1", b1, "video")] }),
+        claim("c3", "consent_status", "granted", { evidence: [refIn("b2", b2, "Marco Silva - photo - granted")] }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not let one person's subject/media claims ride on another's grant entry (review 6453548514)", async () => {
     const text = "Consent records: Elena Ruiz — photo — denied. Marco Silva — photo — granted.";
     const input = mediaInput({
