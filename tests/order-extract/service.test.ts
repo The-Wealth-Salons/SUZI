@@ -1097,6 +1097,50 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects an affirmative payment status read through ordinary negation (review 6452651286)", async () => {
+    for (const text of [
+      "Payment status: not fully paid",
+      "Payment status: hasn't been paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithful negative transcription itself still passes.
+    const negText = "Payment status: not fully paid";
+    const negInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: negText }])],
+    });
+    const negOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "not fully paid", { evidence: [ref(negText)] })],
+      unknown_fields: [],
+    });
+    const neg = await run(negInput, negOutput);
+    expect(neg.result.status).toBe("ok");
+  });
+
+  it("rejects a monetary value whose own label names a different field (review 6452651286)", async () => {
+    const text = "Subtotal (US dollars): $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "Subtotal (US dollars): $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps the governing monetary label across a currency annotation (review 6452497054)", async () => {
     for (const [field, value, text] of [
       ["total_amount", "$60.00", "Subtotal (USD): $60.00"],

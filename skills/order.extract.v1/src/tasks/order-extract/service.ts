@@ -555,13 +555,24 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  */
 
 // Common negator words that invert the meaning of a following token.
-const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont", "won't", "dont", "don't"]);
+// Negators, including the contraction STEMS normalization produces
+// (review 6452651286): the apostrophe is stripped as punctuation,
+// so "hasn't" tokenizes to "hasn" + "t" — the stem alone must read
+// as the negator, with the stray "t" handled in isNegatedAt.
+const NEGATORS = new Set([
+  "not", "never", "no", "non", "cannot", "can't", "wont", "won't",
+  "dont", "don't",
+  "hasn", "haven", "isn", "aren", "wasn", "weren", "didn", "doesn",
+  "couldn", "shouldn", "wouldn", "mustn", "ain",
+]);
 
 // Modifier words that can intervene between a negator and the token it
 // negates without breaking the negation: "not yet paid" and "not still
 // pending" negate "paid"/"pending" even though the negator is not the
 // immediately preceding token.
-const NEGATION_INTERVENING_MODIFIERS = new Set(["yet", "still"]);
+const NEGATION_INTERVENING_MODIFIERS = new Set([
+  "yet", "still", "fully", "been", "be", "being", "just", "already",
+]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
 // boundary (review 6451825672): "St. James Merch", "Dr. Jane Smith".
@@ -608,6 +619,9 @@ function isNegatedAt(tokens: string[], index: number): boolean {
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (NEGATORS.has(token)) return true;
+    // The stray "t" of a stripped contraction ("hasn" + "t"): the
+    // negator stem immediately before it governs (review 6452651286).
+    if (token === "t" && i > 0 && NEGATORS.has(tokens[i - 1]!)) return true;
     if (!NEGATION_INTERVENING_MODIFIERS.has(token)) return false;
   }
   return false;
@@ -1113,6 +1127,22 @@ function claimValueSupportedByEvidence(
   // be governed by a label word for a *different* monetary concept
   // (see monetaryLabelForNumeric).
   if (valueNumerics.length > 0) {
+    // The value's OWN label binds first (review 6452651286): when the
+    // claimed value itself carries a monetary label ("Subtotal (US
+    // dollars): $60.00" claimed as total_amount), that label governs
+    // the value — the quote-side occurrence search may not wander to
+    // a different, equal amount under the claimed field's label and
+    // certify the value from an occurrence that does not state it.
+    if (MONETARY_FIELDS.has(field)) {
+      let lastNumericIdx = -1;
+      for (let i = 0; i < valueTokens.length; i++) {
+        if (numericRE.test(valueTokens[i]!)) lastNumericIdx = i;
+      }
+      if (lastNumericIdx > 0) {
+        const ownLabel = monetaryLabelForNumeric(valueTokens, lastNumericIdx);
+        if (ownLabel !== undefined && ownLabel !== field) return false;
+      }
+    }
     const distinctNumerics = [...new Set(valueNumerics)];
     for (const num of distinctNumerics) {
       if (!allQuoteTokens.has(num)) return false;
