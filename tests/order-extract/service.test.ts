@@ -1097,6 +1097,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects an affirmative payment status negated through ordinary modifiers (review 6452974200)", async () => {
+    for (const text of [
+      "Payment status: not currently paid",
+      "Payment status: not actually paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("rejects an affirmative payment status under can't/won't contractions (review 6452729735)", async () => {
     for (const text of [
       "Payment status: can't be paid",

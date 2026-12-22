@@ -578,6 +578,11 @@ const CONTRACTION_NEGATION_STEMS = new Set(["can", "won", "don"]);
 // immediately preceding token.
 const NEGATION_INTERVENING_MODIFIERS = new Set([
   "yet", "still", "fully", "been", "be", "being", "just", "already",
+  // Ordinary adverbial modifiers (review 6452974200): "not currently
+  // paid" and "not actually paid" negate exactly like "not yet
+  // paid" — the negator's scope runs through them.
+  "currently", "actually", "really", "necessarily", "technically",
+  "officially", "formally", "simply", "merely", "even",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
