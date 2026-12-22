@@ -726,13 +726,19 @@ const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
 // part of the name, never a label.
 function partyLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();
-  for (const match of quote.matchAll(/\b(seller|vendor|customer|buyer|client)\s*:/gi)) {
+  // Search the compatibility-normalized representation (review
+  // 6453380730): the support tokenizer applies Unicode NFKC, under
+  // which a full-width colon (：) is label punctuation — searching
+  // the raw text for ASCII ":" alone made such labels invisible to
+  // the guard while the name still matched.
+  const normalized = quote.normalize("NFKC");
+  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)\s*:/gi)) {
     // Count with the SAME tokenizer the segments use
     // (normalizeForValueSupport, review 6453327707): the match
     // tokenizer splits decimals, grouped amounts, and hyphenated
     // text the support tokenizer preserves, which shifted every
     // label position after such content.
-    indices.add(normalizeForValueSupport(quote.slice(0, match.index)).length);
+    indices.add(normalizeForValueSupport(normalized.slice(0, match.index)).length);
   }
   return indices;
 }
