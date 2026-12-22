@@ -731,7 +731,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const firstWord = (span.split(/\s+/)[0] ?? "").toLowerCase();
       const verbLike =
         ELIDED_TASK_VERBS.has(firstWord) || /(?:ing|ed)$/.test(firstWord);
-      if (!verbLike) continue;
+      // A span carrying its OWN explicit deadline is a separate
+      // task whatever verb opens it (review 6453773002): the
+      // date-based split the verb gate replaced must keep working
+      // for verbs outside the list ("negotiate the contract by
+      // February 10, 2027").
+      const ownDeadline =
+        /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.test(span);
+      if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
       elidedStarts.add(verbStart);
