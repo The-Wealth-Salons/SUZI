@@ -922,7 +922,18 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
       return "line_total";
     }
     const label = MONETARY_LABEL_WORDS[token];
-    if (label !== undefined) return label;
+    if (label !== undefined) {
+      // A NEGATED label governs nothing (review 6454408973):
+      // "Subtotal is not provided on this order form …, amount
+      // due: $60.00 (total)" — the subtotal is explicitly absent;
+      // the scan skips it and keeps looking rather than letting it
+      // override the amount's own postfix label.
+      const negated =
+        tokens[i + 1] === "not" || tokens[i + 2] === "not" ||
+        tokens[i + 1] === "never" || tokens[i + 2] === "never" ||
+        tokens[i + 1] === "no" || tokens[i + 2] === "no";
+      if (!negated) return label;
+    }
     // Ordinary intervening wording does not erase the governing
     // label (reviews 6452863656, 6454354592): "Subtotal estimate:
     // $60.00" and "Subtotal, as shown on the order form for this
