@@ -981,11 +981,13 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         if (segment.speaker === null || !speakerIdentifiesOwner(segment.speaker, owner)) {
           return false;
         }
-        const supporting = clausesSupportingQuote(
-          segment.raw,
-          segment.quoteStart,
-          segment.quoteEnd,
-        );
+        // The first-person path binds to the SAME action-clause set
+        // as the named-assignee and due-date paths (review
+        // 6452828420): a quote from the speaker's OTHER task must not
+        // authorize the speaker as owner of this action, and a
+        // paraphrased action in a multi-clause segment fails closed
+        // here too.
+        const supporting = supportingClausesFor(segment);
         if (!supporting.some((clause) => segmentStatesFirstPersonCommitment(clause.text))) {
           return false;
         }

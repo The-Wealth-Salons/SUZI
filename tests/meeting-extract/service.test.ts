@@ -1632,6 +1632,29 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("does not let the speaker's other first-person task authorize ownership (review 6452828420)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027 and I will draft the schedule by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order the storage bins", {
+          evidence: [ref("I will draft the schedule")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "No due date was stated for this action.",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("fails closed when paraphrased task text cannot locate its clause in a multi-clause quote (review 6452737656)", async () => {
     const text =
       "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027 and Sofia Reyes will draft the schedule by February 10, 2027.";
