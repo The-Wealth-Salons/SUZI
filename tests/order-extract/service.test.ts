@@ -1195,6 +1195,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("rejects label-only quotes and keeps labels across abbreviation periods (review 6453513581)", async () => {
+    const labelOnly: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Seller: Blue Market", field: "seller_name", value: "Blue Market", quote: "Seller:" },
+      { text: "Total: $60.00", field: "total_amount", value: "$60.00", quote: "Total:" },
+      { text: "Customer: Dr. Jane Smith", field: "seller_name", value: "Jane Smith", quote: "Jane Smith" },
+    ];
+    for (const c of labelOnly) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithful customer claim across the abbreviation passes.
+    const okText = "Customer: Dr. Jane Smith";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["customer_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Dr. Jane Smith", { evidence: [ref("Dr. Jane Smith")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("resolves governing context from the source block, not the shortened quote (review 6453452180)", async () => {
     const cases: { text: string; field: string; value: string; quote: string }[] = [
       { text: "Seller: Blue Market; Customer: Mug Club", field: "seller_name", value: "Mug Club", quote: "Mug Club" },

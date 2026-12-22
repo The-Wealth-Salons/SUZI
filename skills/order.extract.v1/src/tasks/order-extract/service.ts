@@ -1002,7 +1002,20 @@ function supportTextForRef(
     const ch = block[i]!;
     if (ch === ";" || ch === "\n" || ch === "\r") return true;
     if (ch === "." || ch === "!" || ch === "?") {
-      return i + 1 >= block.length || /\s/.test(block[i + 1]!);
+      if (!(i + 1 >= block.length || /\s/.test(block[i + 1]!))) return false;
+      // Abbreviation periods are not boundaries (review
+      // 6453513581): "Customer: Dr. Jane Smith" is one statement —
+      // the same merging the segmenter applies, so a governing
+      // label before an abbreviation survives expansion.
+      if (ch === ".") {
+        let j = i - 1;
+        while (j >= 0 && /[A-Za-z]/.test(block[j]!)) j--;
+        const word = block.slice(j + 1, i).toLowerCase();
+        if (word.length === 1 || WORD_ONLY_ABBREVIATION_TOKENS.has(word)) {
+          return false;
+        }
+      }
+      return true;
     }
     return false;
   };
@@ -1057,6 +1070,26 @@ function claimValueSupportedByEvidence(
   for (const ref of supportEvidence) {
     if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
     quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
+  }
+
+  // Quote-local membership precondition (review 6453513581): the
+  // expanded context validates the GOVERNING labels/negation of a
+  // quoted occurrence — it must never supply the value itself. A
+  // label-only quote ("Seller:", "Total:") contains none of the
+  // claimed value's tokens and supports nothing, however the
+  // surrounding statement reads.
+  {
+    const valueTokenSet = new Set(valueTokens);
+    let anyIntersection = false;
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      const own = normalizeForValueSupport(ref.quote);
+      if (own.some((token) => valueTokenSet.has(token))) {
+        anyIntersection = true;
+        break;
+      }
+    }
+    if (!anyIntersection) return false;
   }
 
   // Collect all quote tokens as a union set for verbatim-membership checks.
