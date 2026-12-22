@@ -908,3 +908,35 @@ describe("media.extract.v1 service: negated consent with an intervening adverb i
     });
   }
 });
+
+describe("media.extract.v1 service: a negated refusal is neither a denial nor a grant (P1 regression, review 6451313258)", () => {
+  // "Elena Ruiz has not denied consent for photos." and "Elena Ruiz did
+  // not refuse consent for photos." record NO disposition: the refusal
+  // verb is itself negated. The bounded-window matcher previously bound
+  // the negation cue to the following noun "consent" and certified the
+  // segment as a denial, so a `denied` claim quoting it passed claim
+  // integrity. A negated refusal must fail closed — neither a `denied`
+  // nor a `granted` claim may be supported by such a sentence.
+  const NEGATED_REFUSALS: [string, string][] = [
+    ["has not denied consent", "Elena Ruiz has not denied consent for photos."],
+    ["did not refuse consent", "Elena Ruiz did not refuse consent for photos."],
+  ];
+
+  for (const [label, sentence] of NEGATED_REFUSALS) {
+    for (const value of ["denied", "granted"] as const) {
+      it(`rejects '${label}' quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+});

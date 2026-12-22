@@ -615,6 +615,15 @@ const PROSE_CONSENT_VERB_FORMS = new Set([
   "approve", "approves", "approved", "approving",
 ]);
 
+const PROSE_REFUSAL_VERB_FORMS = new Set([
+  "decline", "declines", "declined", "declining",
+  "refuse", "refuses", "refused", "refusing",
+  "deny", "denies", "denied", "denying",
+  "withhold", "withholds", "withheld", "withholding",
+  "revoke", "revokes", "revoked", "revoking",
+  "withdraw", "withdraws", "withdrew", "withdrawing", "withdrawn",
+]);
+
 const PROSE_AUXILIARY_TOKENS = new Set([
   "has", "have", "had", "did", "does", "do", "is", "are", "was", "were",
   "will", "would", "can", "could", "shall", "should", "may", "might",
@@ -673,6 +682,26 @@ function negatedConsentVerbSpan(segment: string): { start: number; end: number }
     }
   }
   return null;
+}
+
+/**
+ * True when a refusal verb in the segment has a negation cue inside the
+ * bounded window before it — a NEGATED REFUSAL ("has not denied consent",
+ * "did not refuse consent", review 6451313258). A negated refusal records
+ * neither a denial nor a grant: the subject did not refuse, and nothing
+ * states they consented. Without this check, the bounded-window matcher
+ * bound the cue to the following noun "consent" and certified the segment
+ * as a denial. Callers fail closed (no entry) for such segments.
+ */
+function negatedRefusalPresent(segment: string): boolean {
+  const tokens = proseTokens(segment);
+  for (let i = 0; i < tokens.length; i++) {
+    if (!PROSE_REFUSAL_VERB_FORMS.has(tokens[i]!.word)) continue;
+    for (let j = Math.max(0, i - PROSE_NEGATION_WINDOW_TOKENS); j < i; j++) {
+      if (isProseNegationCue(tokens[j]!.word)) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -736,6 +765,11 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     // "explicitly", "just", "ever") cannot flip a denial into a grant.
     let disposition: "granted" | "denied" | null = null;
     let disp: { index: number; length: number } | null = null;
+    // A negated refusal ("has not denied consent", "did not refuse
+    // consent") is neither a denial nor a grant — fail closed with no
+    // entry before any matcher can bind its negation cue to the noun
+    // "consent" and certify a denial that was never stated.
+    if (negatedRefusalPresent(segment)) continue;
     const negated = negatedConsentVerbSpan(segment);
     if (negated !== null) {
       disposition = "denied";
