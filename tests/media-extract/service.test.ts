@@ -632,6 +632,35 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 
+  it("does not let one person's subject/media claims ride on another's grant entry (review 6453548514)", async () => {
+    const text = "Consent records: Elena Ruiz — photo — denied. Marco Silva — photo — granted.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const mismatched = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", "Elena Ruiz", { evidence: [ref("Elena Ruiz")] }),
+        claim("c2", "consent_media_type", "photo", { evidence: [ref("Elena Ruiz — photo — denied")] }),
+        claim("c3", "consent_status", "granted", { evidence: [ref("granted")] }),
+      ],
+      unknown_fields: [],
+    });
+    const bad = await run(input, mismatched);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The matching record validates.
+    const matched = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", "Marco Silva", { evidence: [ref("Marco Silva")] }),
+        claim("c2", "consent_media_type", "photo", { evidence: [ref("Marco Silva — photo — granted")] }),
+        claim("c3", "consent_status", "granted", { evidence: [ref("granted")] }),
+      ],
+      unknown_fields: [],
+    });
+    const good = await run(input, matched);
+    expect(good.result.status).toBe("ok");
+  });
+
   it("keeps a restriction that is not an approval prerequisite (review 6453384830)", async () => {
     const text = "Elena Ruiz granted consent for photos only with attribution.";
     const input = mediaInput({

@@ -1218,7 +1218,12 @@ function consentSubjectAndMediaMatchEntry(
       if (ref.evidence_id !== evidenceId || ref.block_id !== blockId) continue;
       const resolution = resolveQuote(text, ref.quote);
       if (resolution.kind !== "resolved") continue;
-      if (resolution.span.start >= entry.end || resolution.span.end <= entry.start) continue;
+      // The claim set describes ONE consent record (the requested
+      // fields are singular), so a subject/media claim binds to the
+      // entry supporting the status claim WHETHER OR NOT its own
+      // quote overlaps that entry (review 6453548514): skipping
+      // non-overlapping claims let Elena's subject/media claims
+      // ride on Marco's grant entry in the same block.
       if (claim.field === "consent_subject_name") {
         if (claim.value.trim().toLowerCase() !== entry.subject.toLowerCase()) return false;
       } else {
