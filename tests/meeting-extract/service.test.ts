@@ -1267,6 +1267,83 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("binds the owner to the assignment clause, not the sentence: Sofia's clause in a coordinated sentence (review 6451500887)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (owner: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref("Sofia Reyes will draft the schedule")],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("Sofia Reyes"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("Marcus Bell"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("binds the owner to the assignment clause, not the sentence: Marcus's clause in a coordinated sentence (review 6451500887)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (owner: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref("Marcus Bell will order bins")],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("Marcus Bell"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("Sofia Reyes"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("keeps single-assignment sentences behaving as before after clause binding (review 6451500887)", async () => {
+    const text = "Priya Nair: Marcus Bell will order the storage bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (owner: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order the storage bins", {
+            evidence: [ref("Marcus Bell will order the storage bins")],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("Marcus Bell"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("Sofia Reyes"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("still rejects the recipient as owner when the assignment uses 'shall' (review 6451243815)", async () => {
     const text = "Priya Nair: Marcus Bell shall send the report to Sofia Reyes.";
     const input = meetingInput({

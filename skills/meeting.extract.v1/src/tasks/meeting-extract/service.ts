@@ -555,7 +555,11 @@ function checkClaimIntegrity(output: MeetingExtractionOutput): void {
  * sentence ("Sofia Reyes: I will …") lies inside its segment; the
  * neighbouring utterances in the same block do not.
  */
-function actionEvidenceSegment(text: string, start: number, end: number): string {
+function actionEvidenceSegmentRange(
+  text: string,
+  start: number,
+  end: number,
+): { start: number; end: number } {
   const isTerminator = (i: number): boolean =>
     (text[i] === "." || text[i] === "!" || text[i] === "?" || text[i] === ";") &&
     (i + 1 >= text.length || /\s/.test(text[i + 1] as string));
@@ -585,7 +589,82 @@ function actionEvidenceSegment(text: string, start: number, end: number): string
       }
     }
   }
-  return text.slice(segStart, segEnd);
+  return { start: segStart, end: segEnd };
+}
+
+function actionEvidenceSegment(text: string, start: number, end: number): string {
+  const range = actionEvidenceSegmentRange(text, start, end);
+  return text.slice(range.start, range.end);
+}
+
+/**
+ * One assignment clause inside a segment: a maximal part of the
+ * segment carrying at most one explicit third-party assignment.
+ * A sentence can coordinate two assignments ("Marcus Bell will
+ * order bins and Sofia Reyes will draft the schedule"); each
+ * coordinated clause binds only its own assignee, so ownership is
+ * checked per clause, never per sentence (Goose review 6451500887).
+ */
+interface SegmentClause {
+  start: number;
+  end: number;
+  text: string;
+  assignee: string | null;
+}
+
+function assignmentMatches(segment: string): { name: string; start: number }[] {
+  const pattern = new RegExp(
+    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+${THIRD_PARTY_ASSIGNMENT}\\s+[\\p{L}]`,
+    "gu",
+  );
+  const matches: { name: string; start: number }[] = [];
+  for (const match of segment.matchAll(pattern)) {
+    if (match[1] !== undefined && match[1] !== "I") {
+      matches.push({ name: match[1], start: match.index ?? 0 });
+    }
+  }
+  return matches;
+}
+
+function clausesForSegment(segment: string): SegmentClause[] {
+  const matches = assignmentMatches(segment);
+  if (matches.length === 0) {
+    return [{ start: 0, end: segment.length, text: segment, assignee: null }];
+  }
+  const splitStarts: number[] = [0];
+  matches.forEach((match, i) => {
+    if (i === 0) {
+      // A first-person clause coordinated with a following third-party
+      // assignment ("I will draft the schedule and Marcus Bell will
+      // order bins") is its own clause: split at the assignment.
+      const prefix = segment.slice(0, match.start);
+      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\band\b/i.test(prefix)) {
+        splitStarts.push(match.start);
+      }
+    } else {
+      splitStarts.push(match.start);
+    }
+  });
+  const starts = [...new Set(splitStarts)].sort((a, b) => a - b);
+  return starts.map((start, i) => {
+    const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
+    const assignee =
+      matches.find((match) => match.start >= start && match.start < end)?.name ?? null;
+    return { start, end, text: segment.slice(start, end), assignee };
+  });
+}
+
+/** The clauses of a segment that the quoted span actually overlaps. */
+function clausesSupportingQuote(
+  segment: string,
+  quoteStart: number,
+  quoteEnd: number,
+): SegmentClause[] {
+  const clauses = clausesForSegment(segment);
+  const supporting = clauses.filter(
+    (clause) => clause.start < quoteEnd && quoteStart < clause.end,
+  );
+  return supporting.length > 0 ? supporting : clauses;
 }
 
 /**
@@ -658,14 +737,7 @@ const THIRD_PARTY_ASSIGNMENT =
   "(?:will|shall|is\\s+going\\s+to|has\\s+agreed\\s+to|agreed\\s+to|is\\s+to|plans\\s+to|has\\s+committed\\s+to|committed\\s+to|has\\s+promised\\s+to|promised\\s+to|volunteered\\s+to|is\\s+responsible\\s+for)";
 
 function thirdPartyAssigneeInSegment(segment: string): string | null {
-  const pattern = new RegExp(
-    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+${THIRD_PARTY_ASSIGNMENT}\\s+[\\p{L}]`,
-    "gu",
-  );
-  for (const match of segment.matchAll(pattern)) {
-    if (match[1] !== undefined && match[1] !== "I") return match[1];
-  }
-  return null;
+  return assignmentMatches(segment)[0]?.name ?? null;
 }
 
 /**
@@ -690,7 +762,7 @@ function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | n
 
 /**
  * Action-item member evidence (prompt rule 4; CodeRabbit review
- * 6449029605; Goose reviews 6450714498 and 6450949778). The output schema cannot link
+ * 6449029605; Goose reviews 6450714498, 6450949778 and 6451500887). The output schema cannot link
  * an action item's `owner` or `due_date` to the evidence that states
  * it, so the service enforces the link deterministically — and binds
  * it to the specific action, not to the cited block as a whole. A
@@ -751,13 +823,20 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     if (claim.field !== "action_items") continue;
     if (claim.owner == null && claim.due_date == null) continue;
     const segments: string[] = [];
-    const actionSegments: { stripped: string; raw: string; speaker: string | null }[] = [];
+    const actionSegments: {
+      stripped: string;
+      raw: string;
+      speaker: string | null;
+      quoteStart: number;
+      quoteEnd: number;
+    }[] = [];
     for (const ref of claim.evidence) {
       const text = index.get(ref.evidence_id)?.get(ref.block_id);
       if (text === undefined) continue;
       const resolution = resolveQuote(text, ref.quote);
       if (resolution.kind !== "resolved") continue;
-      const rawSegment = actionEvidenceSegment(text, resolution.span.start, resolution.span.end);
+      const range = actionEvidenceSegmentRange(text, resolution.span.start, resolution.span.end);
+      const rawSegment = text.slice(range.start, range.end);
       const normalizedSegment = normalizeForMatch(rawSegment);
       segments.push(normalizedSegment);
       const speaker = speakerLabelForQuote(text, resolution.span.start);
@@ -765,6 +844,8 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         stripped: stripLeadingSpeakerLabel(normalizedSegment, speaker),
         raw: rawSegment,
         speaker,
+        quoteStart: resolution.span.start - range.start,
+        quoteEnd: resolution.span.end - range.start,
       });
     }
     const statedInActionSegment = (member: string): boolean => {
@@ -787,8 +868,18 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         needle.length > 0 &&
         actionSegments.some((segment) => {
           if (!labelOccursInText(needle, segment.stripped)) return false;
-          const assignee = thirdPartyAssigneeInSegment(segment.raw);
-          return assignee !== null && normalizeForMatch(assignee) === needle;
+          // Clause-level binding (review 6451500887): the owner must be
+          // the assignee of the clause that supports the quoted action,
+          // not merely of some other clause in the same sentence.
+          const supporting = clausesSupportingQuote(
+            segment.raw,
+            segment.quoteStart,
+            segment.quoteEnd,
+          );
+          return supporting.some(
+            (clause) =>
+              clause.assignee !== null && normalizeForMatch(clause.assignee) === needle,
+          );
         });
       // Or the owner is the speaker and the segment states that
       // speaker's own first-person commitment — unless the segment
@@ -797,9 +888,22 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         if (segment.speaker === null || !speakerIdentifiesOwner(segment.speaker, owner)) {
           return false;
         }
-        if (!segmentStatesFirstPersonCommitment(segment.raw)) return false;
-        const assignee = thirdPartyAssigneeInSegment(segment.raw);
-        if (assignee !== null && !speakerIdentifiesOwner(assignee, owner)) return false;
+        const supporting = clausesSupportingQuote(
+          segment.raw,
+          segment.quoteStart,
+          segment.quoteEnd,
+        );
+        if (!supporting.some((clause) => segmentStatesFirstPersonCommitment(clause.text))) {
+          return false;
+        }
+        if (
+          supporting.some(
+            (clause) =>
+              clause.assignee !== null && !speakerIdentifiesOwner(clause.assignee, owner),
+          )
+        ) {
+          return false;
+        }
         // When the speaker label is a prefix (e.g. "Ben" → "Ben
         // Carter"), the expanded name must appear in the evidence
         // somewhere — otherwise the owner is an invented identity
