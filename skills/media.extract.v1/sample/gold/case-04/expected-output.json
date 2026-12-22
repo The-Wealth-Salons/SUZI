@@ -1,0 +1,153 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "event_name",
+      "value": "Orchard Day",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Orchard Day"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "event_date",
+      "value": "September 12, 2026",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "September 12, 2026"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "record_keeper",
+      "value": "Robin Fox",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Robin Fox"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "creator_name",
+      "value": "Dale Kim",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Dale Kim"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "creator_role",
+      "value": "photographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Photographer: Dale Kim"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "creator_works",
+      "value": "photographed the orchard tour",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "photographed the orchard tour"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "consent_subject_name",
+      "value": "Sam Hill",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Sam Hill \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "consent_media_type",
+      "value": "photo",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Sam Hill \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "consent_status",
+      "value": "granted",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Sam Hill \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "consent_restrictions",
+      "value": "internal use only",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "restriction: internal use only"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "venue",
+      "reason": "not_stated"
+    },
+    {
+      "field": "usage_rights",
+      "reason": "not_stated"
+    },
+    {
+      "field": "credit_line",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}
