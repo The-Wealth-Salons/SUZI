@@ -733,17 +733,26 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // opening (a common action verb, or an -ing/-ed form) marks
       // the task; a bare noun span ("and pens by January 20") is
       // an object list under the first task and does not split.
-      const firstWord = (span.split(/\s+/)[0] ?? "").toLowerCase();
+      const spanWords = span.split(/\s+/).filter(Boolean);
+      const firstWord = (spanWords[0] ?? "").toLowerCase();
       // A verb-phrase SHAPE also marks a task (review 6454286408):
       // "<word> the/a/an <word>" ("negotiate the contract") is a
       // verb with its object — an object list never opens that way
       // ("the blue pens" starts with the determiner itself).
       // "that" is NOT a determiner for this shape (review
       // 6454340644): "pens that match" is a noun with a relative
-      // clause, not a verb phrase.
+      // clause, not a verb phrase. An -ing/-ed opening counts only
+      // with an object after it (review 6454391658): "bedding by
+      // January 20" is an object noun, while "preparing the
+      // venue" is a task.
+      const secondWord = (spanWords[1] ?? "").toLowerCase();
+      const suffixVerb =
+        /(?:ing|ed)$/.test(firstWord) &&
+        secondWord.length > 0 &&
+        !/^(?:by|before|until|due|on)$/.test(secondWord);
       const verbLike =
         ELIDED_TASK_VERBS.has(firstWord) ||
-        /(?:ing|ed)$/.test(firstWord) ||
+        suffixVerb ||
         /^[a-z]+\s+(?:the|a|an|this)\s+[a-z]+/i.test(span);
       // A span carrying its OWN explicit deadline is a separate
       // task whatever verb opens it (review 6453773002): the
@@ -791,8 +800,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const ownDeadline =
         deadlineMatch !== null &&
         preWords.length >= 2 &&
-        (preWords.some((w) => ELIDED_TASK_VERBS.has(w) || /(?:ing|ed)$/.test(w)) ||
-          introducesNewDate);
+        (preWords.some(
+          (w, wi) =>
+            ELIDED_TASK_VERBS.has(w) ||
+            (/(?:ing|ed)$/.test(w) && wi + 1 < preWords.length),
+        ) || introducesNewDate);
       if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
