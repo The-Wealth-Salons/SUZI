@@ -634,12 +634,21 @@ function assignmentMatches(
         .slice(0, 4)
         .map((w) => w.toLowerCase().replace(/[^a-z']/g, ""));
       let negated = false;
+      // Skip the full adverb class (review 6455766108): -ly
+      // adverbs plus the ordinary non--ly adverbs (almost, then,
+      // now, already, just, fully, still, yet, quite, rather,
+      // even, also) — "will almost certainly not order" negates
+      // exactly like "will not order".
+      const NON_LY_ADVERBS = new Set([
+        "then", "now", "already", "just", "fully", "still", "yet",
+        "almost", "quite", "rather", "even", "also", "too", "very",
+      ]);
       for (const w of tailWords) {
         if (/^(?:not|never)$/.test(w)) {
           negated = true;
           break;
         }
-        if (!/(?:ly)$/.test(w)) break;
+        if (!/(?:ly)$/.test(w) && !NON_LY_ADVERBS.has(w)) break;
       }
       // The match is KEPT as a clause boundary (review
       // 6455152220): a negated task is still a separate task whose
