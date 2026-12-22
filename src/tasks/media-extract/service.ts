@@ -566,6 +566,18 @@ function clauseHasCompletedEvent(clause: string): boolean {
     /\b(countersigned|notarized|signed|approved|granted|paid|submitted|completed|recorded|filed|issued)\b/gi;
   let completed = false;
   for (const pm of clause.matchAll(participleRe)) {
+    // A present-tense main verb BEFORE the participle is the
+    // clause's event (review 6457197603): "the coordinator
+    // receives signed forms" — the participle only describes the
+    // forms; the receipt is present-tense and unrecorded.
+    const beforeParticiple = clause.slice(0, pm.index);
+    if (
+      /\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|receiving|notarizes|notarizing|submits|provides|issues|returns|completes|finalizes|authorizes|obtains|secures)\b/i.test(
+        beforeParticiple,
+      )
+    ) {
+      continue;
+    }
     const beforeWords = clause
       .slice(0, pm.index)
       .trimEnd()
