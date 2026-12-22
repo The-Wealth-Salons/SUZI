@@ -845,6 +845,16 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     if (token === "total" && i > 0 && tokens[i - 1] === "sub") {
       return "subtotal";
     }
+    // Distinct monetary concepts that are NOT order totals (review
+    // 6453819008): "Unit price" and "Line total" govern their own
+    // amounts — an unrecognized concept must not read as unlabeled
+    // and let a total_amount claim through.
+    if (token === "price" && i > 0 && tokens[i - 1] === "unit") {
+      return "unit_price";
+    }
+    if (token === "total" && i > 0 && tokens[i - 1] === "line") {
+      return "line_total";
+    }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) return label;
     // Ordinary intervening wording does not erase the governing

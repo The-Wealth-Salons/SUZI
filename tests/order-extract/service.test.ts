@@ -1195,6 +1195,34 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("rejects unit-price and line-total amounts claimed as the order total (review 6453819008)", async () => {
+    for (const text of ["Unit price: $60.00", "Line total: $60.00"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00")] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // A genuinely stated order total still passes, even quoted short.
+    const okText = "Total: $60.00";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("does not certify a contact that is only a substring of a different contact (review 6453770288)", async () => {
     const text = "Contact: joann@example.com";
     const input = orderInput({
