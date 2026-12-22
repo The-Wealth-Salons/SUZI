@@ -860,3 +860,51 @@ describe("media.extract.v1 service: negated 'consented' is a denial, never a gra
     }
   });
 });
+
+describe("media.extract.v1 service: negated consent with an intervening adverb is a denial, never a grant (P1 regression, review 6451044711)", () => {
+  // The round-3 negated matcher permitted only "explicitly" and "been"
+  // between the negation and the verb, so both sentences below fell
+  // through to the positive matcher, which found "consented" and created
+  // a `granted` entry — a `granted` claim quoting the entire denial then
+  // passed claim integrity with only consent_status requested. Polarity
+  // is now a bounded negation window over the segment's tokens, so any
+  // intervening adverb keeps the denial a denial: both sentences must
+  // fail closed as grants and be supported as denials.
+  const NEGATED_WITH_ADVERB: [string, string][] = [
+    ["has not yet consented", "Elena Ruiz has not yet consented to photos."],
+    ["never actually consented", "Elena Ruiz never actually consented to photos."],
+  ];
+
+  for (const [label, sentence] of NEGATED_WITH_ADVERB) {
+    it(`rejects '${label}' quoted as a grant`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+
+    it(`accepts '${label}' as denied`, async () => {
+      const text = `Media record. ${sentence}`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", sentence, { value: "denied" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      if (result.status === "ok") {
+        expect(result.data.claims[0]?.value).toBe("denied");
+      }
+    });
+  }
+});

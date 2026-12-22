@@ -586,12 +586,108 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
  * that only recognised the bare stem "consent" silently turned
  * "Elena Ruiz never consented to photos." and "Elena Ruiz has not
  * consented to photos." into grants (review 6450901978).
+ *
+ * Polarity is decided by a bounded negation window over the segment's
+ * tokens, not by enumerating the words that may sit between a negation
+ * and its verb: a fixed intervening-word list ("explicitly", "been")
+ * silently turned "Elena Ruiz has not yet consented to photos." and
+ * "Elena Ruiz never actually consented to photos." into grants, because
+ * the positive matcher then found the bare verb (review 6451044711).
+ * Instead, a negation cue ("never", "not", "no", "cannot", or an "n't"
+ * contraction) appearing within PROSE_NEGATION_WINDOW_TOKENS tokens
+ * BEFORE any consent-verb form in the segment makes that verb's polarity
+ * negative, whatever adverbs intervene. A negation cue that appears
+ * before a positive grant verb but outside the window binds to no verb,
+ * so the segment's polarity is ambiguous and it fails closed: it yields
+ * no entry at all rather than falling through to a positive match.
  */
-const PROSE_NEGATED_GRANT_RE =
-  /\b(?:did not|didn't|does not|doesn't|has not|hasn't|have not|haven't|had not|hadn't|is not|isn't|are not|aren't|was not|wasn't|were not|weren't|cannot|can't|can not|will not|won't|would not|wouldn't|never|not)\s+(?:explicitly\s+)?(?:been\s+)?(?:grant|grants|granted|granting|give|gives|gave|given|giving|provide|provides|provided|providing|consent|consents|consented|consenting|approve|approves|approved|approving)\b/i;
 const PROSE_REFUSAL_RE = /\b(?:declined|refused|denied|withheld|revoked|withdrew)\b/i;
 const PROSE_GRANT_RE = /\b(?:granted|gave|provided|consented|consenting|consents|approved)\b/i;
 const PROSE_MEDIA_RE = /\b(photos?|photographs?|pictures?|videos?|filming)\b/i;
+
+const PROSE_NEGATION_WINDOW_TOKENS = 6;
+
+const PROSE_CONSENT_VERB_FORMS = new Set([
+  "grant", "grants", "granted", "granting",
+  "give", "gives", "gave", "given", "giving",
+  "provide", "provides", "provided", "providing",
+  "consent", "consents", "consented", "consenting",
+  "approve", "approves", "approved", "approving",
+]);
+
+const PROSE_AUXILIARY_TOKENS = new Set([
+  "has", "have", "had", "did", "does", "do", "is", "are", "was", "were",
+  "will", "would", "can", "could", "shall", "should", "may", "might",
+  "must", "been", "be",
+]);
+
+interface ProseToken {
+  word: string;
+  start: number;
+  end: number;
+}
+
+function proseTokens(segment: string): ProseToken[] {
+  const tokens: ProseToken[] = [];
+  const re = /[A-Za-z]+(?:['’][A-Za-z]+)?/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(segment)) !== null) {
+    tokens.push({
+      word: match[0].toLowerCase().replace(/’/g, "'"),
+      start: match.index,
+      end: match.index + match[0].length,
+    });
+  }
+  return tokens;
+}
+
+function isProseNegationCue(word: string): boolean {
+  return (
+    word === "never" ||
+    word === "not" ||
+    word === "no" ||
+    word === "cannot" ||
+    word.endsWith("n't")
+  );
+}
+
+/**
+ * The span of a negated consent verb in the segment — auxiliaries and the
+ * negation cue through the verb ("has not yet consented", "never actually
+ * consented", "did not grant") — or null when no consent-verb form has a
+ * negation cue inside the bounded window before it.
+ */
+function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
+  const tokens = proseTokens(segment);
+  for (let i = 0; i < tokens.length; i++) {
+    if (!PROSE_CONSENT_VERB_FORMS.has(tokens[i]!.word)) continue;
+    for (let j = Math.max(0, i - PROSE_NEGATION_WINDOW_TOKENS); j < i; j++) {
+      if (!isProseNegationCue(tokens[j]!.word)) continue;
+      let start = tokens[j]!.start;
+      let k = j - 1;
+      while (k >= 0 && PROSE_AUXILIARY_TOKENS.has(tokens[k]!.word)) {
+        start = tokens[k]!.start;
+        k--;
+      }
+      return { start, end: tokens[i]!.end };
+    }
+  }
+  return null;
+}
+
+/**
+ * True when a negation cue appears before the segment's positive grant
+ * verb but outside the bounded window, so it binds to no verb and the
+ * segment's polarity cannot be determined. Callers fail closed (no entry)
+ * rather than let the positive matcher read the verb as a grant.
+ */
+function hasUnboundNegationCue(segment: string): boolean {
+  const grant = PROSE_GRANT_RE.exec(segment);
+  if (grant === null) return false;
+  return proseTokens(segment).some(
+    (token) => token.end <= grant.index && isProseNegationCue(token.word),
+  );
+}
 
 const PROSE_SUBJECT_FILLER = new Set([
   "explicitly", "formally", "personally", "photo", "photos", "photograph",
@@ -635,12 +731,30 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     if (!/\bconsent(?:ed|s|ing)?\b/i.test(segment)) continue;
 
     // Disposition: negations and refusals first, so "did not grant
-    // consent" is a denial and never a grant.
+    // consent" is a denial and never a grant. Negation is the bounded
+    // token window above, so intervening adverbs ("yet", "actually",
+    // "explicitly", "just", "ever") cannot flip a denial into a grant.
     let disposition: "granted" | "denied" | null = null;
-    let disp: RegExpExecArray | null = null;
-    if ((disp = PROSE_NEGATED_GRANT_RE.exec(segment)) !== null) disposition = "denied";
-    else if ((disp = PROSE_REFUSAL_RE.exec(segment)) !== null) disposition = "denied";
-    else if ((disp = PROSE_GRANT_RE.exec(segment)) !== null) disposition = "granted";
+    let disp: { index: number; length: number } | null = null;
+    const negated = negatedConsentVerbSpan(segment);
+    if (negated !== null) {
+      disposition = "denied";
+      disp = { index: negated.start, length: negated.end - negated.start };
+    } else {
+      const refusal = PROSE_REFUSAL_RE.exec(segment);
+      const grant = PROSE_GRANT_RE.exec(segment);
+      if (refusal !== null) {
+        disposition = "denied";
+        disp = { index: refusal.index, length: refusal[0].length };
+      } else if (grant !== null && hasUnboundNegationCue(segment)) {
+        // A negation cue is present but binds to no verb: polarity is
+        // ambiguous, so fail closed with no entry instead of a grant.
+        continue;
+      } else if (grant !== null) {
+        disposition = "granted";
+        disp = { index: grant.index, length: grant[0].length };
+      }
+    }
     if (disposition === null || disp === null) continue;
 
     const media = PROSE_MEDIA_RE.exec(segment);
@@ -667,7 +781,7 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       start: seg.index + leading,
       end: seg.index + segment.trimEnd().length,
       dispositionStart: seg.index + disp.index,
-      dispositionEnd: seg.index + disp.index + disp[0].length,
+      dispositionEnd: seg.index + disp.index + disp.length,
       subject,
       mediaType,
       disposition,
