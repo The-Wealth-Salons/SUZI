@@ -524,10 +524,18 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  * all exist in the quote but in a different order is rejected.
  *
  * Numeric tokens carry a field-aware label check: when the value's numeric
- * appears in a quote immediately after a label word that denotes a different
- * monetary field (e.g. "subtotal" preceding a value claimed as
- * "total_amount"), the match is rejected. This closes the path where $60.00
- * from "Subtotal: $60.00" is accepted as a total_amount claim.
+ * is governed in a quote by a label word denoting a different monetary
+ * concept, the match is rejected. Labels stay distinct (tax is not
+ * shipping; discount/deposit/balance/adjustment/credit are not the total;
+ * subtotal is not total) and association survives ordinary modifiers, so
+ * $60.00 from "Subtotal amount: $60.00" is rejected as total_amount while
+ * "Total amount: $60.00" and "Shipping amount: $12.00" support their own
+ * fields.
+ *
+ * A value carrying both words and numerics must be jointly supported by
+ * one statement segment of one quote (see the joint binding in
+ * claimValueSupportedByEvidence): description/variant words may not be
+ * borrowed from one item line and the numerics from another.
  *
  * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
  * Unicode NFKC compatibility folding, case folding, preservation of decimal
@@ -561,24 +569,65 @@ function isNegatedAt(tokens: string[], index: number): boolean {
   return false;
 }
 
-// Label words that name a specific monetary field. When a numeric token in
-// the quote is immediately preceded by one of these words and the claimed
-// field is a different monetary field, the match is suspect.
+// Label words that name a specific monetary concept. Each label maps to
+// its OWN identity — never to a different claimable field: tax is not
+// shipping, and discount / deposit / balance / adjustment / credit are
+// not the total. When the label associated with a numeric token in the
+// quote denotes a concept other than the claimed monetary field, the
+// numeric does not support that field's claim.
 const MONETARY_LABEL_WORDS: Record<string, string> = {
   subtotal: "subtotal",
   shipping: "shipping_amount",
-  tax: "shipping_amount",
-  handling: "shipping_amount",
-  discount: "total_amount",
-  deposit: "total_amount",
-  balance: "total_amount",
-  adjustment: "total_amount",
-  credit: "total_amount",
+  tax: "tax_amount",
+  handling: "handling_amount",
+  discount: "discount_amount",
+  deposit: "deposit_amount",
+  balance: "balance_amount",
+  adjustment: "adjustment_amount",
+  credit: "credit_amount",
   total: "total_amount",
   "sub-total": "subtotal",
   "sub_total": "subtotal",
 };
 const MONETARY_FIELDS = new Set(["subtotal", "shipping_amount", "total_amount"]);
+
+// Ordinary words that can sit between a monetary label and its amount
+// without changing which field the label names: "Total amount: $60.00",
+// "Total due: $66.50", "Subtotal amount: $60.00". Label association scans
+// backwards over these modifiers to find the governing label word, so a
+// modifier neither breaks a field's own label ("Shipping amount" still
+// supports shipping_amount) nor launders a different field's label
+// ("Subtotal amount" still does not support total_amount).
+const MONETARY_LABEL_MODIFIERS = new Set(["amount", "due", "is", "the", "of"]);
+
+/**
+ * The monetary concept governing the numeric at `index` in `tokens`: scan
+ * backwards over ordinary label modifiers; the first other word decides.
+ * Returns the label's concept, or undefined when no label governs the
+ * numeric (start of quote, another numeric, or an unrelated word first).
+ */
+function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
+  for (let i = index - 1; i >= 0; i--) {
+    const token = tokens[i]!;
+    if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
+    return MONETARY_LABEL_WORDS[token];
+  }
+  return undefined;
+}
+
+/**
+ * Statement segments of a quote: item lines and sentences are separate
+ * statements. Delimiters are ";" and newlines, and a sentence-ending
+ * ".", "!" or "?" followed by whitespace or the end of the text — a dot
+ * between digits (a decimal point) or inside a token (an email address)
+ * is not a delimiter.
+ */
+function statementSegments(text: string): string[][] {
+  return text
+    .split(/(?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+/)
+    .map((part) => normalizeForValueSupport(part))
+    .filter((tokens) => tokens.length > 0);
+}
 
 function normalizeForValueSupport(text: string): string[] {
   return text
@@ -745,34 +794,96 @@ function claimValueSupportedByEvidence(
     }
   }
 
+  // Joint word+numeric binding: when a value carries both description
+  // words and numerics, the words and the numerics must be supported by
+  // the SAME statement segment of a single quote — one item line / one
+  // sentence — not by a bag of independently supported tokens drawn from
+  // across the quote union. Without this, "Mug blue 3 $10 $30" is
+  // accepted against "Mug red 3 $10 $30; Tote blue 2 $5 $10": "Mug" and
+  // the numerics come from the mug line and "blue" from the tote line,
+  // but the sheet never states a blue mug.
+  if (valueWords.length > 0 && valueNumerics.length > 0) {
+    let jointOk = false;
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      for (const segment of statementSegments(ref.quote)) {
+        // Numerics: complete subsequence, in order, within this segment.
+        const segNumerics = segment.filter((t) => numericRE.test(t));
+        let si = 0;
+        let matched = 0;
+        for (const n of valueNumerics) {
+          while (si < segNumerics.length && segNumerics[si] !== n) si++;
+          if (si >= segNumerics.length) break;
+          si++;
+          matched++;
+        }
+        if (matched !== valueNumerics.length) continue;
+        // Words: a contiguous non-negated run within this segment, or
+        // every distinct word present in this segment with a
+        // non-negated occurrence.
+        const contiguousAt = findContiguousSubsequence(segment, valueWords);
+        if (contiguousAt >= 0 && !(contiguousAt > 0 && isNegatedAt(segment, contiguousAt))) {
+          jointOk = true;
+          break;
+        }
+        let wordsOk = true;
+        for (const word of [...new Set(valueWords)]) {
+          let wordOk = false;
+          for (let i = 0; i < segment.length; i++) {
+            if (segment[i] !== word) continue;
+            if (i > 0 && isNegatedAt(segment, i)) continue;
+            wordOk = true;
+            break;
+          }
+          if (!wordOk) {
+            wordsOk = false;
+            break;
+          }
+        }
+        if (wordsOk) {
+          jointOk = true;
+          break;
+        }
+      }
+      if (jointOk) break;
+    }
+    if (!jointOk) return false;
+  }
+
   // Numeric tokens: every numeric from the value must appear verbatim in
   // a quote (including its currency/sign prefix and grouping commas),
   // AND the sequence of the full normalized numeric tokens must be a
   // subsequence of their order in at least one quote. Additionally, when
   // the claimed field is a monetary field, the matched numeric must not
-  // be immediately preceded by a label word for a *different* monetary
-  // field.
+  // be governed by a label word for a *different* monetary concept
+  // (see monetaryLabelForNumeric).
   if (valueNumerics.length > 0) {
     const distinctNumerics = [...new Set(valueNumerics)];
     for (const num of distinctNumerics) {
       if (!allQuoteTokens.has(num)) return false;
     }
 
-    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[] }[] = [];
+    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[]; fullIndices: number[] }[] = [];
     for (const qt of quoteTokenSeqs) {
       const qn: string[] = [];
-      for (const t of qt) {
-        if (numericRE.test(t)) qn.push(t);
+      const indices: number[] = [];
+      for (let i = 0; i < qt.length; i++) {
+        if (numericRE.test(qt[i]!)) {
+          qn.push(qt[i]!);
+          indices.push(i);
+        }
       }
-      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt });
+      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt, fullIndices: indices });
     }
     let subseqOk = false;
     for (const qn of quoteNumericSeqs) {
       let qi = 0;
       let matchedCount = 0;
+      let lastMatchedFullIndex = -1;
       for (const n of valueNumerics) {
         while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
         if (qi >= qn.tokens.length) break;
+        lastMatchedFullIndex = qn.fullIndices[qi]!;
         qi++;
         matchedCount++;
       }
@@ -784,18 +895,15 @@ function claimValueSupportedByEvidence(
       // quantity, unit price, and line total be exchanged.
       if (matchedCount === valueNumerics.length && matchedCount > 0) {
         // Field-label check: if the claimed field is a monetary field,
-        // the numeric in the quote must not be labeled as a different
-        // monetary field.
-        if (MONETARY_FIELDS.has(field)) {
-          const lastNumeric = valueNumerics[valueNumerics.length - 1]!;
-          const matchedIndex = qn.fullSeq.indexOf(lastNumeric);
-          if (matchedIndex > 0) {
-            const precedingWord = qn.fullSeq[matchedIndex - 1];
-            if (precedingWord !== undefined) {
-              const labelField = MONETARY_LABEL_WORDS[precedingWord];
-              if (labelField !== undefined && labelField !== field) continue;
-            }
-          }
+        // the numeric actually matched in the quote must not be governed
+        // by a label for a different monetary concept. The label is
+        // resolved across ordinary modifiers ("amount", "due"), so
+        // "Subtotal amount: $60.00" does not support total_amount while
+        // "Total amount: $60.00" and "Shipping amount: $12.00" support
+        // their own fields.
+        if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex > 0) {
+          const labelField = monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex);
+          if (labelField !== undefined && labelField !== field) continue;
         }
         subseqOk = true;
         break;

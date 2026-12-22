@@ -746,6 +746,125 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  it("rejects a shipping_amount supported only by a tax label (tax is not shipping)", async () => {
+    const input = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Tax: $12.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$12.00", { evidence: [ref("Tax: $12.00")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  const notTotal: [string, string][] = [
+    ["discount", "Discount: $5.00"],
+    ["deposit", "Deposit: $5.00"],
+    ["balance", "Balance: $5.00"],
+    ["adjustment", "Adjustment: $5.00"],
+    ["credit", "Credit: $5.00"],
+  ];
+  it.each(notTotal)("rejects a total_amount supported only by a %s label", async (_name, quote) => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: quote }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$5.00", { evidence: [ref(quote)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a total_amount supported only by a subtotal label across a modifier (Subtotal amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Subtotal amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a shipping_amount under its own label across a modifier (Shipping amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Shipping amount: $12.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$12.00", { evidence: [ref("Shipping amount: $12.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a total_amount under its own label across a modifier (Total amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Total amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Total amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a subtotal under its own label across a modifier (Subtotal amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["subtotal"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref("Subtotal amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects an items variant fabricated across separate item lines (blue mug)", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug blue 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts items values bound to a single item line of a multi-line quote", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const value of ["Mug red 3 $10 $30", "Tote blue 2 $5 $10"]) {
+      const output = orderOutput({
+        claims: [claim("c1", "items", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
