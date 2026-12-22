@@ -1658,6 +1658,28 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("keeps a determiner-bearing object list under its single task (review 6453991766)", async () => {
+    const text = "Priya Nair: Marcus Bell will order bins and the blue pens by January 20, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins and the blue pens", {
+          evidence: [ref("Marcus Bell will order bins and the blue pens by January 20, 2027")],
+          owner: "Marcus Bell",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("keeps a multiword object list under its single task (review 6453887383)", async () => {
     const text = "Priya Nair: I will order bins and blue pens by January 20, 2027.";
     const input = meetingInput({

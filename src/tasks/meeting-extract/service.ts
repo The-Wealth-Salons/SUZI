@@ -742,12 +742,12 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // to read as a task rather than a listed object.
       const deadlineMatch =
         /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.exec(span);
-      // …and the pre-deadline words must form a phrase, not an
-      // adjective+noun object (review 6453887383): "blue pens by
-      // January 20" is one task's object list, while "negotiate
-      // the contract by February 10" carries a determiner/verb
-      // structure. Require a determiner or a verb-form token among
-      // the pre-deadline words.
+      // …and the pre-deadline words must contain a VERB FORM
+      // (reviews 6453887383, 6453991766): a determiner alone is
+      // just a noun phrase ("the blue pens by January 20" is one
+      // task's object), while "negotiate the contract by
+      // February 10" carries its verb. Require a verb-form token
+      // among the pre-deadline words.
       const preWords =
         deadlineMatch === null
           ? []
@@ -761,9 +761,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
         deadlineMatch !== null &&
         preWords.length >= 2 &&
         preWords.some(
-          (w) =>
-            w === "the" || w === "a" || w === "an" || w === "this" || w === "that" ||
-            ELIDED_TASK_VERBS.has(w) || /(?:ing|ed)$/.test(w),
+          (w) => ELIDED_TASK_VERBS.has(w) || /(?:ing|ed)$/.test(w),
         );
       if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
