@@ -632,6 +632,25 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     }
   });
 
+  // Conditional dash entries record no disposition (review
+  // 6452221060): "granted if she attended the event" states a
+  // condition, in either polarity.
+  for (const value of ["granted", "denied"] as const) {
+    it(`rejects a conditional dash entry quoted as ${value}`, async () => {
+      const text = `Consent records: Elena Ruiz — photo — ${value} if she attended the event.`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", text.replace("Consent records: ", "").replace(/\.$/, ""), { value })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
   it("accepts the supplied gold case-01 record with subject, media-type, and status claims together (review 6449877491)", async () => {
     // Exact text of skills/media.extract.v1/sample/gold/case-01/input.md and
     // the consent claims of its expected-output.json (c8/c9/c10). The consent

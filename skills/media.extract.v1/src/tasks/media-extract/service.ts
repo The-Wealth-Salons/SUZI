@@ -547,6 +547,23 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
   const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
   let match: RegExpExecArray | null;
   while ((match = re.exec(text)) !== null) {
+    // A conditional dash entry records no disposition (review
+    // 6452221060): "Elena Ruiz — photo — granted if she attended the
+    // event" states a condition, matching the prose extractor's
+    // segment-wide rule. Check the whole segment containing the
+    // match for an "if" token, on either side of the disposition.
+    const segStart =
+      Math.max(
+        text.lastIndexOf(".", match.index),
+        text.lastIndexOf(";", match.index),
+        text.lastIndexOf("\n", match.index),
+      ) + 1;
+    let segEnd = text.length;
+    for (const delim of [".", ";", "\n"]) {
+      const at = text.indexOf(delim, match.index + match[0].length);
+      if (at >= 0 && at < segEnd) segEnd = at;
+    }
+    if (/\bif\b/i.test(text.slice(segStart, segEnd))) continue;
     const subject = match[1]!.trim();
     const mediaType = match[2]!.toLowerCase() as "photo" | "video";
     const disposition = match[3]!.toLowerCase() as "granted" | "denied";
