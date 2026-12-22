@@ -203,11 +203,7 @@ function isSchemaObject(node: unknown): node is Record<string, unknown> {
   return node !== null && typeof node === "object" && !Array.isArray(node);
 }
 
-<<<<<<< HEAD
-function inferType(node: Record<string, unknown>): string | undefined {
-=======
 function inferType(node: Record<string, unknown>): string | string[] | undefined {
->>>>>>> origin/main
   if ("const" in node) {
     const c = node["const"];
     if (c === null) return "null";
@@ -228,11 +224,6 @@ function inferType(node: Record<string, unknown>): string | string[] | undefined
       }),
     );
     types.delete(undefined);
-<<<<<<< HEAD
-    if (types.size === 1) {
-      const t = Array.from(types)[0];
-      if (t !== undefined) return t;
-=======
     if (types.size >= 1) {
       // A mixed enum (for example [null, "a", "b"]) has no single member
       // type: emit every member type as an explicit type array, with
@@ -246,7 +237,6 @@ function inferType(node: Record<string, unknown>): string | string[] | undefined
       const first = ordered[0];
       if (ordered.length === 1) return first;
       if (first !== undefined) return ordered as string[];
->>>>>>> origin/main
     }
   }
   return undefined;
@@ -299,22 +289,12 @@ function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): Jso
       ? (type as unknown[]).includes("null")
       : type === "null";
     if (copy["type"] === undefined) {
-<<<<<<< HEAD
-      const inferred = inferType(copy);
-      if (inferred !== undefined) {
-        let nonNullEnum = false;
-        for (const v of copy["enum"] as unknown[]) {
-          if (v !== null) { nonNullEnum = true; break; }
-        }
-        copy["type"] = nonNullEnum ? [inferred, "null"] : "null";
-=======
       // inferType already includes "null" in the inferred type (as a
       // single "null" or as the last member of a type array) whenever the
       // enum contains null, so the inferred value is used as-is.
       const inferred = inferType(copy);
       if (inferred !== undefined) {
         copy["type"] = inferred;
->>>>>>> origin/main
       }
     } else if (!hadNullType) {
       copy["type"] = Array.isArray(type)
@@ -517,15 +497,6 @@ export function createOpenAICompatibleAdapter(
         const parsed = parseChatCompletion(body);
         if (parsed.finishReason === "stop") {
           const canonicalSchema = request.response_format.schema;
-<<<<<<< HEAD
-          const strictOutput = JSON.parse(parsed.outputText);
-          const normalized = normalizeStrictToCanonical(
-            canonicalSchema,
-            canonicalSchema,
-            strictOutput,
-          );
-          parsed.outputText = JSON.stringify(normalized);
-=======
           try {
             const strictOutput = JSON.parse(parsed.outputText);
             const normalized = normalizeStrictToCanonical(
@@ -542,7 +513,6 @@ export function createOpenAICompatibleAdapter(
             // INVALID_JSON instead of this adapter exception being reported
             // as MODEL_UNAVAILABLE.
           }
->>>>>>> origin/main
         }
         completed = true;
         return parsed;
