@@ -1077,6 +1077,11 @@ function statementSegmentsWithBoundaries(
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
+    // Unicode minus/dash variants fold to ASCII "-" (review
+    // 6456534840): NFKC leaves U+2212 untouched, so a stated
+    // negative amount ("Total: − $60.00") lost its sign in the
+    // strip below and certified as positive.
+    .replace(/[\u2212\u2010-\u2015]/g, "-")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
