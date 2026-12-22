@@ -53,8 +53,19 @@ function monetaryLabelAfterNumeric(
       inCurrencyAnnotation = true;
       continue;
     }
-    if (tokens[i + 1] !== undefined && MONETARY_CURRENCY_WORDS.has(tokens[i + 1]!)) {
-      continue;
+    // Whole qualifier sequences (review 6454162978): "United
+    // States dollars", "South African rand" — a qualifier is part
+    // of the annotation when a currency word follows it within a
+    // few tokens before any label word does, however long the
+    // qualifier runs.
+    {
+      const ahead = tokens.slice(i, i + 4);
+      const currencyAhead = ahead.findIndex((t) => MONETARY_CURRENCY_WORDS.has(t));
+      const labelAhead = ahead.findIndex((t) => MONETARY_LABEL_WORDS[t] !== undefined);
+      if (currencyAhead >= 0 && (labelAhead < 0 || currencyAhead < labelAhead)) {
+        inCurrencyAnnotation = true;
+        continue;
+      }
     }
     if (inCurrencyAnnotation && MONETARY_LABEL_WORDS[token] === undefined) {
       continue;
