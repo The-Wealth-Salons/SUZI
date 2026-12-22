@@ -939,9 +939,22 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
       const negatorAt = [tokens[i + 1], tokens[i + 2]].findIndex(
         (t) => t === "not" || t === "never" || t === "no",
       );
-      const existenceNegated =
-        negatorAt >= 0 &&
-        PROVISION_WORDS.has(tokens[i + 1 + negatorAt + 1] ?? "");
+      // Intervening modifiers do not break existence negation
+      // (review 6454534450): "not yet provided" and "not currently
+      // available" negate provision exactly like "not provided" —
+      // skip the modifier class before looking for the provision
+      // word.
+      let existenceNegated = false;
+      if (negatorAt >= 0) {
+        let j = i + 1 + negatorAt + 1;
+        while (
+          j < tokens.length &&
+          (NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) || /^[a-z]+ly$/.test(tokens[j]!))
+        ) {
+          j++;
+        }
+        existenceNegated = PROVISION_WORDS.has(tokens[j] ?? "");
+      }
       if (!existenceNegated) return label;
     }
     // Ordinary intervening wording does not erase the governing

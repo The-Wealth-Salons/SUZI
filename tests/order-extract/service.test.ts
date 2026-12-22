@@ -1195,6 +1195,35 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("preserves existence negation across intervening modifiers (review 6454534450)", async () => {
+    for (const text of [
+      "Subtotal is not yet provided, amount due: $60.00 (total)",
+      "Subtotal is not currently available, amount due: $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      const badSub = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(code(badSub.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("keeps a label whose qualifier (not its existence) is negated (review 6454467799)", async () => {
     const text = "Subtotal is not final: $60.00";
     const input = orderInput({
