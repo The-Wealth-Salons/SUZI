@@ -542,6 +542,28 @@ function extractConsentEntries(text: string): ConsentEntry[] {
   return [...extractDashConsentEntries(text), ...extractProseConsentEntries(text)];
 }
 
+
+// Whether a trailing "after" clause states an UNFULFILLED
+// prerequisite (review 6453982076): enumerating its event verbs
+// never converged ("after the release is notarized"). The clause
+// preserves the entry only when it narrates a COMPLETED past
+// event ("after she signed the release", "after the release was
+// signed"); a present-passive event ("is notarized", "is
+// countersigned") or any other after-clause is a prerequisite
+// that has not been recorded as satisfied.
+function trailingAfterIsUnfulfilled(trailing: string): boolean {
+  const m = /\bafter\b([^.;]*)/i.exec(trailing);
+  if (m === null) return false;
+  const clause = m[1]!;
+  if (/\b(?:is|are)\s+(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
+  if (/\b(?:signed|approved|granted|paid|submitted|completed|countersigned|notarized|recorded|filed|issued)\b/i.test(clause)) {
+    return false;
+  }
+  return true;
+}
+
 function extractDashConsentEntries(text: string): ConsentEntry[] {
   const entries: ConsentEntry[] = [];
   const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
@@ -602,7 +624,8 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // and "provided approval is obtained" (no "that") state a
       // condition, not a recorded grant. "provided by …" is a
       // provenance phrase, not a condition, and is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|after\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(trailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(trailing) ||
+      trailingAfterIsUnfulfilled(trailing)
     ) {
       continue;
     }
@@ -1112,7 +1135,8 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // is obtained", and "provided approval is obtained" (no
       // "that") state conditions, not recorded grants; "provided
       // by …" provenance is excluded.
-      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|after\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(proseTrailing)
+      /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|when\b[^.;]*\b(?:approval|approves|approving|signs|signing|grants|granting|consents|consenting|is obtained|is approved|is granted|is signed|is countersigned|is executed|is received)\b)\b/i.test(proseTrailing) ||
+      trailingAfterIsUnfulfilled(proseTrailing)
     ) {
       continue;
     }
