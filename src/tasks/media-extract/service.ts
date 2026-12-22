@@ -694,8 +694,16 @@ function whenClauseIsUnfulfilled(whenClause: string): boolean {
   if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
-  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
-    return true;
+  // Coordinated events are evaluated independently (reviews
+  // 6455907864, 6456973151): a completed first event does not
+  // discharge a coordinated second one, whatever verb it uses —
+  // the clause is fulfilled only when EVERY coordinated part
+  // states a completed event.
+  const parts = clause.split(/\b(?:and|but)\b/i);
+  if (parts.length > 1) {
+    return !parts.every(
+      (part) => part.trim() === "" || clauseHasCompletedEvent(part),
+    );
   }
   return !clauseHasCompletedEvent(clause);
 }
@@ -733,21 +741,17 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
   if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
-  // A coordinated PRESENT-tense event sharing the same "after"
-  // is its own unfulfilled prerequisite (review 6455907864):
-  // "after she signed the release and the coordinator approves
-  // publication" — the completed signing does not discharge the
-  // pending approval.
-  if (/\b(?:and|but)\b[^.;]*\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|submits|provides|issues|returns|completes|finalizes|authorizes)\b/i.test(clause)) {
-    return true;
+  // Coordinated events are evaluated independently (reviews
+  // 6455907864, 6456973151): a completed first event does not
+  // discharge a coordinated second one, whatever verb it uses —
+  // the clause is fulfilled only when EVERY coordinated part
+  // states a completed event.
+  const parts = clause.split(/\b(?:and|but)\b/i);
+  if (parts.length > 1) {
+    return !parts.every(
+      (part) => part.trim() === "" || clauseHasCompletedEvent(part),
+    );
   }
-  // A participle counts as the clause's completed event only when
-  // it is predicative — directly governed by a subject pronoun or
-  // a past/perfect auxiliary (review 6454335602). Preceded by an
-  // article or possessive it is an adjective ("after she receives
-  // the signed release" — the event is the present-tense receipt,
-  // not any signing), and a clause whose only participles are
-  // adjectival records no completed event.
   return !clauseHasCompletedEvent(clause);
 }
 
