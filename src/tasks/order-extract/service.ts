@@ -1086,6 +1086,12 @@ function normalizeForValueSupport(text: string): string[] {
     // ordinary punctuation, not a sign (review 6456809448:
     // "Total — $60.00" states a positive total).
     .replace(/[\u2212\u2010\u2011]/g, "-")
+    // Accounting parentheses are a negative sign (review
+    // 6456936419): "($60.00)" states a negative amount. An
+    // opening paren directly before a currency symbol or digit
+    // becomes a separated minus token, so the existing sign
+    // binding applies; other parentheses stay punctuation.
+    .replace(/\(\s*(?=[€$£¥]|\d)/g, " - ")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
