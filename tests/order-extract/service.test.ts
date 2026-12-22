@@ -1195,6 +1195,36 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("rejects a claim for a concept the statement explicitly negates (review 6454593946)", async () => {
+    for (const text of [
+      "Subtotal is not yet provided, amount due: $60.00",
+      "Subtotal is not currently available, amount due: $60.00",
+    ]) {
+      const badSub = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(code(badSub.result)).toBe("CLAIM_INTEGRITY_INVALID");
+      const okTotal = await run(
+        orderInput({
+          requested_fields: ["total_amount"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(okTotal.result.status).toBe("ok");
+    }
+  });
+
   it("preserves existence negation across intervening modifiers (review 6454534450)", async () => {
     for (const text of [
       "Subtotal is not yet provided, amount due: $60.00 (total)",

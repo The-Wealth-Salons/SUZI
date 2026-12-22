@@ -24,6 +24,55 @@ import type {
   SpannedEvidenceReference,
 } from "./types.js";
 
+// Whether a token sequence explicitly negates the EXISTENCE of
+// the claimed field's monetary concept (review 6454593946):
+// "Subtotal is not yet provided, amount due: $60.00" — the amount
+// is stated, but the subtotal is stated to be ABSENT, so a
+// subtotal claim against that amount must fail even though no
+// other label governs it. Existence negation = the field's label
+// followed (after intervening modifiers) by a negator and a
+// provision word — the same test the backward scan applies.
+function statementNegatesField(tokens: string[], field: string): boolean {
+  const PROVISION_WORDS = new Set([
+    "provided", "stated", "shown", "listed", "given", "available",
+    "included", "present", "specified", "recorded",
+  ]);
+  for (let i = 0; i < tokens.length; i++) {
+    let labelAt = -1;
+    if (MONETARY_LABEL_WORDS[tokens[i]!] === field) labelAt = i;
+    if (
+      tokens[i] === "sub" && tokens[i + 1] === "total" && field === "subtotal"
+    ) {
+      labelAt = i;
+    }
+    if (labelAt < 0) continue;
+    let j = labelAt + 1;
+    // Skip the auxiliary "is/are/was" and modifiers before the
+    // negator ("is not yet provided": is → not → yet → provided).
+    while (
+      j < tokens.length &&
+      (tokens[j] === "is" || tokens[j] === "are" || tokens[j] === "was" ||
+        tokens[j] === "were" ||
+        NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) ||
+        /^[a-z]+ly$/.test(tokens[j]!))
+    ) {
+      j++;
+    }
+    if (tokens[j] !== "not" && tokens[j] !== "never" && tokens[j] !== "no") {
+      continue;
+    }
+    j++;
+    while (
+      j < tokens.length &&
+      (NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) || /^[a-z]+ly$/.test(tokens[j]!))
+    ) {
+      j++;
+    }
+    if (PROVISION_WORDS.has(tokens[j] ?? "")) return true;
+  }
+  return false;
+}
+
 // Postfix monetary labels (review 6453877854): "$60.00 (subtotal)"
 // and "Amount: $60.00 subtotal" state their concept AFTER the
 // amount. The forward scan mirrors the backward one's discipline:
@@ -1593,6 +1642,13 @@ function evaluateValueSupport(
           // "Total amount: $60.00" and "Shipping amount: $12.00" support
           // their own fields.
           if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex >= 0) {
+            // An explicitly ABSENT concept rejects its own field
+            // outright (review 6454593946), whatever label (or
+            // lack of one) governs the amount.
+            if (statementNegatesField(qn.fullSeq, field)) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
+            }
             const labelField =
               monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex) ??
               monetaryLabelAfterNumeric(qn.fullSeq, lastMatchedFullIndex);
