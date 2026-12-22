@@ -625,8 +625,56 @@ function speakerIdentifiesOwner(speaker: string, owner: string): boolean {
 }
 
 /**
+ * A first-person commitment in the speaker's own words: "I will …",
+ * "I'll …", "I shall …", or "I'm going to …". Anything weaker — a
+ * third-person report ("Marcus Bell will order …"), a plural or
+ * impersonal suggestion ("We should …", "Someone should …") — does
+ * not state that the speaker owns the action.
+ */
+const FIRST_PERSON_COMMITMENT =
+  /(?:\bI\s*['’]\s*ll\b|\bI\s+(?:will|shall|am\s+going\s+to)\b|\bI\s*['’]\s*m\s+going\s+to\b)/i;
+
+function segmentStatesFirstPersonCommitment(segment: string): boolean {
+  return FIRST_PERSON_COMMITMENT.test(segment);
+}
+
+/**
+ * The third party a segment explicitly assigns an action to, if any:
+ * a capitalized name immediately followed by "will" ("Marcus Bell
+ * will order the storage bins"). The pronoun "I" is skipped — it is
+ * the first-person subject, not a name. Returns the first such name.
+ */
+function thirdPartyAssigneeInSegment(segment: string): string | null {
+  const pattern = /([A-ZÀ-ÖØ-Þ][\p{L}'’.-]*(?:\s+[A-ZÀ-ÖØ-Þ][\p{L}'’.-]*){0,3})\s+will\s+[\p{L}]/gu;
+  for (const match of segment.matchAll(pattern)) {
+    if (match[1] !== undefined && match[1] !== "I") return match[1];
+  }
+  return null;
+}
+
+/**
+ * The normalized segment with a leading speaker label removed. The
+ * label ("Priya Nair:") identifies who is speaking; it does not state
+ * that the speaker owns the quoted action, so it must not satisfy the
+ * owner-evidence search — otherwise the person REPORTING an action
+ * would count as its owner whenever they announce someone else's
+ * task. Only a label at the very head of the segment is stripped; a
+ * name occurring in the utterance itself stays.
+ */
+function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | null): string {
+  if (speaker === null) return normalizedSegment;
+  const label = normalizeForMatch(speaker);
+  if (label.length === 0) return normalizedSegment;
+  if (normalizedSegment === label) return "";
+  if (normalizedSegment.startsWith(`${label} `)) {
+    return normalizedSegment.slice(label.length + 1);
+  }
+  return normalizedSegment;
+}
+
+/**
  * Action-item member evidence (prompt rule 4; CodeRabbit review
- * 6449029605; Goose review 6450714498). The output schema cannot link
+ * 6449029605; Goose reviews 6450714498 and 6450949778). The output schema cannot link
  * an action item's `owner` or `due_date` to the evidence that states
  * it, so the service enforces the link deterministically — and binds
  * it to the specific action, not to the cited block as a whole. A
@@ -636,12 +684,21 @@ function speakerIdentifiesOwner(speaker: string, owner: string): boolean {
  * sample's block b4, Sofia Reyes and January 20, 2027 belong to the
  * schedule action, not to Tom Okafor's bakery action in the same
  * block. The search is therefore scoped to the sentence/utterance
- * segment containing each quoted task text. An owner additionally
- * passes when it is the speaker label of that same utterance — a
- * first-person commitment states its owner through its speaker
- * ("Sofia Reyes: I will draft the volunteer schedule by January 20,
- * 2027"), not necessarily inside the quoted task text — including a
- * turn whose label heads an earlier sentence of the same turn. A due
+ * segment containing each quoted task text. An owner passes in
+ * exactly two ways. First, the owner is named in the action's own
+ * segment as the person who will do it ("Marcus Bell will order the
+ * storage bins") — with the segment's leading speaker label stripped,
+ * because the label states who is talking, not who owns the action.
+ * Second, the owner is the segment's speaker AND the segment states
+ * that speaker's own first-person commitment ("Sofia Reyes: I will
+ * draft the volunteer schedule by January 20, 2027"), including a
+ * turn whose label heads an earlier sentence of the same turn.
+ * Speaker identity alone is never sufficient: it must not override
+ * an explicitly named third-party assignee in the quote, and it must
+ * not turn an unassigned suggestion the speaker merely voiced into
+ * an owned task (Goose review 6450949778: claim c11's quote "Marcus
+ * Bell will order the storage bins", spoken by Priya Nair, states
+ * Marcus Bell as owner — assigning it to Priya Nair fails). A due
  * date passes only inside the action's own segment. A member whose
  * association with the quoted action cannot be established fails
  * closed like every other integrity violation; the model must return
@@ -655,29 +712,49 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     if (claim.field !== "action_items") continue;
     if (claim.owner == null && claim.due_date == null) continue;
     const segments: string[] = [];
-    const speakers: string[] = [];
+    const actionSegments: { stripped: string; raw: string; speaker: string | null }[] = [];
     for (const ref of claim.evidence) {
       const text = index.get(ref.evidence_id)?.get(ref.block_id);
       if (text === undefined) continue;
       const resolution = resolveQuote(text, ref.quote);
       if (resolution.kind !== "resolved") continue;
-      segments.push(
-        normalizeForMatch(actionEvidenceSegment(text, resolution.span.start, resolution.span.end)),
-      );
+      const rawSegment = actionEvidenceSegment(text, resolution.span.start, resolution.span.end);
+      const normalizedSegment = normalizeForMatch(rawSegment);
+      segments.push(normalizedSegment);
       const speaker = speakerLabelForQuote(text, resolution.span.start);
-      if (speaker !== null) speakers.push(speaker);
+      actionSegments.push({
+        stripped: stripLeadingSpeakerLabel(normalizedSegment, speaker),
+        raw: rawSegment,
+        speaker,
+      });
     }
     const statedInActionSegment = (member: string): boolean => {
       const needle = normalizeForMatch(member);
       if (needle.length === 0) return false;
       return segments.some((segment) => labelOccursInText(needle, segment));
     };
-    if (
-      claim.owner != null &&
-      !statedInActionSegment(claim.owner) &&
-      !speakers.some((speaker) => speakerIdentifiesOwner(speaker, claim.owner as string))
-    ) {
-      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    if (claim.owner != null) {
+      const owner = claim.owner;
+      const needle = normalizeForMatch(owner);
+      // The owner is named as the action's assignee inside its own
+      // segment (the leading speaker label does not count).
+      const namedAsAssignee =
+        needle.length > 0 &&
+        actionSegments.some((segment) => labelOccursInText(needle, segment.stripped));
+      // Or the owner is the speaker and the segment states that
+      // speaker's own first-person commitment — unless the segment
+      // explicitly assigns the action to someone else.
+      const speakerCommitment = actionSegments.some((segment) => {
+        if (segment.speaker === null || !speakerIdentifiesOwner(segment.speaker, owner)) {
+          return false;
+        }
+        if (!segmentStatesFirstPersonCommitment(segment.raw)) return false;
+        const assignee = thirdPartyAssigneeInSegment(segment.raw);
+        return assignee === null || speakerIdentifiesOwner(assignee, owner);
+      });
+      if (!namedAsAssignee && !speakerCommitment) {
+        throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+      }
     }
     if (claim.due_date != null && !statedInActionSegment(claim.due_date)) {
       throw new TaskFailure("CLAIM_INTEGRITY_INVALID");

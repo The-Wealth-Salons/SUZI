@@ -1058,6 +1058,95 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("rejects the reviewer's c11 substitution: the speaker reporting another person's action is not its owner (review 6450949778)", async () => {
+    const text =
+      "Sofia Reyes: I will draft the volunteer schedule by January 20, 2027. Priya Nair: Marcus Bell will order the storage bins. Tom Okafor: I will contact the bakery about donations.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b4", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c11", "action_items", "Order the storage bins", {
+          evidence: [ref("Marcus Bell will order the storage bins", "ev1", "b4")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects an action item assigned to a speaker who only voiced an unassigned suggestion (review 6450949778)", async () => {
+    const text = "Priya Nair: Someone should order the storage bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order the storage bins", {
+          evidence: [ref("Someone should order the storage bins")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a first-person commitment stated in a later sentence of the speaker's own turn (review 6450949778)", async () => {
+    const text = "Tom Okafor: Hello everyone. I will contact the bakery about donations.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Contact the bakery about donations", {
+          evidence: [ref("I will contact the bakery about donations")],
+          owner: "Tom Okafor",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a first-person commitment under a first-name-only speaker label for the fully named owner (review 6450949778)", async () => {
+    const text = "Ben: I will buy the seeds by February 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Buy the seeds", {
+          evidence: [ref("I will buy the seeds by February 10, 2027")],
+          owner: "Ben Carter",
+          due_date: "February 10, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts each action item in a multi-speaker block with its own owner and due date (review 6450714498)", async () => {
     const text =
       "Sofia Reyes: I will draft the volunteer schedule by January 20, 2027. Priya Nair: Marcus Bell will order the storage bins. Tom Okafor: I will contact the bakery about donations.";
