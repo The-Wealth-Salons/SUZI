@@ -631,14 +631,15 @@ function assignmentMatches(
       const tailWords = segment
         .slice(tailStart)
         .split(/\s+/)
-        .slice(0, 4)
+        .slice(0, 8)
         .map((w) => w.toLowerCase().replace(/[^a-z']/g, ""));
       let negated = false;
-      // Skip the full adverb class (review 6455766108): -ly
-      // adverbs plus the ordinary non--ly adverbs (almost, then,
-      // now, already, just, fully, still, yet, quite, rather,
-      // even, also) — "will almost certainly not order" negates
-      // exactly like "will not order".
+      // Clause-aware polarity (reviews 6455766108, 6456269855):
+      // scan the adverb stack until the main verb — a fixed word
+      // count or adverb vocabulary always loses to the next
+      // stack. Adverbs are -ly words plus the ordinary non--ly
+      // class; the scan stops at the verb (a known action verb or
+      // a determiner object) without finding a negator.
       const NON_LY_ADVERBS = new Set([
         "then", "now", "already", "just", "fully", "still", "yet",
         "almost", "quite", "rather", "even", "also", "too", "very",
@@ -649,6 +650,8 @@ function assignmentMatches(
           negated = true;
           break;
         }
+        if (ELIDED_TASK_VERBS.has(w)) break;
+        if (w === "the" || w === "a" || w === "an") break;
         if (!/(?:ly)$/.test(w) && !NON_LY_ADVERBS.has(w)) break;
       }
       // The match is KEPT as a clause boundary (review
@@ -1004,11 +1007,21 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   if (match === null) return false;
   // A negated commitment states the opposite (review 6454216541):
   // "I will not order bins" is not the speaker's commitment. The
-  // negator may sit a few tokens out (an inherited auxiliary, an
-  // adverb) — scan the next three tokens, not just the first.
+  // negator may sit behind an adverb stack (review 6456269855:
+  // "I will almost certainly still not order") — scan until the
+  // main verb (a known action verb or a determiner object), not
+  // a fixed token count.
   const after = segment.slice((match.index ?? 0) + match[0].length);
-  const nextTokens = after.trim().split(/\s+/).slice(0, 3);
-  if (nextTokens.some((t) => /^(?:not|never)$/i.test(t))) return false;
+  const nextTokens = after
+    .trim()
+    .split(/\s+/)
+    .slice(0, 8)
+    .map((t) => t.toLowerCase().replace(/[^a-z']/g, ""));
+  for (const t of nextTokens) {
+    if (/^(?:not|never)$/.test(t)) return false;
+    if (ELIDED_TASK_VERBS.has(t)) break;
+    if (t === "the" || t === "a" || t === "an") break;
+  }
   return true;
 }
 
