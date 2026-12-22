@@ -713,20 +713,32 @@ function provisionObjectIsConsent(
   );
 }
 
-// The positive grant verbs that are also provision verbs ("gave",
-// "provided"): granting is a disposition, providing paperwork is not.
-const PROSE_GRANT_PROVISION_WORDS = new Set(["gave", "provided"]);
+// EVERY transitive disposition verb — grant side (granted, gave,
+// provided, approved) and refusal side (declined, refused, denied,
+// withheld, revoked, withdrew) — binds only when consent itself is its
+// object (review 6451574399). "Approved photos for a consent review"
+// and "granted access to photos for a consent review" state no consent
+// disposition: approving review material or granting access is not
+// consenting. The consent conjugations (consented / consents /
+// consenting) are the disposition verb itself and need no object.
+const PROSE_TRANSITIVE_GRANT_WORDS = new Set([
+  "granted", "gave", "provided", "approved",
+]);
+const PROSE_TRANSITIVE_REFUSAL_WORDS = new Set([
+  "declined", "refused", "denied", "withheld", "revoked", "withdrew",
+]);
 
-function grantIsPaperworkProvision(
+function dispositionObjectIsConsent(
   segment: string,
-  grant: RegExpExecArray,
+  match: RegExpExecArray,
+  transitiveWords: Set<string>,
 ): boolean {
-  const word = grant[0].toLowerCase();
-  if (!PROSE_GRANT_PROVISION_WORDS.has(word)) return false;
+  const word = match[0].toLowerCase();
+  if (!transitiveWords.has(word)) return true;
   const tokens = proseTokens(segment);
-  const verbIdx = tokens.findIndex((t) => t.start === grant.index);
+  const verbIdx = tokens.findIndex((t) => t.start === match.index);
   if (verbIdx < 0) return false;
-  return !provisionObjectIsConsent(tokens, verbIdx);
+  return provisionObjectIsConsent(tokens, verbIdx);
 }
 
 function negatedConsentVerbSpan(segment: string): { start: number; end: number } | null {
@@ -866,14 +878,20 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       disposition = "denied";
       disp = { index: negated.start, length: negated.end - negated.start };
     } else {
-      const refusal = PROSE_REFUSAL_RE.exec(segment);
+      const rawRefusal = PROSE_REFUSAL_RE.exec(segment);
       const rawGrant = PROSE_GRANT_RE.exec(segment);
-      // Provision of paperwork is not a grant (review 6451491663):
-      // "provided a consent form" / "gave a copy of her consent" state a
-      // paperwork fact, so the grant match is void when its object is a
-      // document — the same distinction the negated matcher applies.
+      // A disposition verb binds only with consent as its object
+      // (reviews 6451491663, 6451525174, 6451574399): paperwork
+      // provision, media provision, review approval, and access grants
+      // are not consent dispositions in either polarity.
+      const refusal =
+        rawRefusal !== null &&
+        !dispositionObjectIsConsent(segment, rawRefusal, PROSE_TRANSITIVE_REFUSAL_WORDS)
+          ? null
+          : rawRefusal;
       const grant =
-        rawGrant !== null && grantIsPaperworkProvision(segment, rawGrant)
+        rawGrant !== null &&
+        !dispositionObjectIsConsent(segment, rawGrant, PROSE_TRANSITIVE_GRANT_WORDS)
           ? null
           : rawGrant;
       if (refusal !== null) {

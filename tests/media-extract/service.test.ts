@@ -1047,6 +1047,31 @@ describe("media.extract.v1 service: unrecorded consent is not a denial (P1 regre
     }
   }
 
+  // EVERY transitive disposition verb binds only with consent as its
+  // object (review 6451574399): approving review material, granting
+  // access, or revoking access states no consent disposition.
+  for (const [label, sentence] of [
+    ["approved photos for a consent review", "Elena Ruiz approved photos for a consent review."],
+    ["granted access to photos", "Elena Ruiz granted access to photos for a consent review."],
+    ["revoked access to photos", "Elena Ruiz revoked access to photos for a consent review."],
+  ] as const) {
+    for (const value of ["granted", "denied"] as const) {
+      it(`rejects the unrelated-object sentence (${label}) quoted as ${value}`, async () => {
+        const text = `Media record. ${sentence}`;
+        const input = mediaInput({
+          requested_fields: ["consent_status"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        });
+        const output = mediaOutput({
+          claims: [claim("c1", "consent_status", sentence, { value })],
+          unknown_fields: [],
+        });
+        const { result } = await run(input, output);
+        expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      });
+    }
+  }
+
   for (const [label, sentence] of [
     ["provided consent directly", "Elena Ruiz provided consent for photos."],
     ["gave consent directly", "Elena Ruiz gave consent for photos."],
