@@ -1195,6 +1195,20 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("does not certify a contact that is only a substring of a different contact (review 6453770288)", async () => {
+    const text = "Contact: joann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps contact punctuation faithful (review 6453707597)", async () => {
     const text = "Contact: maria@example.com";
     const input = orderInput({

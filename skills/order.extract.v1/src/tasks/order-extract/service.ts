@@ -1076,9 +1076,25 @@ function evaluateValueSupport(
   if (value.includes("@") || /contact|email/i.test(field)) {
     const needle = value.trim().toLowerCase();
     if (needle.length === 0) return false;
+    // Boundary-aware (review 6453770288): a substring of a longer
+    // contact ("ann@example.com" inside "joann@example.com") is a
+    // DIFFERENT contact — the match must not be flanked by
+    // contact-continuation characters.
+    const occursBounded = (haystack: string): boolean => {
+      const text = haystack.toLowerCase();
+      let from = 0;
+      for (;;) {
+        const at = text.indexOf(needle, from);
+        if (at < 0) return false;
+        const before = at > 0 ? text[at - 1]! : "";
+        const after = at + needle.length < text.length ? text[at + needle.length]! : "";
+        if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) return true;
+        from = at + 1;
+      }
+    };
     return evidence.some((ref) => {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) return false;
-      return ref.quote.toLowerCase().includes(needle);
+      return occursBounded(ref.quote);
     });
   }
 
