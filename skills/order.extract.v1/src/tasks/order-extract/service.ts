@@ -630,6 +630,11 @@ function isNegatedAt(tokens: string[], index: number): boolean {
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (NEGATORS.has(token)) return true;
+    // Adverbs intervene freely (review 6453002828): "not completely
+    // paid", "not entirely paid" — enumerating adverbs one review at
+    // a time never converges, so the -ly adverb class itself is an
+    // intervening modifier alongside the named set.
+    if (/^[a-z]+ly$/.test(token)) continue;
     // The stray "t" of a stripped contraction ("hasn" + "t"): the
     // negator stem immediately before it governs (review 6452651286).
     // Stems like "can"/"won"/"don" are negators ONLY in this
