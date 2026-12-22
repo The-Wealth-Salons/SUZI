@@ -887,7 +887,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // the commitment — neither the named subject nor the speaker
       // owns it.
       const clauseNegated =
-        /^(?:will|shall|would|can|could|may|might|must)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:not|never)\b/i.test(text) ||
+        /^(?:will|shall|would|can|could|may|might|must)\s+(?:(?!(?:not|never)\b)[a-z]+\s+){0,3}?(?:not|never)\b/i.test(text) ||
         /\b\w+n['’]t\b/i.test(text.split(/\s+/).slice(0, 3).join(" "));
       const firstPersonGoverns =
         !clauseNegated &&
