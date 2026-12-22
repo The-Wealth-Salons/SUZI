@@ -1,0 +1,1 @@
+Harbor Animal Shelter asks the Seaside Volunteers Association for volunteer time covering weekend dog-walking shifts at the shelter. I am Jon Park, Volunteer Lead, writing to Ms. Grace Lin. The shifts support the Weekend Walks Program beginning on May 8, 2027. Please confirm by April 20, 2027. Contact Miguel Santos at msantos@harboranimals.example.

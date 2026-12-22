@@ -1,0 +1,66 @@
+{
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "abstention_reason": "multiple_documents",
+  "claims": [],
+  "unknown_fields": [
+    {
+      "field": "sender_organization",
+      "reason": "not_stated"
+    },
+    {
+      "field": "sender_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "sender_role",
+      "reason": "not_stated"
+    },
+    {
+      "field": "recipient_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "recipient_organization",
+      "reason": "not_stated"
+    },
+    {
+      "field": "request_type",
+      "reason": "not_stated"
+    },
+    {
+      "field": "amount_requested",
+      "reason": "not_stated"
+    },
+    {
+      "field": "items_requested",
+      "reason": "not_stated"
+    },
+    {
+      "field": "purpose",
+      "reason": "not_stated"
+    },
+    {
+      "field": "program_or_event_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "event_date",
+      "reason": "not_stated"
+    },
+    {
+      "field": "response_deadline",
+      "reason": "not_stated"
+    },
+    {
+      "field": "contact_name",
+      "reason": "not_stated"
+    },
+    {
+      "field": "contact_detail",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}
