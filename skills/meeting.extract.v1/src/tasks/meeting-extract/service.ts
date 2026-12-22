@@ -906,6 +906,35 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     // belongs to the speaker's own clause. Single-clause /
     // single-assignment evidence behaves exactly as before: the
     // whole segment is searched.
+    // The claimed action's own clause (review 6452663323): when the
+    // evidence quote spans several coordinated clauses, quote overlap
+    // alone would let ANY clause's owner/date satisfy the claim. The
+    // clause(s) whose text contains the claimed action phrase (the
+    // claim value as a contiguous normalized token run) are the
+    // supporting ones for both owner and date binding; only when no
+    // clause contains the action phrase does the quote-overlap set
+    // apply.
+    const actionTokens = normalizeForMatch(claim.value).split(" ").filter(Boolean);
+    const containsAction = (clauseText: string): boolean => {
+      if (actionTokens.length === 0) return false;
+      const tokens = normalizeForMatch(clauseText).split(" ").filter(Boolean);
+      for (let i = 0; i + actionTokens.length <= tokens.length; i++) {
+        if (actionTokens.every((token, k) => tokens[i + k] === token)) return true;
+      }
+      return false;
+    };
+    const supportingClausesFor = (segment: {
+      raw: string;
+      quoteStart: number;
+      quoteEnd: number;
+    }): SegmentClause[] => {
+      const clauses = clausesForSegment(segment.raw);
+      if (clauses.length <= 1) return clauses;
+      const actionClauses = clauses.filter((clause) => containsAction(clause.text));
+      return actionClauses.length > 0
+        ? actionClauses
+        : clausesSupportingQuote(segment.raw, segment.quoteStart, segment.quoteEnd);
+    };
     const statedInSupportingClauses = (member: string): boolean => {
       const needle = normalizeForMatch(member);
       if (needle.length === 0) return false;
@@ -914,12 +943,7 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         if (clauses.length <= 1) {
           return labelOccursInText(needle, normalizeForMatch(segment.raw));
         }
-        const supporting = clausesSupportingQuote(
-          segment.raw,
-          segment.quoteStart,
-          segment.quoteEnd,
-        );
-        return supporting.some((clause) =>
+        return supportingClausesFor(segment).some((clause) =>
           labelOccursInText(needle, normalizeForMatch(clause.text)),
         );
       });
@@ -942,11 +966,9 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
           // Clause-level binding (review 6451500887): the owner must be
           // the assignee of the clause that supports the quoted action,
           // not merely of some other clause in the same sentence.
-          const supporting = clausesSupportingQuote(
-            segment.raw,
-            segment.quoteStart,
-            segment.quoteEnd,
-          );
+          // When the quote spans clauses, the supporting set is the
+          // claimed action's own clause (review 6452663323).
+          const supporting = supportingClausesFor(segment);
           return supporting.some(
             (clause) =>
               clause.assignee !== null && normalizeForMatch(clause.assignee) === needle,

@@ -1632,6 +1632,34 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("binds the date to the claimed action's clause even when the quote spans both tasks (review 6452663323)", async () => {
+    const text =
+      "Priya Nair: I will order bins by January 20, 2027 and also I will draft the schedule by February 10, 2027.";
+    const fullQuote =
+      "I will order bins by January 20, 2027 and also I will draft the schedule by February 10, 2027";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (due_date: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref(fullQuote)],
+            owner: "Priya Nair",
+            due_date,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("January 20, 2027"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("February 10, 2027"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps single-action due dates behaving as before after clause binding (review 6451702681)", async () => {
     const text = "Priya Nair: Marcus Bell will order the storage bins by January 20, 2027.";
     const input = meetingInput({
