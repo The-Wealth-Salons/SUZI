@@ -34,6 +34,16 @@ import type {
 // provision word — the same test the backward scan applies.
 function statementNegatesField(tokens: string[], field: string): boolean {
   for (let i = 0; i < tokens.length; i++) {
+    // A compound's head token is not an independent label (review
+    // 6455693022): the "total" of "Sub total" must not negate
+    // total_amount on its own — the compound was evaluated as a
+    // unit at its first token.
+    if (
+      tokens[i] === "total" &&
+      (tokens[i - 1] === "sub" || tokens[i - 1] === "line")
+    ) {
+      continue;
+    }
     let labelAt = -1;
     if (MONETARY_LABEL_WORDS[tokens[i]!] === field) labelAt = i;
     if (
