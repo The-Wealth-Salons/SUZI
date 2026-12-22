@@ -933,7 +933,17 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
     }): SegmentClause[] => {
       const clauses = clausesForSegment(segment.raw);
       if (clauses.length <= 1) return clauses;
-      return clauses.filter((clause) => containsAction(clause.text));
+      // The supporting set is the INTERSECTION of the action-
+      // containing clauses with the clauses the evidence quote
+      // actually overlaps (review 6452879774): action clauses
+      // outside the quoted span are not evidence for this claim,
+      // and an empty intersection fails closed.
+      return clauses.filter(
+        (clause) =>
+          containsAction(clause.text) &&
+          clause.start < segment.quoteEnd &&
+          segment.quoteStart < clause.end,
+      );
     };
     const statedInSupportingClauses = (member: string): boolean => {
       const needle = normalizeForMatch(member);
