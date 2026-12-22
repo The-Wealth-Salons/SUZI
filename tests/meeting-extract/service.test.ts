@@ -1905,6 +1905,28 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("does not treat an adverb-shielded negated assignment as ownership (review 6455095854)", async () => {
+    const text = "Priya Nair: Marcus Bell will definitely not order bins by January 20, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("order bins")],
+          owner: "Marcus Bell",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("does not let elided inheritance launder a negated commitment into ownership (review 6455024578)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 and will not draft the schedule by February 10, 2027.";

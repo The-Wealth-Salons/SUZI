@@ -622,9 +622,24 @@ function assignmentMatches(segment: string): { name: string; start: number }[] {
     if (match[1] !== undefined && match[1] !== "I") {
       // A negated construction assigns nothing (review 6454216541):
       // "Marcus Bell will not order bins" explicitly denies the
-      // commitment — the word right after the auxiliary decides.
+      // commitment. The negator may sit behind an adverb (review
+      // 6455095854): "will definitely not order" — scan the first
+      // few words after the auxiliary, skipping -ly adverbs.
       const tailStart = (match.index ?? 0) + (match[0]?.length ?? 1) - 1;
-      if (/^(?:not|never)\b/i.test(segment.slice(tailStart))) continue;
+      const tailWords = segment
+        .slice(tailStart)
+        .split(/\s+/)
+        .slice(0, 4)
+        .map((w) => w.toLowerCase().replace(/[^a-z']/g, ""));
+      let negated = false;
+      for (const w of tailWords) {
+        if (/^(?:not|never)$/.test(w)) {
+          negated = true;
+          break;
+        }
+        if (!/(?:ly)$/.test(w)) break;
+      }
+      if (negated) continue;
       matches.push({ name: match[1], start: match.index ?? 0 });
     }
   }
