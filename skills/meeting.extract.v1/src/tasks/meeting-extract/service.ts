@@ -638,7 +638,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // Coordinated by "and" or contrastively by "but" (review
       // 6452555660): "I will order bins … but Marcus Bell will draft
       // the schedule …" is two clauses, exactly as with "and".
-      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\b(?:and|but|while|whereas)\b/i.test(prefix)) {
+      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\b(?:and|but|while|whereas|as well as)\b/i.test(prefix)) {
         splitStarts.push(match.start);
       }
     } else {
@@ -679,7 +679,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
     // 6452517252, 6452602556). Contrastive coordination splits the
     // same way: "… by January 20, 2027 but I will draft the schedule
     // by February 10, 2027" is two tasks, not one.
-    if (!/\b(?:and|but|while|whereas)(?:\s+(?:then|also|now|next|finally|additionally|subsequently|afterwards|later))*$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
+    if (!/\b(?:and|but|while|whereas|as well as)(?:\s+(?:then|also|now|next|finally|additionally|subsequently|afterwards|later))*$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
       continue;
     }
     splitStarts.push(commitmentStart);
