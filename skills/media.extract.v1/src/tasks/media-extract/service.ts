@@ -579,8 +579,18 @@ function trailingAfterIsUnfulfilled(trailing: string): boolean {
     /\b(countersigned|notarized|signed|approved|granted|paid|submitted|completed|recorded|filed|issued)\b/gi;
   let completed = false;
   for (const pm of clause.matchAll(participleRe)) {
-    const before = clause.slice(0, pm.index).trimEnd();
-    const prevWord = (before.split(/\s+/).pop() ?? "").toLowerCase();
+    const beforeWords = clause
+      .slice(0, pm.index)
+      .trimEnd()
+      .split(/\s+/)
+      .map((w) => w.toLowerCase());
+    // Adverbs between the governor and the participle do not
+    // change its role (review 6454393877): "a fully signed
+    // release" is still an adjective on the release. Walk back
+    // over -ly adverbs to the governing word.
+    let gi = beforeWords.length - 1;
+    while (gi >= 0 && /(?:ly)$/.test(beforeWords[gi]!)) gi--;
+    const prevWord = gi >= 0 ? beforeWords[gi]! : "";
     if (
       prevWord === "the" || prevWord === "a" || prevWord === "an" ||
       prevWord === "this" || prevWord === "that" ||
