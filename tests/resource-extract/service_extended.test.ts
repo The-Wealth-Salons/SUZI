@@ -14,7 +14,7 @@ import type {
 import { canonicalJson } from "../../src/tasks/resource-extract/digest.js";
 import { CAREER_TEXT, careerInput, source } from "./fixtures/builders.js";
 
-const defaultInput = careerInput();
+const defaultInput = careerInput() as unknown as ResourceExtractionInput;
 
 // Helper mock adapter with canned responses
 function mockFor(response: unknown): ExtractionAdapter {

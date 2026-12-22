@@ -410,4 +410,59 @@ describe("need.interpret.v1 service: claim value evidence support gate", () => {
     expect(result.status).toBe("failed");
     expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
   });
+
+  it("rejects a value whose currency mismatches the quote (P1 currency gate)", async () => {
+    const text = "I need help paying rent. I can pay $300 for rent.";
+    const quote = "I can pay $300 for rent.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I can pay €300 for rent", quote),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a value whose numeric sign mismatches the quote (P1 sign gate)", async () => {
+    const text = "I need help paying rent. I owe -300 dollars.";
+    const quote = "I owe -300 dollars.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(
+        claimOutput("cost_constraint", "I owe 300 dollars", quote),
+      ),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(
+      baseInput(text, { requested_fields: ["need_summary", "cost_constraint"] }),
+    );
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("rejects a value that adds negation or omission unsupported by the quote (P1 negation gate)", async () => {
+    const text = "I need help paying rent. I need housing.";
+    const quote = "I need housing.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(claimOutput("need_summary", "no housing", quote)),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("failed");
+    expect(code(result)).toBe("CLAIM_VALUE_UNSUPPORTED");
+  });
+
+  it("accepts a short content word that appears verbatim in the quote (P1 short-word gate)", async () => {
+    const text = "I need help paying rent. I live in LA.";
+    const quote = "I live in LA.";
+    const adapter = createMockAdapter({
+      cannedOutputText: JSON.stringify(claimOutput("language_preference", "LA", quote)),
+    });
+    const service = createNeedInterpretationService({ adapter });
+    const result = await service.execute(baseInput(text));
+    expect(result.status).toBe("ok");
+  });
 });

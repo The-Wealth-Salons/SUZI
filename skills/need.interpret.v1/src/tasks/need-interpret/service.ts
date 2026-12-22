@@ -511,8 +511,9 @@ function claimValueSupportedByEvidence(
     }
   }
 
-  // Classify value tokens into numeric (integer or decimal) and word tokens.
-  const numericRE = /^\d+(\.\d+)?$/;
+  // Classify value tokens into numeric (integer or decimal, retaining sign
+  // and currency symbol) and word tokens.
+  const numericRE = /^(?:[$€£¥])?-?\d+(\.\d+)?$/;
   const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
@@ -532,11 +533,18 @@ function claimValueSupportedByEvidence(
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
-  // a quote, AND their sequence order in the value must be a subsequence
-  // of their order in at least one quote.  This closes the path where
-  // amounts are reassigned between facts (e.g. value "The rent is $300
-  // and I can pay $850" against a "$850 rent / $300 payment" quote).
+  // at least one quote (preserving sign and currency symbol), AND their
+  // sequence order in the value must be a subsequence of their order in at
+  // least one quote.  This closes the path where amounts are reassigned
+  // between facts (e.g. value "The rent is $300 and I can pay $850"
+  // against a "$850 rent / $300 payment" quote), and it prevents a
+  // currency or sign mismatch such as "$300" vs "€300" or "-300" vs "300"
+  // from being silently accepted.
   if (valueNumerics.length > 0) {
+    for (const numericToken of valueNumerics) {
+      if (!allQuoteTokens.has(numericToken)) return false;
+    }
+
     // Gather the sequence of numeric tokens from each quote.
     const quoteNumericSeqs: number[][] = [];
     for (const ref of evidence) {
@@ -545,11 +553,17 @@ function claimValueSupportedByEvidence(
       const qt = normalizeForValueSupport(ref.quote);
       const qn: number[] = [];
       for (const t of qt) {
-        if (numericRE.test(t)) qn.push(parseFloat(t));
+        if (numericRE.test(t)) {
+          // Strip the optional leading sign and any currency symbol before
+          // comparing numeric sequence, because sign/currency mismatch is
+          // already handled by the verbatim token match above.
+          const numericCore = t.replace(/^(?:[$€£¥])?-?/, "");
+          qn.push(parseFloat(numericCore));
+        }
       }
       quoteNumericSeqs.push(qn);
     }
-    const vn = valueNumerics.map((t) => parseFloat(t));
+    const vn = valueNumerics.map((t) => parseFloat(t.replace(/^(?:[$€£¥])?-?/, "")));
     // Check each quote's numeric sequence for subsequence membership.
     const subseqOk = quoteNumericSeqs.some((qn) => {
       let qi = 0;
@@ -568,26 +582,73 @@ function claimValueSupportedByEvidence(
 
 /**
  * Normalization for the value-support check. Unicode NFKC normalization,
- * case folding, and tokenisation on non-word boundaries. Numeric tokens
- * (pure digits) are kept regardless of length so that short amounts like
- * "18" or "50" are not dropped. Decimal numbers (e.g. "50.18") are kept
- * as a single token so that swapping digit groups (e.g. value "50.18"
- * vs quote "18.50") is detected as a mismatch rather than an unordered
- * overlap. Other tokens shorter than three characters are removed to
- * avoid stop-word-only matches.
+ * case folding, and tokenisation on non-word boundaries. Currency symbols
+ * and leading minus signs on numeric amounts are preserved so that
+ * "$300" is distinguishable from "€300" and "-300" from "300". Decimal
+ * numbers (e.g. "50.18") are kept as a single token. Short content words
+ * such as "no" and two-character location tokens such as "la" are kept;
+ * only a small closed stop-word list is removed.
  */
 function normalizeForValueSupport(text: string): string[] {
-  return text
+  const stopWords = new Set([
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "of",
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "with",
+    "from",
+    "by",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "it",
+    "its",
+    "i",
+    "we",
+    "you",
+    "he",
+    "she",
+    "they",
+    "my",
+    "our",
+    "your",
+    "his",
+    "her",
+    "their",
+    "this",
+    "that",
+    "these",
+    "those",
+  ]);
+  const normalized = text
     .normalize("NFKC")
     .toLowerCase()
-    // Protect decimal dots so "50.18" stays as one token.
-    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
-    .replace(/[^\p{L}\p{N}\p{M}\u0000]+/gu, " ")
-    .replace(/\u0000/g, ".")
+    // Drop hyphens that are NOT a leading sign on a number, while keeping
+    // currency symbols and leading minus signs attached to amounts so that
+    // "$300", "€300", "-300", and "300" remain distinct tokens.
+    .replace(/(?<![\d$€£¥])-(?!\d)/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}$€£¥\-]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
-    .filter((token) => /^\d+(\.\d+)?$/.test(token) || token.length >= 3);
+    .filter((token) => {
+      if (token.length === 0) return false;
+      if (/^[$€£¥]?-?\d+(?:\.\d+)?(?:dollars?|euros?|cents?)?$/.test(token)) return true;
+      return /^\p{L}[\p{L}\p{M}]*$/u.test(token) && !stopWords.has(token);
+    });
+
+  return normalized;
 }
 
 function checkClaimIntegrity(output: NeedInterpretationOutput): void {

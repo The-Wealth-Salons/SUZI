@@ -112,6 +112,22 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
 }
 
 /**
+ * Detect any explicit recurring billing period in a cost phrase so that
+ * materially different prices ("$25 per month" vs "$25 per year") are not
+ * treated as equivalent by numeric matching alone.
+ */
+function costBillingPeriod(value: string): string | null {
+  const text = normalizeForComparison(value);
+  if (/\b(?:per\s+month|monthly|a\s+month|every\s+month)\b/.test(text)) return "month";
+  if (/\b(?:per\s+year|yearly|annual(?:ly)?|a\s+year|every\s+year)\b/.test(text)) return "year";
+  if (/\b(?:per\s+week|weekly|a\s+week|every\s+week)\b/.test(text)) return "week";
+  if (/\b(?:per\s+session|per\s+visit|per\s+appointment|per\s+class)\b/.test(text)) {
+    return "session";
+  }
+  return null;
+}
+
+/**
  * Determine whether a single clause negates/waives its monetary component.
  */
 function clauseCostNegated(clause: string): boolean {
@@ -232,6 +248,63 @@ export function valueMatches(
       const claimNums = numericMarkers(claimValue);
       if (goldNums.length > 0 && arraysEqual(goldNums, claimNums)) {
         if (eligibilityUnitsCompatible(goldSubstring, claimValue)) {
+          // A same-direction bound with the same number and compatible units
+          // is a valid paraphrase. Reject only when the claim adds a content
+          // word after the final numeric marker that does not appear in the
+          // gold value (e.g. "18 or older and unemployed"). Bound/function
+          // words are ignored, and contextual prefixes such as "Household
+          // income must..." are allowed to be omitted.
+          const boundWords = new Set([
+            "older",
+            "younger",
+            "than",
+            "above",
+            "over",
+            "below",
+            "under",
+            "at",
+            "least",
+            "or",
+            "and",
+            "up",
+            "to",
+            "most",
+            "not",
+            "exceed",
+            "does",
+            "must",
+            "no",
+            "more",
+            "be",
+            "of",
+            "the",
+            "is",
+            "age",
+            "old",
+            "years",
+            "year",
+            "months",
+            "month",
+            "percent",
+            "percentage",
+            "cent",
+          ]);
+          const lastNumberRe = /\d+(?:\.\d+)?(?!.*\d)/;
+          const goldLast = lastNumberRe.exec(normalizeForComparison(goldSubstring));
+          const claimLast = lastNumberRe.exec(normalizeForComparison(claimValue));
+          if (claimLast) {
+            const afterLast = normalizeForComparison(claimValue).slice(
+              claimLast.index + claimLast[0].length,
+            );
+            const goldTokens = new Set(normalize(goldSubstring).split(" "));
+            const extras = normalize(afterLast)
+              .split(" ")
+              .filter(
+                (t) =>
+                  /^\p{L}+$/u.test(t) && !boundWords.has(t) && t.length >= 2 && !goldTokens.has(t),
+              );
+            if (extras.length > 0) return false;
+          }
           return true;
         }
       }
@@ -365,6 +438,12 @@ export function valueMatches(
       const claimComponents = costAmountComponents(claimValue);
       const claimKeys = claimComponents.map((c) => c.key);
       if (!goldKeys.some((goldKey) => claimKeys.includes(goldKey))) return false;
+      // If both sides express explicit recurring periods, incompatible periods
+      // ("$25 per month" vs "$25 per year") must reject even when the numeric
+      // amount matches.
+      const goldPeriod = costBillingPeriod(goldSubstring);
+      const claimPeriod = costBillingPeriod(claimValue);
+      if (goldPeriod && claimPeriod && goldPeriod !== claimPeriod) return false;
       // Determine polarity within the clause containing the matched amount so
       // that a negation from a separate free-service clause does not invalidate
       // an unambiguous paid component. Because each component already carries

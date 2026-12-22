@@ -527,6 +527,42 @@ describe("resource extraction evaluation scoring", () => {
     expect(valueMatches(gold, claim, "eligibility_description")).toBe(true);
   });
 
+  it("rejects an appended eligibility restriction beyond the numeric bound", () => {
+    expect(
+      valueMatches("18 or older", "18 or older and unemployed", "eligibility_description"),
+    ).toBe(false);
+    const score = scoreCase(
+      fixture("d04-housing-voucher"),
+      accepted([{ field: "eligibility_description", value: "18 or older and unemployed" }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it.each([
+    ["$25 per month", "$25 per year"],
+    ["$25 monthly", "$25 yearly"],
+    ["$25 per year", "$25 per month"],
+  ] as const)("rejects incompatible recurring cost periods %s vs %s", (goldValue, claim) => {
+    expect(valueMatches(goldValue, claim, "cost")).toBe(false);
+    const score = scoreCase(
+      { ...fixture("d01-clean-career-center"), expect: { claims: { cost: [goldValue] } } },
+      accepted([{ field: "cost", value: claim }]),
+      1,
+    );
+    expect(score.matchedValues).toBe(0);
+    expect(score.spuriousClaims).toBe(1);
+  });
+
+  it.each([
+    ["$25 per month", "$25 a month"],
+    ["$25 per month", "$25 monthly"],
+    ["25 dollars per month", "$25 per month"],
+  ] as const)("credits equivalent recurring cost period phrasing %s ↔ %s", (gold, claim) => {
+    expect(valueMatches(gold, claim, "cost")).toBe(true);
+  });
+
   it.each([
     ["above 130%", "at least 130%"],
     ["older than 60", "60 and older"],
