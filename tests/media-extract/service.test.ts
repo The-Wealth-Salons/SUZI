@@ -657,6 +657,29 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // Conditional constructions void both entry forms (review
+  // 6452730431): "granted provided that approval is obtained" and
+  // "granted only upon approval" state conditions, not grants.
+  for (const text of [
+    "Consent records: Elena Ruiz — photo — granted provided that approval is obtained.",
+    "Consent records: Elena Ruiz — photo — granted only upon approval.",
+    "Elena Ruiz granted consent for photos provided that approval is obtained.",
+    "Elena Ruiz granted consent for photos only upon approval.",
+  ]) {
+    it(`rejects a conditional-construction entry: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
   // Leading qualifications void dash entries too (review
   // 6452670148): "Pending approval, Elena Ruiz — photo — granted."
   for (const prefix of ["Pending approval, ", "Subject to approval, "]) {

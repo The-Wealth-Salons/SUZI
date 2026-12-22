@@ -587,7 +587,11 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
     const trailing = text.slice(match.index + match[0].length, segEnd);
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(trailing) ||
-      /\bsubject to\b/i.test(trailing)
+      /\bsubject to\b/i.test(trailing) ||
+      // Conditional constructions (review 6452730431): "granted
+      // provided that approval is obtained" and "granted only upon
+      // approval" state a condition, not a recorded grant.
+      /\b(provided that|only upon|upon approval|contingent (?:on|upon))\b/i.test(trailing)
     ) {
       continue;
     }
@@ -1090,7 +1094,11 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     const proseTrailing = segment.slice(disp.index + disp.length);
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(proseTrailing) ||
-      /\bsubject to\b/i.test(proseTrailing)
+      /\bsubject to\b/i.test(proseTrailing) ||
+      // Conditional constructions (review 6452730431): "granted
+      // consent … provided that approval is obtained" and "granted
+      // only upon approval" state conditions, not recorded grants.
+      /\b(provided that|only upon|upon approval|contingent (?:on|upon))\b/i.test(proseTrailing)
     ) {
       continue;
     }
