@@ -710,6 +710,26 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // A clause-initial once-prerequisite voids the entry (review
+  // 6453039050), including the passive form.
+  for (const text of [
+    "Once the event coordinator approves the release, consent for photos was granted by Elena Ruiz.",
+    "Once her supervisor signs the form, Elena Ruiz — photo — granted.",
+  ]) {
+    it(`rejects a clause-initial once prerequisite: ${text.slice(0, 40)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
   // Leading qualifications void dash entries too (review
   // 6452670148): "Pending approval, Elena Ruiz — photo — granted."
   for (const prefix of ["Pending approval, ", "Subject to approval, "]) {

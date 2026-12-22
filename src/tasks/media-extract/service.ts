@@ -579,7 +579,11 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz - photo -
       // granted." states a prerequisite, not a recorded grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(dashLeading)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(dashLeading) ||
+      // A clause-initial subordinator (review 6453039050): the
+      // segment OPENS with the prerequisite clause ("Once her
+      // supervisor signs the form, Elena Ruiz - photo - granted.").
+      /^\s*(once|as long as|provided)\b/i.test(dashLeading)
     ) {
       continue;
     }
@@ -1126,7 +1130,12 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // Leading conditional constructions (review 6452867096):
       // "Only after approval is obtained, Elena Ruiz granted
       // consent for photos." states a prerequisite, not a grant.
-      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(proseLeading)
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|on condition that|(?:once\s+(?:approval|approved|consent|permission)|once\s+(?:\w+\s+){0,2}?(?:approv\w*|consent|permission|release)|as long as)|contingent (?:on|upon))\b/i.test(proseLeading) ||
+      // A clause-initial subordinator (review 6453039050): the
+      // segment OPENS with the prerequisite clause ("Once the event
+      // coordinator approves the release, consent for photos was
+      // granted by Elena Ruiz.").
+      /^\s*(once|as long as|provided)\b/i.test(proseLeading)
     ) {
       continue;
     }
