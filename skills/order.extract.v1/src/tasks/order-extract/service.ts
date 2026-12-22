@@ -542,7 +542,7 @@ const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont"
 const MONETARY_LABEL_WORDS: Record<string, string> = {
   subtotal: "subtotal",
   shipping: "shipping_amount",
-  tax: "shipping_amount",
+  tax: "tax",
   handling: "shipping_amount",
   discount: "total_amount",
   deposit: "total_amount",
@@ -744,12 +744,14 @@ function claimValueSupportedByEvidence(
     let subseqOk = false;
     for (const qn of quoteNumericSeqs) {
       let qi = 0;
+      let matched = 0;
       for (const n of valueNumerics) {
         while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
         if (qi >= qn.tokens.length) break;
+        matched++;
         qi++;
       }
-      if (qi <= qn.tokens.length && qi > 0) {
+      if (matched === valueNumerics.length) {
         // Field-label check: if the claimed field is a monetary field,
         // the numeric in the quote must not be labeled as a different
         // monetary field.
