@@ -564,6 +564,21 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       if (at >= 0 && at < segEnd) segEnd = at;
     }
     if (/\bif\b/i.test(text.slice(segStart, segEnd))) continue;
+    // A LEADING unresolved qualification in the same segment voids
+    // the dash entry too (review 6452670148): "Pending approval,
+    // Elena Ruiz — photo — granted." is conditional permission, not
+    // a recorded grant — the same full qualifier set as the prose
+    // guard. The qualification sits inside the match's subject
+    // capture (the entry regex starts at the segment start), so the
+    // checked text is the pre-match segment text plus the captured
+    // subject.
+    const dashLeading = text.slice(segStart, match.index) + " " + (match[1] ?? "");
+    if (
+      /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(dashLeading) ||
+      /\bsubject to\b/i.test(dashLeading)
+    ) {
+      continue;
+    }
     // An unresolved qualification trailing the disposition voids the
     // entry the same way (review 6452277783): "granted pending
     // approval" is not an actual grant. The qualifier must follow the

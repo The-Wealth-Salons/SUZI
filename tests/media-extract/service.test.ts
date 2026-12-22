@@ -657,6 +657,24 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // Leading qualifications void dash entries too (review
+  // 6452670148): "Pending approval, Elena Ruiz — photo — granted."
+  for (const prefix of ["Pending approval, ", "Subject to approval, "]) {
+    it(`rejects a dash entry under a leading qualification (${prefix.trim()})`, async () => {
+      const text = `${prefix}Elena Ruiz — photo — granted.`;
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "Elena Ruiz — photo — granted", { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
   it("accepts the supplied gold case-01 record with subject, media-type, and status claims together (review 6449877491)", async () => {
     // Exact text of skills/media.extract.v1/sample/gold/case-01/input.md and
     // the consent claims of its expected-output.json (c8/c9/c10). The consent
