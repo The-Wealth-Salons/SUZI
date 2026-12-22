@@ -1402,6 +1402,17 @@ function evaluateValueSupport(
               if (!run) continue;
               if (start > 0 && isNegatedAt(segment, start)) continue;
               if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
+              // Textual monetary values bind to their governing
+              // label too (review 6455121378): "Free" is a stated
+              // amount, and "Shipping: Free" claimed as total_amount
+              // transfers another field's fact exactly like a
+              // numeric amount would.
+              if (MONETARY_FIELDS.has(field)) {
+                const labelField =
+                  monetaryLabelForNumeric(segment, start) ??
+                  monetaryLabelAfterNumeric(segment, start);
+                if (labelField !== undefined && labelField !== field) continue;
+              }
               occurrenceOk = true;
               break;
             }

@@ -1565,6 +1565,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("binds textual monetary values to their governing label (review 6455121378)", async () => {
+    for (const text of ["Shipping: Free", "Subtotal: Free"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "Free", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Total: Free";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "Free", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("rejects a contact occurrence the source negates (review 6455044479)", async () => {
     for (const [text, value] of [
       ["Customer contact: not ann@example.com", "ann@example.com"],
