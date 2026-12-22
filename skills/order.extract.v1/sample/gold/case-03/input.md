@@ -1,0 +1,1 @@
+Community Garden Committee - Meeting Minutes, June 6, 2027. Present: Ana, Lee, and Marcus. The committee approved the spring planting schedule and set the next workday for June 20. Dues collection begins in July.
