@@ -650,8 +650,9 @@ function assignmentMatches(
           negated = true;
           break;
         }
-        if (ELIDED_TASK_VERBS.has(w)) break;
-        if (w === "the" || w === "a" || w === "an") break;
+        // The scan runs over the adverb prefix only (review
+        // 6456463517): the first non-adverb word is the main verb
+        // or its object — polarity is decided by then.
         if (!/(?:ly)$/.test(w) && !NON_LY_ADVERBS.has(w)) break;
       }
       // The match is KEPT as a clause boundary (review
@@ -1017,10 +1018,17 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
     .split(/\s+/)
     .slice(0, 8)
     .map((t) => t.toLowerCase().replace(/[^a-z']/g, ""));
+  const NON_LY_ADVERBS_FP = new Set([
+    "then", "now", "already", "just", "fully", "still", "yet",
+    "almost", "quite", "rather", "even", "also", "too", "very",
+    "most", "more", "less", "least", "much", "far", "so",
+  ]);
   for (const t of nextTokens) {
     if (/^(?:not|never)$/.test(t)) return false;
-    if (ELIDED_TASK_VERBS.has(t)) break;
-    if (t === "the" || t === "a" || t === "an") break;
+    // Stop at the first non-adverb word: it is the main verb
+    // ("ensure that volunteers do not ..." — the subordinate
+    // clause's negator is not the commitment's).
+    if (!/(?:ly)$/.test(t) && !NON_LY_ADVERBS_FP.has(t)) break;
   }
   return true;
 }
