@@ -1565,6 +1565,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("binds structured fields to their source labels (review 6457056862)", async () => {
+    const cases: { text: string; field: string; value: string }[] = [
+      { text: "Seller address: 12 Main Street", field: "delivery_address", value: "12 Main Street" },
+      { text: "Delivery date: March 3, 2027", field: "order_date", value: "March 3, 2027" },
+      { text: "Payment method: Cash", field: "fulfillment_method", value: "Cash" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithfully labeled controls pass.
+    const okText = "Delivery address: 12 Main Street";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["delivery_address"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "delivery_address", "12 Main Street", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
   it("reads accounting parentheses as a negative sign (review 6456936419)", async () => {
     const text = "Total: ($60.00)";
     const input = orderInput({

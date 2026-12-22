@@ -801,6 +801,45 @@ const MONETARY_CURRENCY_WORDS = new Set([
   "krona", "yuan", "won", "reals", "real", "rand", "cents", "cent",
 ]);
 
+// Structured-field label concepts (review 6457056862): some
+// fields are distinguished by the statement's opening label — a
+// "Seller address:" is not a delivery_address, a "Delivery
+// date:" is not an order_date, a "Payment method:" is not a
+// fulfillment_method. A statement whose opening matches a known
+// concept supports only that concept's field.
+const STATEMENT_CONCEPTS: { pattern: RegExp; concept: string }[] = [
+  { pattern: /^(?:seller|vendor) address$/, concept: "seller_address" },
+  { pattern: /^delivery address$/, concept: "delivery_address" },
+  { pattern: /^shipping address$/, concept: "shipping_address" },
+  { pattern: /^billing address$/, concept: "billing_address" },
+  { pattern: /^order date$/, concept: "order_date" },
+  { pattern: /^delivery date$/, concept: "delivery_date" },
+  { pattern: /^shipping date$/, concept: "shipping_date" },
+  { pattern: /^payment method$/, concept: "payment_method" },
+  { pattern: /^fulfillment method$/, concept: "fulfillment_method" },
+  { pattern: /^delivery method$/, concept: "delivery_method" },
+];
+const CONCEPT_GOVERNED_FIELDS = new Set(
+  STATEMENT_CONCEPTS.map((c) => c.concept),
+);
+
+function statementConceptForSegment(tokens: string[]): string | undefined {
+  for (const len of [2, 3]) {
+    if (tokens.length < len) continue;
+    const head = tokens.slice(0, len).join(" ");
+    for (const { pattern, concept } of STATEMENT_CONCEPTS) {
+      if (pattern.test(head)) return concept;
+    }
+  }
+  return undefined;
+}
+
+function conceptOk(field: string, tokens: string[]): boolean {
+  if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
+  const concept = statementConceptForSegment(tokens);
+  return concept === undefined || concept === field;
+}
+
 // Party-name fields and the statement labels that identify them
 // (review 6453057363): a statement opening with a party label
 // ("Seller:", "Customer:") states THAT party's name.
@@ -1434,6 +1473,7 @@ function evaluateValueSupport(
               if (!run) continue;
               if (start > 0 && isNegatedAt(segment, start)) continue;
               if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
+              if (!conceptOk(field, segment)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
@@ -1624,6 +1664,7 @@ function evaluateValueSupport(
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
             partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length) &&
+            conceptOk(field, seg) &&
             monetaryRunOk(seg, verbatimAt)
           ) {
             jointOk = true;
@@ -1664,6 +1705,7 @@ function evaluateValueSupport(
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
+          if (!conceptOk(field, segment)) continue;
           if (!monetaryRunOk(segment, start)) continue;
           jointOk = true;
           break;
