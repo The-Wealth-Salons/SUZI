@@ -572,6 +572,32 @@ const WORD_ONLY_ABBREVIATION_TOKENS = new Set([
   "etc", "inc", "ltd", "co", "corp", "ave", "blvd", "rd", "mt",
 ]);
 
+// Statement segments with abbreviation periods rejoined (reviews
+// 6451825672, 6451940161, 6452020675, 6452097696): a segment joins
+// its successor ONLY across a period boundary when it ends in an
+// abbreviation token or a single-letter initial. Hard delimiters
+// (semicolon, newline, !, ?) are never crossed, so no value can be
+// assembled from two statements.
+function abbreviationMergedSegments(quote: string): string[][] {
+  const rawSegments = statementSegmentsWithBoundaries(quote);
+  const segments: string[][] = [];
+  for (const seg of rawSegments) {
+    const prev = segments[segments.length - 1];
+    if (
+      prev !== undefined &&
+      prev.length > 0 &&
+      seg.boundaryBefore === "period" &&
+      (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
+        prev[prev.length - 1]!.length === 1)
+    ) {
+      prev.push(...seg.tokens);
+    } else {
+      segments.push([...seg.tokens]);
+    }
+  }
+  return segments;
+}
+
 /**
  * True when the token at `index` in `tokens` is negated: scanning backwards
  * from the token, a negator appears before any word other than an
@@ -831,30 +857,11 @@ function claimValueSupportedByEvidence(
           // Abbreviation-aware segments (reviews 6451825672,
           // 6451940161): statementSegments splits at every period,
           // dividing faithful abbreviated names ("St. James Merch",
-          // "Dr. Jane Smith") mid-phrase. Rejoin a segment to its
-          // successor ONLY when the boundary between them was a period
-          // (boundary metadata retained by
-          // statementSegmentsWithBoundaries) AND the earlier segment
-          // ends in an abbreviation token or a single-letter initial.
-          // A semicolon/newline/!/? boundary is never rejoined, so
-          // "Co Customer" across "Seller: Co; Customer: Mug" stays a
-          // splice, not a name.
-          const rawSegments = statementSegmentsWithBoundaries(ref.quote);
-          const segments: string[][] = [];
-          for (const seg of rawSegments) {
-            const prev = segments[segments.length - 1];
-            if (
-              prev !== undefined &&
-              prev.length > 0 &&
-              seg.boundaryBefore === "period" &&
-              (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
-                prev[prev.length - 1]!.length === 1)
-            ) {
-              prev.push(...seg.tokens);
-            } else {
-              segments.push([...seg.tokens]);
-            }
-          }
+          // "Dr. Jane Smith") mid-phrase; abbreviationMergedSegments
+          // rejoins only across abbreviation periods, never across a
+          // hard delimiter, so "Co Customer" across "Seller: Co;
+          // Customer: Mug" stays a splice, not a name.
+          const segments = abbreviationMergedSegments(ref.quote);
           for (const segment of segments) {
             const matchStart = findContiguousSubsequence(segment, valueWords);
             if (matchStart < 0) continue;
@@ -927,23 +934,28 @@ function claimValueSupportedByEvidence(
   if (valueNumerics.length > 0) {
     let jointOk = false;
     // Faithful contiguous transcription (non-item fields only): the
-    // value's complete token sequence occurs verbatim as one contiguous,
-    // non-negated run in a single quote. That quote states the value
-    // itself, so it is jointly supported even when statement
-    // segmentation would split the run — segmentation splits on ". "
-    // and breaks address abbreviations such as "St." in
-    // "12 St. James Street", splitting the house number from the street
-    // name for a faithfully transcribed delivery_address. The `items`
-    // binding below is deliberately unchanged: a fabricated value
-    // assembled across item lines (the blue mug) is not a contiguous
-    // run of any quote, and item claims get no exception in any case.
+    // value's complete token sequence occurs verbatim as one
+    // contiguous, non-negated run inside ONE abbreviation-merged
+    // statement segment. Segmentation splits on ". " and breaks
+    // address abbreviations such as "St." in "12 St. James Street";
+    // the merged segments rejoin exactly those abbreviation periods,
+    // so the faithful address still matches — but the run may never
+    // cross a hard delimiter (review 6452097696): the whole-quote
+    // token stream drops semicolons/newlines, which let
+    // "12 Main Street 99" borrow the 99 from "99 items ordered"
+    // across a "; ". The `items` binding below is deliberately
+    // unchanged: item claims get no exception in any case.
     if (field !== "items") {
-      for (const qt of quoteTokenSeqs) {
-        const verbatimAt = findContiguousSubsequence(qt, valueTokens);
-        if (verbatimAt >= 0 && !(verbatimAt > 0 && isNegatedAt(qt, verbatimAt))) {
-          jointOk = true;
-          break;
+      for (const ref of evidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        for (const seg of abbreviationMergedSegments(ref.quote)) {
+          const verbatimAt = findContiguousSubsequence(seg, valueTokens);
+          if (verbatimAt >= 0 && !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt))) {
+            jointOk = true;
+            break;
+          }
         }
+        if (jointOk) break;
       }
     }
     for (const ref of evidence) {

@@ -1054,6 +1054,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("rejects mixed non-item values spliced across hard delimiters (review 6452097696)", async () => {
+    // The joint exception may not flatten delimiters: "12 Main
+    // Street 99" borrows the 99 from an unrelated statement.
+    for (const text of [
+      "Delivery address: 12 Main Street; 99 items ordered",
+      "Delivery address: 12 Main Street\n99 items ordered",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["delivery_address"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "delivery_address", "12 Main Street 99", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("rejects word-only names spliced across hard delimiters after abbreviation-ending segments (review 6451940161)", async () => {
     // The abbreviation rejoin may cross a PERIOD boundary only. A
     // segment ending in "Co" or the initial "A" followed by a
