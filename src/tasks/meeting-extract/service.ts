@@ -640,12 +640,28 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
 
 /**
  * The third party a segment explicitly assigns an action to, if any:
- * a capitalized name immediately followed by "will" ("Marcus Bell
- * will order the storage bins"). The pronoun "I" is skipped — it is
- * the first-person subject, not a name. Returns the first such name.
+ * a capitalized name immediately followed by an explicit commitment
+ * or assignment construction — "will", "shall", "is going to",
+ * "has agreed to", "agreed to", "is to", "plans to", "has committed
+ * to", "committed to", "has promised to", "promised to",
+ * "volunteered to", or "is responsible for" ("Marcus Bell shall
+ * order the storage bins", "Marcus Bell will order the storage
+ * bins"). Weaker or non-assignment wording ("should", "might",
+ * "could") does not state ownership, and a name that merely occurs
+ * in the segment — for example the recipient in "Marcus Bell will
+ * send the report to Sofia Reyes" — is not the assignee: only the
+ * name in the subject position of such a construction counts. The
+ * pronoun "I" is skipped — it is the first-person subject, not a
+ * name. Returns the first such name.
  */
+const THIRD_PARTY_ASSIGNMENT =
+  "(?:will|shall|is\\s+going\\s+to|has\\s+agreed\\s+to|agreed\\s+to|is\\s+to|plans\\s+to|has\\s+committed\\s+to|committed\\s+to|has\\s+promised\\s+to|promised\\s+to|volunteered\\s+to|is\\s+responsible\\s+for)";
+
 function thirdPartyAssigneeInSegment(segment: string): string | null {
-  const pattern = /([A-ZÀ-ÖØ-Þ][\p{L}'’.-]*(?:\s+[A-ZÀ-ÖØ-Þ][\p{L}'’.-]*){0,3})\s+will\s+[\p{L}]/gu;
+  const pattern = new RegExp(
+    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+${THIRD_PARTY_ASSIGNMENT}\\s+[\\p{L}]`,
+    "gu",
+  );
   for (const match of segment.matchAll(pattern)) {
     if (match[1] !== undefined && match[1] !== "I") return match[1];
   }
@@ -687,7 +703,7 @@ function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | n
  * segment containing each quoted task text. An owner passes in
  * exactly two ways. First, the owner is named in the action's own
  * segment as the person who will do it ("Marcus Bell will order the
- * storage bins") — with the segment's leading speaker label stripped,
+ * storage bins", "Marcus Bell shall order the storage bins") — with the segment's leading speaker label stripped,
  * because the label states who is talking, not who owns the action.
  * Second, the owner is the segment's speaker AND the segment states
  * that speaker's own first-person commitment ("Sofia Reyes: I will
@@ -764,7 +780,9 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
       // occurrence is not enough — "Sofia Reyes" in "Marcus Bell will
       // send the report to Sofia Reyes" is a recipient, not the
       // assignee.  The segment must assign the action to this owner
-      // with the "X will …" pattern.
+      // with an explicit assignment construction ("X will …",
+      // "X shall …", "X is going to …", "X agreed to …", and the
+      // other forms recognised by thirdPartyAssigneeInSegment).
       const namedAsAssignee =
         needle.length > 0 &&
         actionSegments.some((segment) => {

@@ -1214,6 +1214,81 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("accepts an explicit third-party assignment stated with 'shall', not only 'will' (review 6451243815)", async () => {
+    const text = "Priya Nair: Marcus Bell shall order the storage bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order the storage bins", {
+          evidence: [ref("Marcus Bell shall order the storage bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts explicit third-party assignments in other ordinary commitment forms (review 6451243815)", async () => {
+    const forms = [
+      "Marcus Bell is going to order the storage bins",
+      "Marcus Bell has agreed to order the storage bins",
+      "Marcus Bell agreed to order the storage bins",
+      "Marcus Bell is to order the storage bins",
+      "Marcus Bell plans to order the storage bins",
+    ];
+    for (const quote of forms) {
+      const text = `Priya Nair: ${quote}.`;
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order the storage bins", {
+            evidence: [ref(quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status, quote).toBe("ok");
+    }
+  });
+
+  it("still rejects the recipient as owner when the assignment uses 'shall' (review 6451243815)", async () => {
+    const text = "Priya Nair: Marcus Bell shall send the report to Sofia Reyes.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Send the report", {
+          evidence: [ref("Marcus Bell shall send the report to Sofia Reyes")],
+          owner: "Sofia Reyes",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("rejects a speaker-prefix owner whose expanded name never appears in the evidence (review 6451088780)", async () => {
     const text = "Ben: I will buy the seeds.";
     const input = meetingInput({

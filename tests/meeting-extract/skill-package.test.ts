@@ -6,6 +6,7 @@ import {
   createMockAdapter as createSkillMockAdapter,
   createMeetingExtractionService as createSkillService,
 } from "../../skills/meeting.extract.v1/src/tasks/meeting-extract/index.js";
+import { claim, meetingInput, meetingOutput, ref, source } from "./fixtures/builders.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKILL = join(ROOT, "skills", "meeting.extract.v1");
@@ -66,6 +67,46 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
       const a = readFileSync(join(ROOT, canonical));
       const b = readFileSync(join(SKILL, packaged));
       expect(b.equals(a), `${packaged} drifted from ${canonical}`).toBe(true);
+    }
+  });
+
+  it("packaged service accepts a 'shall' third-party assignment and rejects the recipient as owner (review 6451243815)", async () => {
+    const runPackaged = async (text: string, quote: string, owner: string) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order the storage bins", {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+    const accepted = await runPackaged(
+      "Priya Nair: Marcus Bell shall order the storage bins.",
+      "Marcus Bell shall order the storage bins",
+      "Marcus Bell",
+    );
+    expect(accepted.status).toBe("ok");
+    const rejected = await runPackaged(
+      "Priya Nair: Marcus Bell shall send the report to Sofia Reyes.",
+      "Marcus Bell shall send the report to Sofia Reyes",
+      "Sofia Reyes",
+    );
+    expect(rejected.status).toBe("failed");
+    if (rejected.status === "failed") {
+      expect(rejected.error.code).toBe("CLAIM_INTEGRITY_INVALID");
     }
   });
 
