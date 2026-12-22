@@ -33,10 +33,6 @@ import type {
 // followed (after intervening modifiers) by a negator and a
 // provision word — the same test the backward scan applies.
 function statementNegatesField(tokens: string[], field: string): boolean {
-  const PROVISION_WORDS = new Set([
-    "provided", "stated", "shown", "listed", "given", "available",
-    "included", "present", "specified", "recorded",
-  ]);
   for (let i = 0; i < tokens.length; i++) {
     let labelAt = -1;
     if (MONETARY_LABEL_WORDS[tokens[i]!] === field) labelAt = i;
@@ -48,38 +44,7 @@ function statementNegatesField(tokens: string[], field: string): boolean {
       labelAt = i + 1;
     }
     if (labelAt < 0) continue;
-    let j = labelAt + 1;
-    // Skip the auxiliary "is/are/was" and modifiers before the
-    // negator ("is not yet provided": is → not → yet → provided).
-    while (
-      j < tokens.length &&
-      (tokens[j] === "is" || tokens[j] === "are" || tokens[j] === "was" ||
-        tokens[j] === "were" ||
-        NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) ||
-        /^[a-z]+ly$/.test(tokens[j]!))
-    ) {
-      j++;
-    }
-    // The negator may be a stripped contraction (review
-    // 6455502292): "isn't provided" tokenizes to "isn" + "t" +
-    // "provided" — the stem plus its stray "t" is the negator.
-    const plainNegator =
-      tokens[j] === "not" || tokens[j] === "never" || tokens[j] === "no";
-    const contractionNegator =
-      tokens[j + 1] === "t" &&
-      new Set(["isn", "aren", "wasn", "weren", "hasn", "haven", "didn", "doesn", "couldn", "shouldn", "wouldn", "mustn", "ain"]).has(tokens[j] ?? "");
-    if (!plainNegator && !contractionNegator) {
-      continue;
-    }
-    if (contractionNegator) j++;
-    j++;
-    while (
-      j < tokens.length &&
-      (NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) || /^[a-z]+ly$/.test(tokens[j]!))
-    ) {
-      j++;
-    }
-    if (PROVISION_WORDS.has(tokens[j] ?? "")) return true;
+    if (labelExistenceNegated(tokens, labelAt)) return true;
   }
   return false;
 }
@@ -926,6 +891,45 @@ function partyOccurrenceOk(
 // referencing an undefined identifier.
 const NUMERIC_TOKEN_RE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
 
+// Shared existence-negation test (reviews 6454408973, 6454467799,
+// 6454534450, 6455502292, 6455589774): whether the label ENDING at
+// labelEndIndex is existence-negated — auxiliaries and intervening
+// modifiers skipped, the negator plain ("not") or contracted
+// (stem + stray "t"), followed (after modifiers) by a provision
+// word. One implementation for every label consumer, so the
+// compound/contraction forms cannot drift apart again.
+function labelExistenceNegated(tokens: string[], labelEndIndex: number): boolean {
+  const PROVISION_WORDS = new Set([
+    "provided", "stated", "shown", "listed", "given", "available",
+    "included", "present", "specified", "recorded",
+  ]);
+  const CONTRACTION_STEMS = new Set([
+    "isn", "aren", "wasn", "weren", "hasn", "haven", "didn", "doesn",
+    "couldn", "shouldn", "wouldn", "mustn", "ain",
+  ]);
+  let j = labelEndIndex + 1;
+  const skipModifiers = (): void => {
+    while (
+      j < tokens.length &&
+      (tokens[j] === "is" || tokens[j] === "are" || tokens[j] === "was" ||
+        tokens[j] === "were" ||
+        NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) ||
+        /^[a-z]+ly$/.test(tokens[j]!))
+    ) {
+      j++;
+    }
+  };
+  skipModifiers();
+  const plainNegator =
+    tokens[j] === "not" || tokens[j] === "never" || tokens[j] === "no";
+  const contractionNegator =
+    tokens[j + 1] === "t" && CONTRACTION_STEMS.has(tokens[j] ?? "");
+  if (!plainNegator && !contractionNegator) return false;
+  j += contractionNegator ? 2 : 1;
+  skipModifiers();
+  return PROVISION_WORDS.has(tokens[j] ?? "");
+}
+
 function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
   // Whether the scan is inside a spelled-out currency annotation
   // (the token just skipped, toward the amount, was a currency
@@ -969,53 +973,27 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     // resolves to the subtotal concept. (The hyphenated "sub-total"
     // survives normalization as one token and is in the table.)
     if (token === "total" && i > 0 && tokens[i - 1] === "sub") {
-      return "subtotal";
+      if (!labelExistenceNegated(tokens, i)) return "subtotal";
     }
     // Distinct monetary concepts that are NOT order totals (review
     // 6453819008): "Unit price" and "Line total" govern their own
     // amounts — an unrecognized concept must not read as unlabeled
     // and let a total_amount claim through.
     if (token === "price" && i > 0 && tokens[i - 1] === "unit") {
-      return "unit_price";
+      if (!labelExistenceNegated(tokens, i)) return "unit_price";
     }
     if (token === "total" && i > 0 && tokens[i - 1] === "line") {
-      return "line_total";
+      if (!labelExistenceNegated(tokens, i)) return "line_total";
     }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) {
-      // An EXISTENCE-negated label governs nothing (review
-      // 6454408973): "Subtotal is not provided on this order form
-      // …, amount due: $60.00 (total)" — the subtotal is
-      // explicitly absent; the scan skips it and keeps looking.
-      // But negation of a QUALIFIER leaves the label in force
-      // (review 6454467799): "Subtotal is not final: $60.00"
-      // states a (provisional) subtotal, not a total. Existence
-      // negation is a negator immediately followed by a
-      // provision/existence word.
-      const PROVISION_WORDS = new Set([
-        "provided", "stated", "shown", "listed", "given", "available",
-        "included", "present", "specified", "recorded",
-      ]);
-      const negatorAt = [tokens[i + 1], tokens[i + 2]].findIndex(
-        (t) => t === "not" || t === "never" || t === "no",
-      );
-      // Intervening modifiers do not break existence negation
-      // (review 6454534450): "not yet provided" and "not currently
-      // available" negate provision exactly like "not provided" —
-      // skip the modifier class before looking for the provision
-      // word.
-      let existenceNegated = false;
-      if (negatorAt >= 0) {
-        let j = i + 1 + negatorAt + 1;
-        while (
-          j < tokens.length &&
-          (NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) || /^[a-z]+ly$/.test(tokens[j]!))
-        ) {
-          j++;
-        }
-        existenceNegated = PROVISION_WORDS.has(tokens[j] ?? "");
-      }
-      if (!existenceNegated) return label;
+      // An EXISTENCE-negated label governs nothing (reviews
+      // 6454408973, 6455589774): "Subtotal is not provided …,
+      // amount due: $60.00 (total)" — the subtotal is explicitly
+      // absent; the scan skips it and keeps looking. Negation of
+      // a QUALIFIER leaves the label in force ("Subtotal is not
+      // final"). The shared helper applies the full test.
+      if (!labelExistenceNegated(tokens, i)) return label;
     }
     // Ordinary intervening wording does not erase the governing
     // label (reviews 6452863656, 6454354592): "Subtotal estimate:

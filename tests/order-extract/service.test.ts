@@ -1565,6 +1565,36 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("applies one existence-negation test in label resolution and the absent-field veto (review 6455589774)", async () => {
+    for (const text of [
+      "Subtotal isn't provided, amount due: $60.00 (total)",
+      "Sub total is not provided, amount due: $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+    const textual = "Subtotal isn't provided, amount due: Free";
+    const badTextual = await run(
+      orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text: textual }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "subtotal", "Free", { evidence: [ref(textual)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(badTextual.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("recognizes compound and contracted existence negation (review 6455502292)", async () => {
     for (const text of [
       "Sub total is not provided, amount due: Free",
