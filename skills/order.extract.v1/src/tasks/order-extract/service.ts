@@ -898,7 +898,30 @@ function claimValueSupportedByEvidence(
       // values never reach this fallback (see above); the joint
       // word+numeric binding below is the guard for mixed values.
       let segmentOk = false;
+      // Complete-run pre-check (review 6452447017): a faithful
+      // transcription whose complete token sequence — words and
+      // numerics interleaved exactly as written — occurs as one
+      // contiguous run inside ONE merged segment is supported even
+      // when the value itself retains a negative qualifier ("St.
+      // James Mug 3 no print $10 $30"): the per-word negation check
+      // below would reject "print" for following the value's OWN
+      // "no", although the run as a whole is not negated (nothing
+      // negates its start). Claims that OMIT the qualifier still
+      // fail: their shorter sequence's run is a different run, and
+      // the co-occurrence check below still applies to them.
       for (const ref of evidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        for (const seg of abbreviationMergedSegments(ref.quote)) {
+          const at = findContiguousSubsequence(seg, valueTokens);
+          if (at < 0) continue;
+          if (at > 0 && isNegatedAt(seg, at)) continue;
+          segmentOk = true;
+          break;
+        }
+        if (segmentOk) break;
+      }
+      for (const ref of evidence) {
+        if (segmentOk) break;
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         // Abbreviation-aware segments (review 6452360117): the
         // fallback must not split "St." from "James" either — a

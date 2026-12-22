@@ -1097,6 +1097,34 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("accepts a faithful item line retaining its own negative qualifier (review 6452447017)", async () => {
+    const text = "St. James Mug 3 no print $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug 3 no print $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects an item claim that omits the stated negative qualifier (review 6452447017)", async () => {
+    const text = "St. James Mug 3 no print $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug 3 print $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("accepts a word-only value affirmed by a later occurrence after a negated one (review 6452236649)", async () => {
     // First occurrence negated, a later statement (or a later
     // occurrence in the same statement) affirms the value.
