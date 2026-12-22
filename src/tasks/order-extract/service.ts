@@ -924,14 +924,14 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) return label;
     // Ordinary intervening wording does not erase the governing
-    // label (review 6452863656): "Subtotal estimate: $60.00" and
-    // "Subtotal estimated amount: $60.00" are still subtotals. The
-    // scan continues past unrecognized words for a bounded window,
-    // stopping at another amount (a label is never borrowed across
-    // one) or at the window's end.
+    // label (reviews 6452863656, 6454354592): "Subtotal estimate:
+    // $60.00" and "Subtotal, as shown on the order form for this
+    // customer: $60.00" are still subtotals. The scan continues
+    // past unrecognized words without a fixed bound — a longer
+    // annotation merely moved the bypass — stopping only at
+    // another amount (a label is never borrowed across one).
     if (NUMERIC_TOKEN_RE.test(token)) return undefined;
     unrecognizedSkips++;
-    if (unrecognizedSkips > 6) return undefined;
   }
   return undefined;
 }
