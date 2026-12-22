@@ -535,7 +535,16 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  * A value carrying both words and numerics must be jointly supported by
  * one statement segment of one quote (see the joint binding in
  * claimValueSupportedByEvidence): description/variant words may not be
- * borrowed from one item line and the numerics from another.
+ * borrowed from one item line and the numerics from another. The one
+ * exception, for non-item fields, is a faithful contiguous
+ * transcription: when the value's complete token sequence (words and
+ * numerics interleaved, in order) occurs as one contiguous, non-negated
+ * run inside a single quote, the quote itself states the value verbatim,
+ * so statement segmentation — which splits on ". " and would break an
+ * address abbreviation such as "St." in "12 St. James Street" — must not
+ * reject it. The item-line binding for `items` is unchanged, and a
+ * fabricated cross-item value is never a contiguous run of any quote,
+ * so this exception cannot reopen cross-item fabrication.
  *
  * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
  * Unicode NFKC compatibility folding, case folding, preservation of decimal
@@ -804,6 +813,26 @@ function claimValueSupportedByEvidence(
   // but the sheet never states a blue mug.
   if (valueWords.length > 0 && valueNumerics.length > 0) {
     let jointOk = false;
+    // Faithful contiguous transcription (non-item fields only): the
+    // value's complete token sequence occurs verbatim as one contiguous,
+    // non-negated run in a single quote. That quote states the value
+    // itself, so it is jointly supported even when statement
+    // segmentation would split the run — segmentation splits on ". "
+    // and breaks address abbreviations such as "St." in
+    // "12 St. James Street", splitting the house number from the street
+    // name for a faithfully transcribed delivery_address. The `items`
+    // binding below is deliberately unchanged: a fabricated value
+    // assembled across item lines (the blue mug) is not a contiguous
+    // run of any quote, and item claims get no exception in any case.
+    if (field !== "items") {
+      for (const qt of quoteTokenSeqs) {
+        const verbatimAt = findContiguousSubsequence(qt, valueTokens);
+        if (verbatimAt >= 0 && !(verbatimAt > 0 && isNegatedAt(qt, verbatimAt))) {
+          jointOk = true;
+          break;
+        }
+      }
+    }
     for (const ref of evidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       for (const segment of statementSegments(ref.quote)) {

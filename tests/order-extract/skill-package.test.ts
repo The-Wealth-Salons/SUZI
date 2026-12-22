@@ -235,6 +235,22 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("accepts a delivery_address faithfully transcribed with an abbreviation (12 St. James Street)", async () => {
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "12 St. James Street" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 St. James Street", { evidence: [ref("12 St. James Street")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects a calculated total from subtotal and shipping quotes", async () => {
     const input = orderInput({
       requested_fields: ["total_amount"],

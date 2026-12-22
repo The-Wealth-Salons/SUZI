@@ -850,6 +850,19 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(adapter.calls).toBe(1);
   });
 
+  it("accepts a delivery_address faithfully transcribed with an abbreviation (12 St. James Street)", async () => {
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "12 St. James Street" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 St. James Street", { evidence: [ref("12 St. James Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts items values bound to a single item line of a multi-line quote", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({
