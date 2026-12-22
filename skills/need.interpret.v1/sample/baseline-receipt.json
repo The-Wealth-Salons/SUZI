@@ -4,9 +4,9 @@
   "baseUrl": "http://127.0.0.1:11434/v1",
   "route": "E2B swarm sandbox / local Ollama",
   "ollamaContextLength": 16384,
-  "timestamp": "2026-12-21T13:31:51.000Z",
-  "speedGuardTokPerSec": 3.60,
-  "latencyMs": 286294,
+  "timestamp": "2026-12-21T14:06:00Z",
+  "speedGuardTokPerSec": 3.38,
+  "latencyMs": 274234,
   "status": "failed",
   "failureCode": "CLAIM_VALUE_UNSUPPORTED",
   "exitCode": 1,
@@ -23,7 +23,7 @@
     "command": "npm run typecheck",
     "passed": false,
     "errors": [
-      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '"/sitemap.xml"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
     ]
   },
   "result": {

@@ -203,7 +203,11 @@ function isSchemaObject(node: unknown): node is Record<string, unknown> {
   return node !== null && typeof node === "object" && !Array.isArray(node);
 }
 
+<<<<<<< HEAD
 function inferType(node: Record<string, unknown>): string | undefined {
+=======
+function inferType(node: Record<string, unknown>): string | string[] | undefined {
+>>>>>>> origin/main
   if ("const" in node) {
     const c = node["const"];
     if (c === null) return "null";
@@ -224,9 +228,25 @@ function inferType(node: Record<string, unknown>): string | undefined {
       }),
     );
     types.delete(undefined);
+<<<<<<< HEAD
     if (types.size === 1) {
       const t = Array.from(types)[0];
       if (t !== undefined) return t;
+=======
+    if (types.size >= 1) {
+      // A mixed enum (for example [null, "a", "b"]) has no single member
+      // type: emit every member type as an explicit type array, with
+      // "null" last, so strict Structured Outputs endpoints that require
+      // an explicit `type` accept the schema. inferType previously
+      // returned undefined for mixed enums, leaving the submitted schema
+      // with an enum and no type at all.
+      const ordered = Array.from(types).sort((a, b) =>
+        a === "null" ? 1 : b === "null" ? -1 : 0,
+      );
+      const first = ordered[0];
+      if (ordered.length === 1) return first;
+      if (first !== undefined) return ordered as string[];
+>>>>>>> origin/main
     }
   }
   return undefined;
@@ -279,6 +299,7 @@ function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): Jso
       ? (type as unknown[]).includes("null")
       : type === "null";
     if (copy["type"] === undefined) {
+<<<<<<< HEAD
       const inferred = inferType(copy);
       if (inferred !== undefined) {
         let nonNullEnum = false;
@@ -286,6 +307,14 @@ function makeStrictSchemaCopy(node: unknown, root: Record<string, unknown>): Jso
           if (v !== null) { nonNullEnum = true; break; }
         }
         copy["type"] = nonNullEnum ? [inferred, "null"] : "null";
+=======
+      // inferType already includes "null" in the inferred type (as a
+      // single "null" or as the last member of a type array) whenever the
+      // enum contains null, so the inferred value is used as-is.
+      const inferred = inferType(copy);
+      if (inferred !== undefined) {
+        copy["type"] = inferred;
+>>>>>>> origin/main
       }
     } else if (!hadNullType) {
       copy["type"] = Array.isArray(type)
@@ -488,6 +517,7 @@ export function createOpenAICompatibleAdapter(
         const parsed = parseChatCompletion(body);
         if (parsed.finishReason === "stop") {
           const canonicalSchema = request.response_format.schema;
+<<<<<<< HEAD
           const strictOutput = JSON.parse(parsed.outputText);
           const normalized = normalizeStrictToCanonical(
             canonicalSchema,
@@ -495,6 +525,24 @@ export function createOpenAICompatibleAdapter(
             strictOutput,
           );
           parsed.outputText = JSON.stringify(normalized);
+=======
+          try {
+            const strictOutput = JSON.parse(parsed.outputText);
+            const normalized = normalizeStrictToCanonical(
+              canonicalSchema,
+              canonicalSchema,
+              strictOutput,
+            );
+            parsed.outputText = JSON.stringify(normalized);
+          } catch {
+            // Malformed model content is not a transport failure: the model
+            // was available and completed, it just produced output that is
+            // not JSON. Return the original output text untouched so the
+            // service's own JSON parsing stage classifies it as
+            // INVALID_JSON instead of this adapter exception being reported
+            // as MODEL_UNAVAILABLE.
+          }
+>>>>>>> origin/main
         }
         completed = true;
         return parsed;
