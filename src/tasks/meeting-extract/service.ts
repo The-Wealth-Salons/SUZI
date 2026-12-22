@@ -762,7 +762,8 @@ function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | n
 
 /**
  * Action-item member evidence (prompt rule 4; CodeRabbit review
- * 6449029605; Goose reviews 6450714498, 6450949778 and 6451500887). The output schema cannot link
+ * 6449029605; Goose reviews 6450714498, 6450949778, 6451500887 and
+ * 6451702681). The output schema cannot link
  * an action item's `owner` or `due_date` to the evidence that states
  * it, so the service enforces the link deterministically — and binds
  * it to the specific action, not to the cited block as a whole. A
@@ -787,7 +788,11 @@ function stripLeadingSpeakerLabel(normalizedSegment: string, speaker: string | n
  * an owned task (Goose review 6450949778: claim c11's quote "Marcus
  * Bell will order the storage bins", spoken by Priya Nair, states
  * Marcus Bell as owner — assigning it to Priya Nair fails). A due
- * date passes only inside the action's own segment. A member whose
+ * date passes only inside the clause(s) of the action's own segment
+ * that support the quoted action (Goose review 6451702681): in a
+ * sentence coordinating two assignments with different dates, each
+ * action takes only the date stated in its own clause. Single-
+ * clause evidence is checked against the whole segment, as before. A member whose
  * association with the quoted action cannot be established fails
  * closed like every other integrity violation; the model must return
  * the member as null with its unknown reason instead. Matching reuses
@@ -848,10 +853,31 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         quoteEnd: resolution.span.end - range.start,
       });
     }
-    const statedInActionSegment = (member: string): boolean => {
+    // Due-date clause binding (review 6451702681): a due date must
+    // occur inside the clause(s) supporting the quoted action, not
+    // merely somewhere in the same sentence/utterance. In
+    // "Marcus Bell will order bins by January 20, 2027 and Sofia
+    // Reyes will draft the schedule by February 10, 2027", the
+    // February date belongs to Sofia's clause and must not satisfy
+    // Marcus's action. Single-clause / single-assignment evidence
+    // behaves exactly as before: the whole segment is searched.
+    const statedInSupportingClauses = (member: string): boolean => {
       const needle = normalizeForMatch(member);
       if (needle.length === 0) return false;
-      return segments.some((segment) => labelOccursInText(needle, segment));
+      return actionSegments.some((segment) => {
+        const clauses = clausesForSegment(segment.raw);
+        if (clauses.length <= 1) {
+          return labelOccursInText(needle, normalizeForMatch(segment.raw));
+        }
+        const supporting = clausesSupportingQuote(
+          segment.raw,
+          segment.quoteStart,
+          segment.quoteEnd,
+        );
+        return supporting.some((clause) =>
+          labelOccursInText(needle, normalizeForMatch(clause.text)),
+        );
+      });
     };
     if (claim.owner != null) {
       const owner = claim.owner;
@@ -915,7 +941,7 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
       }
     }
-    if (claim.due_date != null && !statedInActionSegment(claim.due_date)) {
+    if (claim.due_date != null && !statedInSupportingClauses(claim.due_date)) {
       throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
     }
   }
