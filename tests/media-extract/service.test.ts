@@ -665,6 +665,8 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Consent records: Elena Ruiz — photo — granted only upon approval.",
     "Elena Ruiz granted consent for photos provided that approval is obtained.",
     "Elena Ruiz granted consent for photos only upon approval.",
+    "Consent records: Elena Ruiz — photo — granted only after approval is obtained.",
+    "Elena Ruiz granted consent for photos provided approval is obtained.",
   ]) {
     it(`rejects a conditional-construction entry: ${text.slice(0, 44)}…`, async () => {
       const input = mediaInput({

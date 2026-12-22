@@ -588,10 +588,13 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(trailing) ||
       /\bsubject to\b/i.test(trailing) ||
-      // Conditional constructions (review 6452730431): "granted
-      // provided that approval is obtained" and "granted only upon
-      // approval" state a condition, not a recorded grant.
-      /\b(provided that|only upon|upon approval|contingent (?:on|upon))\b/i.test(trailing)
+      // Conditional constructions (reviews 6452730431, 6452803157):
+      // "granted provided that approval is obtained", "granted only
+      // upon approval", "granted only after approval is obtained",
+      // and "provided approval is obtained" (no "that") state a
+      // condition, not a recorded grant. "provided by …" is a
+      // provenance phrase, not a condition, and is excluded.
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(trailing)
     ) {
       continue;
     }
@@ -1095,10 +1098,13 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
     if (
       /\b(pending|conditional|conditionally|contingent|provisional|tentative)\b/i.test(proseTrailing) ||
       /\bsubject to\b/i.test(proseTrailing) ||
-      // Conditional constructions (review 6452730431): "granted
-      // consent … provided that approval is obtained" and "granted
-      // only upon approval" state conditions, not recorded grants.
-      /\b(provided that|only upon|upon approval|contingent (?:on|upon))\b/i.test(proseTrailing)
+      // Conditional constructions (reviews 6452730431, 6452803157):
+      // "granted consent … provided that approval is obtained",
+      // "granted only upon approval", "granted only after approval
+      // is obtained", and "provided approval is obtained" (no
+      // "that") state conditions, not recorded grants; "provided
+      // by …" provenance is excluded.
+      /\b(provided\s+(?!by\b)|only upon|only after|upon approval|contingent (?:on|upon))\b/i.test(proseTrailing)
     ) {
       continue;
     }
