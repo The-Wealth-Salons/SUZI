@@ -1701,25 +1701,31 @@ function evaluateValueSupport(
             // must not veto a later statement's stated one
             // ("Subtotal is not provided; Corrected subtotal:
             // $60.00").
-            {
-              const quoteText = quoteTextsForSeqs[qnIdx] ?? "";
-              let segStart = 0;
-              let containing: string[] = qn.fullSeq;
-              for (const seg of abbreviationMergedSegments(quoteText)) {
-                if (lastMatchedFullIndex < segStart + seg.length) {
-                  containing = seg;
-                  break;
-                }
-                segStart += seg.length;
+            // Both the negation veto and the label resolution are
+            // scoped to the matched occurrence's own STATEMENT
+            // (reviews 6454693415, 6454968161): the whole-quote
+            // token stream drops statement boundaries, so a label
+            // from an unrelated preceding statement ("Shipping is
+            // not charged; $60.00 (total)") must not govern this
+            // amount.
+            const quoteText = quoteTextsForSeqs[qnIdx] ?? "";
+            let segStart = 0;
+            let containing: string[] = qn.fullSeq;
+            for (const seg of abbreviationMergedSegments(quoteText)) {
+              if (lastMatchedFullIndex < segStart + seg.length) {
+                containing = seg;
+                break;
               }
-              if (statementNegatesField(containing, field)) {
-                startQi = firstQi; // for-loop increment moves past it
-                continue;
-              }
+              segStart += seg.length;
+            }
+            const localIdx = lastMatchedFullIndex - segStart;
+            if (statementNegatesField(containing, field)) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
             }
             const labelField =
-              monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex) ??
-              monetaryLabelAfterNumeric(qn.fullSeq, lastMatchedFullIndex);
+              monetaryLabelForNumeric(containing, localIdx) ??
+              monetaryLabelAfterNumeric(containing, localIdx);
             if (labelField !== undefined && labelField !== field) {
               startQi = firstQi; // for-loop increment moves past it
               continue;

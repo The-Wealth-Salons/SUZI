@@ -1529,6 +1529,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("scopes the governing label to the matched amount's own statement (review 6454968161)", async () => {
+    for (const text of [
+      "Shipping is not charged; $60.00 (total)",
+      "Shipping is not charged. $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("supports a faithful free-text value spanning a semicolon in its own quote (review 6454894757)", async () => {
     const text = "Notes: Gift wrap requested; include a handwritten card";
     const input = orderInput({
