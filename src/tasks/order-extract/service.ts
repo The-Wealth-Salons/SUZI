@@ -33,7 +33,8 @@ function monetaryLabelAfterNumeric(
   tokens: string[],
   index: number,
 ): string | undefined {
-  for (let i = index + 1; i < tokens.length && i <= index + 3; i++) {
+  let inCurrencyAnnotation = false;
+  for (let i = index + 1; i < tokens.length && i <= index + 6; i++) {
     const token = tokens[i]!;
     // Compound concepts first (review 6454008640): the forward
     // scan meets the compound's FIRST word ("line", "unit", "sub")
@@ -43,10 +44,25 @@ function monetaryLabelAfterNumeric(
     if (token === "line" && tokens[i + 1] === "total") return "line_total";
     if (token === "unit" && tokens[i + 1] === "price") return "unit_price";
     if (token === "sub" && tokens[i + 1] === "total") return "subtotal";
+    // Spelled-out currency annotations resolve completely before
+    // binding (review 6454088970): "(US dollars subtotal)" and
+    // "(New Taiwan dollars subtotal)" — the qualifier words before
+    // the currency word and the currency word itself are all
+    // annotation; the label after them governs.
+    if (MONETARY_CURRENCY_WORDS.has(token)) {
+      inCurrencyAnnotation = true;
+      continue;
+    }
+    if (tokens[i + 1] !== undefined && MONETARY_CURRENCY_WORDS.has(tokens[i + 1]!)) {
+      continue;
+    }
+    if (inCurrencyAnnotation && MONETARY_LABEL_WORDS[token] === undefined) {
+      continue;
+    }
+    inCurrencyAnnotation = false;
     if (/^[a-z]{3}$/.test(token) && MONETARY_LABEL_WORDS[token] === undefined) {
       continue;
     }
-    if (MONETARY_CURRENCY_WORDS.has(token)) continue;
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) return label;
     return undefined;

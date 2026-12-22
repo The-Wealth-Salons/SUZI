@@ -1195,6 +1195,33 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("resolves spelled-out currency annotations before binding a postfix label (review 6454088970)", async () => {
+    for (const text of ["$60.00 (US dollars subtotal)", "$60.00 (New Taiwan dollars subtotal)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      // The faithful subtotal claim against the same text passes.
+      const ok = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(ok.result.status).toBe("ok");
+    }
+  });
+
   it("binds postfix compound labels (line total, unit price, sub total) at index 0 (review 6454008640)", async () => {
     for (const text of ["$60.00 (line total)", "$60.00 (unit price)", "$60.00 (sub total)"]) {
       const input = orderInput({
