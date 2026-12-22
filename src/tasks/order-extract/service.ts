@@ -650,10 +650,18 @@ const MONETARY_LABEL_MODIFIERS = new Set(["amount", "due", "is", "the", "of"]);
  * Returns the label's concept, or undefined when no label governs the
  * numeric (start of quote, another numeric, or an unrelated word first).
  */
+// Currency annotations that may sit between a monetary label and
+// its amount without changing the governing label (review
+// 6452497054): "Subtotal (USD): $60.00" is still the subtotal.
+const MONETARY_CURRENCY_ANNOTATIONS = new Set([
+  "usd", "eur", "gbp", "jpy", "cad", "aud", "nzd", "chf",
+]);
+
 function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
     if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
+    if (MONETARY_CURRENCY_ANNOTATIONS.has(token)) continue;
     // Compound label (review 6452302453): "Sub total" is a subtotal,
     // not a total — a "total" token directly preceded by "sub"
     // resolves to the subtotal concept. (The hyphenated "sub-total"

@@ -1097,6 +1097,35 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("keeps the governing monetary label across a currency annotation (review 6452497054)", async () => {
+    for (const [field, value, text] of [
+      ["total_amount", "$60.00", "Subtotal (USD): $60.00"],
+      ["total_amount", "$6.50", "Shipping (USD): $6.50"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Total (USD): $60.00";
+    const okInput = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+    });
+    const okOutput = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(okText)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(okInput, okOutput);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts a faithful item line retaining its own negative qualifier (review 6452447017)", async () => {
     const text = "St. James Mug 3 no print $10 $30";
     const input = orderInput({
