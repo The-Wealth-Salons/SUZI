@@ -718,22 +718,31 @@ function clausesForSegment(segment: string): SegmentClause[] {
     let assignee =
       matches.find((match) => match.start >= start && match.start < end)?.name ?? null;
     let text = segment.slice(start, end);
-    // An elided-subject clause inherits its governing subject
-    // (review 6453103555): the split separates the DATES, but the
-    // second task still belongs to the subject the segment stated —
-    // a prior named assignment supplies the assignee; a prior
-    // first-person commitment restores the elided "I will" so the
-    // speaker-commitment path can see it.
+    // An elided-subject clause inherits its NEAREST governing
+    // subject (reviews 6453103555, 6453202801): the split separates
+    // the DATES, but the task still belongs to the subject the
+    // segment most recently stated — a nearer named assignment
+    // supplies the assignee; a nearer first-person commitment
+    // restores the elided "I will" so the speaker-commitment path
+    // can see it. Preferring ANY prior named assignment over a
+    // more recent "I will" handed the speaker's later tasks to an
+    // earlier named subject.
     if (elidedStarts.has(start)) {
-      const prior = matches
+      const priorNamed = matches
         .filter((match) => match.start < start)
         .sort((a, b) => b.start - a.start)[0];
-      if (prior !== undefined && assignee === null) assignee = prior.name;
-      if (
-        assignee === null &&
-        FIRST_PERSON_COMMITMENT.test(segment.slice(0, start))
-      ) {
+      let priorFirstPerson = -1;
+      const fpPattern = new RegExp(FIRST_PERSON_COMMITMENT.source, "gi");
+      for (const fp of segment.slice(0, start).matchAll(fpPattern)) {
+        priorFirstPerson = Math.max(priorFirstPerson, fp.index ?? -1);
+      }
+      const firstPersonGoverns =
+        priorFirstPerson >= 0 &&
+        (priorNamed === undefined || priorFirstPerson > priorNamed.start);
+      if (firstPersonGoverns) {
         text = "I will " + text;
+      } else if (priorNamed !== undefined && assignee === null) {
+        assignee = priorNamed.name;
       }
     }
     return { start, end, text, assignee };

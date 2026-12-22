@@ -1658,6 +1658,32 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("resolves elided ownership from the nearest governing subject anchor (review 6453202801)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins by January 20, 2027 and I will draft the schedule by February 10, 2027 and send the report by March 10, 2027.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const outputFor = (owner: string) =>
+      meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Send the report", {
+            evidence: [ref("send the report")],
+            owner,
+            due_date: "March 10, 2027",
+            owner_unknown_reason: null,
+            due_date_unknown_reason: null,
+          }),
+        ],
+        unknown_fields: [],
+      });
+    const accepted = await run(input, outputFor("Priya Nair"));
+    expect(accepted.result.status).toBe("ok");
+    const rejected = await run(input, outputFor("Marcus Bell"));
+    expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps the second elided task's own owner and date (review 6453103555)", async () => {
     const text =
       "Priya Nair: I will order bins by January 20, 2027 and draft the schedule by February 10, 2027.";
