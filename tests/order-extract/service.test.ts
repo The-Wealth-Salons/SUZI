@@ -1054,6 +1054,22 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     }
   });
 
+  it("accepts a total stated after an equal subtotal (review 6452182390)", async () => {
+    // The first $60.00 occurrence is governed by "Subtotal"; the
+    // search must continue to the occurrence governed by "Total".
+    const text = "Subtotal: $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects mixed non-item values spliced across hard delimiters (review 6452097696)", async () => {
     // The joint exception may not flatten delimiters: "12 Main
     // Street 99" borrows the 99 from an unrelated statement.

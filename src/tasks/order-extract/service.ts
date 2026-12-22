@@ -1055,37 +1055,52 @@ function claimValueSupportedByEvidence(
     }
     let subseqOk = false;
     for (const qn of quoteNumericSeqs) {
-      let qi = 0;
-      let matchedCount = 0;
-      let lastMatchedFullIndex = -1;
-      for (const n of valueNumerics) {
-        while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
-        if (qi >= qn.tokens.length) break;
-        lastMatchedFullIndex = qn.fullIndices[qi]!;
-        qi++;
-        matchedCount++;
-      }
-      // The subsequence match must be COMPLETE: every numeric in the
-      // value matched, in order. A partial match — some numerics matched
-      // before the scan ran off the end — is not support: it would accept
-      // a value whose numerics merely exist in the quote in a different
-      // order (e.g. "Mug $30 $10 3" against "Mug 3 $10 $30"), letting
-      // quantity, unit price, and line total be exchanged.
-      if (matchedCount === valueNumerics.length && matchedCount > 0) {
-        // Field-label check: if the claimed field is a monetary field,
-        // the numeric actually matched in the quote must not be governed
-        // by a label for a different monetary concept. The label is
-        // resolved across ordinary modifiers ("amount", "due"), so
-        // "Subtotal amount: $60.00" does not support total_amount while
-        // "Total amount: $60.00" and "Shipping amount: $12.00" support
-        // their own fields.
-        if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex > 0) {
-          const labelField = monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex);
-          if (labelField !== undefined && labelField !== field) continue;
+      // Try successive starting positions (review 6452182390): a
+      // greedy first-occurrence match governed by ANOTHER field's
+      // label must not end the search — a later occurrence of the
+      // same amount may be governed by the claimed field ("Subtotal:
+      // $60.00; Total: $60.00" states the total as well). On a label
+      // failure the scan retries from just after the failed attempt's
+      // first matched token; the label check always binds to the
+      // occurrence the successful attempt actually used.
+      for (let startQi = 0; startQi < qn.tokens.length && !subseqOk; startQi++) {
+        let qi = startQi;
+        let matchedCount = 0;
+        let firstQi = -1;
+        let lastMatchedFullIndex = -1;
+        for (const n of valueNumerics) {
+          while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
+          if (qi >= qn.tokens.length) break;
+          if (firstQi < 0) firstQi = qi;
+          lastMatchedFullIndex = qn.fullIndices[qi]!;
+          qi++;
+          matchedCount++;
         }
-        subseqOk = true;
-        break;
+        // The subsequence match must be COMPLETE: every numeric in the
+        // value matched, in order. A partial match — some numerics matched
+        // before the scan ran off the end — is not support: it would accept
+        // a value whose numerics merely exist in the quote in a different
+        // order (e.g. "Mug $30 $10 3" against "Mug 3 $10 $30"), letting
+        // quantity, unit price, and line total be exchanged.
+        if (matchedCount === valueNumerics.length && matchedCount > 0) {
+          // Field-label check: if the claimed field is a monetary field,
+          // the numeric actually matched in the quote must not be governed
+          // by a label for a different monetary concept. The label is
+          // resolved across ordinary modifiers ("amount", "due"), so
+          // "Subtotal amount: $60.00" does not support total_amount while
+          // "Total amount: $60.00" and "Shipping amount: $12.00" support
+          // their own fields.
+          if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex > 0) {
+            const labelField = monetaryLabelForNumeric(qn.fullSeq, lastMatchedFullIndex);
+            if (labelField !== undefined && labelField !== field) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
+            }
+          }
+          subseqOk = true;
+        }
       }
+      if (subseqOk) break;
     }
     if (!subseqOk) return false;
   }
