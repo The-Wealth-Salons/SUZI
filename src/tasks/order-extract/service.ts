@@ -24,6 +24,107 @@ import type {
   SpannedEvidenceReference,
 } from "./types.js";
 
+// Whether a token sequence explicitly negates the EXISTENCE of
+// the claimed field's monetary concept (review 6454593946):
+// "Subtotal is not yet provided, amount due: $60.00" — the amount
+// is stated, but the subtotal is stated to be ABSENT, so a
+// subtotal claim against that amount must fail even though no
+// other label governs it. Existence negation = the field's label
+// followed (after intervening modifiers) by a negator and a
+// provision word — the same test the backward scan applies.
+function statementNegatesField(tokens: string[], field: string): boolean {
+  for (let i = 0; i < tokens.length; i++) {
+    // A compound's head token is not an independent label (review
+    // 6455693022): the "total" of "Sub total" must not negate
+    // total_amount on its own — the compound was evaluated as a
+    // unit at its first token.
+    if (
+      tokens[i] === "total" &&
+      (tokens[i - 1] === "sub" || tokens[i - 1] === "line")
+    ) {
+      continue;
+    }
+    let labelAt = -1;
+    if (MONETARY_LABEL_WORDS[tokens[i]!] === field) labelAt = i;
+    if (
+      tokens[i] === "sub" && tokens[i + 1] === "total" && field === "subtotal"
+    ) {
+      // The compound label spans two tokens (review 6455502292):
+      // the negation scan starts after "total", not after "sub".
+      labelAt = i + 1;
+    }
+    if (labelAt < 0) continue;
+    if (labelExistenceNegated(tokens, labelAt)) return true;
+  }
+  return false;
+}
+
+// Postfix monetary labels (review 6453877854): "$60.00 (subtotal)"
+// and "Amount: $60.00 subtotal" state their concept AFTER the
+// amount. The forward scan mirrors the backward one's discipline:
+// currency annotations are skipped, the first real label word
+// governs, anything else ends the scan unlabeled.
+function monetaryLabelAfterNumeric(
+  tokens: string[],
+  index: number,
+): string | undefined {
+  let inCurrencyAnnotation = false;
+  // No fixed token bound (review 6454307668): a started annotation
+  // resolves through its actual extent — the scan runs to the end
+  // of the token sequence, stopping only at another amount (whose
+  // own label must not be borrowed) or at the governing label.
+  for (let i = index + 1; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    // Compound concepts first (review 6454008640): the forward
+    // scan meets the compound's FIRST word ("line", "unit", "sub")
+    // before its head — resolve the pair before any skip rule can
+    // swallow it ("sub" is three letters and reads as a currency
+    // annotation on its own).
+    if (token === "line" && tokens[i + 1] === "total") return "line_total";
+    if (token === "unit" && tokens[i + 1] === "price") return "unit_price";
+    if (token === "sub" && tokens[i + 1] === "total") return "subtotal";
+    // Spelled-out currency annotations resolve completely before
+    // binding (review 6454088970): "(US dollars subtotal)" and
+    // "(New Taiwan dollars subtotal)" — the qualifier words before
+    // the currency word and the currency word itself are all
+    // annotation; the label after them governs.
+    if (MONETARY_CURRENCY_WORDS.has(token)) {
+      inCurrencyAnnotation = true;
+      continue;
+    }
+    // Another amount ends the scan: its label is not this
+    // amount's (mirrors the backward scan's numeric stop).
+    if (NUMERIC_TOKEN_RE.test(token)) return undefined;
+    // Whole qualifier sequences (reviews 6454162978, 6454229717):
+    // "United States dollars", "South African rand", "United
+    // States of America dollars" — a qualifier is part of the
+    // annotation when a currency word follows it before any label
+    // word does, however long the qualifier runs; the lookahead
+    // spans the rest of the sequence, so qualifier length cannot
+    // silently unlabel the amount.
+    {
+      const ahead = tokens.slice(i);
+      const currencyAhead = ahead.findIndex((t) => MONETARY_CURRENCY_WORDS.has(t));
+      const labelAhead = ahead.findIndex((t) => MONETARY_LABEL_WORDS[t] !== undefined);
+      if (currencyAhead >= 0 && (labelAhead < 0 || currencyAhead < labelAhead)) {
+        inCurrencyAnnotation = true;
+        continue;
+      }
+    }
+    if (inCurrencyAnnotation && MONETARY_LABEL_WORDS[token] === undefined) {
+      continue;
+    }
+    inCurrencyAnnotation = false;
+    if (/^[a-z]{3}$/.test(token) && MONETARY_LABEL_WORDS[token] === undefined) {
+      continue;
+    }
+    const label = MONETARY_LABEL_WORDS[token];
+    if (label !== undefined) return label;
+    return undefined;
+  }
+  return undefined;
+}
+
 /**
  * Task budget for model-visible evidence text, in UTF-16 code units, across
  * all sources. Inputs above it are rejected (INVALID_INPUT), never truncated.
@@ -517,16 +618,37 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  * between facts.
  *
  * Word tokens additionally require that the value's word-token sequence forms
- * a contiguous run in at least one quote (not merely set membership), with no
- * negator word immediately preceding the match. This closes the path where
- * "Paid" is accepted against "Not paid" or "pending" is accepted against
- * "not yet pending".
+ * a contiguous run in at least one quote (not merely set membership), and the
+ * matched run must not be negated. Negation is checked across intervening
+ * modifiers (see isNegatedAt), so this closes the path where "Paid" is
+ * accepted against "Not paid" and where "paid" is accepted against "Payment
+ * is not yet paid", while a value that faithfully quotes "not yet paid"
+ * still matches. The numeric subsequence match must likewise be complete —
+ * every numeric in the value matched in order — so a value whose numerics
+ * all exist in the quote but in a different order is rejected.
  *
  * Numeric tokens carry a field-aware label check: when the value's numeric
- * appears in a quote immediately after a label word that denotes a different
- * monetary field (e.g. "subtotal" preceding a value claimed as
- * "total_amount"), the match is rejected. This closes the path where $60.00
- * from "Subtotal: $60.00" is accepted as a total_amount claim.
+ * is governed in a quote by a label word denoting a different monetary
+ * concept, the match is rejected. Labels stay distinct (tax is not
+ * shipping; discount/deposit/balance/adjustment/credit are not the total;
+ * subtotal is not total) and association survives ordinary modifiers, so
+ * $60.00 from "Subtotal amount: $60.00" is rejected as total_amount while
+ * "Total amount: $60.00" and "Shipping amount: $12.00" support their own
+ * fields.
+ *
+ * A value carrying both words and numerics must be jointly supported by
+ * one statement segment of one quote (see the joint binding in
+ * claimValueSupportedByEvidence): description/variant words may not be
+ * borrowed from one item line and the numerics from another. The one
+ * exception, for non-item fields, is a faithful contiguous
+ * transcription: when the value's complete token sequence (words and
+ * numerics interleaved, in order) occurs as one contiguous, non-negated
+ * run inside a single quote, the quote itself states the value verbatim,
+ * so statement segmentation — which splits on ". " and would break an
+ * address abbreviation such as "St." in "12 St. James Street" — must not
+ * reject it. The item-line binding for `items` is unchanged, and a
+ * fabricated cross-item value is never a contiguous run of any quote,
+ * so this exception cannot reopen cross-item fabrication.
  *
  * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
  * Unicode NFKC compatibility folding, case folding, preservation of decimal
@@ -537,30 +659,513 @@ function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex):
  */
 
 // Common negator words that invert the meaning of a following token.
-const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont", "won't", "dont", "don't"]);
+// Negators, including the contraction STEMS normalization produces
+// (review 6452651286): the apostrophe is stripped as punctuation,
+// so "hasn't" tokenizes to "hasn" + "t" — the stem alone must read
+// as the negator, with the stray "t" handled in isNegatedAt.
+const NEGATORS = new Set([
+  "not", "never", "no", "non", "cannot", "can't", "wont", "won't",
+  "dont", "don't",
+  "hasn", "haven", "isn", "aren", "wasn", "weren", "didn", "doesn",
+  "couldn", "shouldn", "wouldn", "mustn", "ain",
+]);
 
-// Label words that name a specific monetary field. When a numeric token in
-// the quote is immediately preceded by one of these words and the claimed
-// field is a different monetary field, the match is suspect.
+// Contraction stems that negate ONLY as "stem + t" (can't, won't,
+// don't): normalization strips the apostrophe, leaving "can t" /
+// "won t" / "don t". They are deliberately NOT in NEGATORS — a bare
+// "can" is an ordinary modal (review 6452729735).
+const CONTRACTION_NEGATION_STEMS = new Set(["can", "won", "don"]);
+
+// Modifier words that can intervene between a negator and the token it
+// negates without breaking the negation: "not yet paid" and "not still
+// pending" negate "paid"/"pending" even though the negator is not the
+// immediately preceding token.
+const NEGATION_INTERVENING_MODIFIERS = new Set([
+  "yet", "still", "fully", "been", "be", "being", "just", "already",
+  // Ordinary adverbial modifiers (review 6452974200): "not currently
+  // paid" and "not actually paid" negate exactly like "not yet
+  // paid" — the negator's scope runs through them.
+  "currently", "actually", "really", "necessarily", "technically",
+  "officially", "formally", "simply", "merely", "even",
+  // Non--ly degree modifiers (review 6453057363): "not quite paid".
+  "quite", "somewhat", "nearly", "almost", "rather",
+]);
+
+// Tokens whose trailing period is an abbreviation, not a statement
+// boundary (review 6451825672): "St. James Merch", "Dr. Jane Smith".
+// Used to rejoin statement segments split mid-name by the period rule;
+// single-letter initials ("J. Smith") are handled alongside by length.
+const WORD_ONLY_ABBREVIATION_TOKENS = new Set([
+  "st", "dr", "mr", "mrs", "ms", "jr", "sr", "prof", "hon", "vs",
+  "etc", "inc", "ltd", "co", "corp", "ave", "blvd", "rd", "mt",
+]);
+
+// Statement segments with abbreviation periods rejoined (reviews
+// 6451825672, 6451940161, 6452020675, 6452097696): a segment joins
+// its successor ONLY across a period boundary when it ends in an
+// abbreviation token or a single-letter initial. Hard delimiters
+// (semicolon, newline, !, ?) are never crossed, so no value can be
+// assembled from two statements.
+function abbreviationMergedSegments(quote: string): string[][] {
+  const rawSegments = statementSegmentsWithBoundaries(quote);
+  const segments: string[][] = [];
+  for (const seg of rawSegments) {
+    const prev = segments[segments.length - 1];
+    if (
+      prev !== undefined &&
+      prev.length > 0 &&
+      seg.boundaryBefore === "period" &&
+      (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
+        prev[prev.length - 1]!.length === 1)
+    ) {
+      prev.push(...seg.tokens);
+    } else {
+      segments.push([...seg.tokens]);
+    }
+  }
+  return segments;
+}
+
+/**
+ * True when the token at `index` in `tokens` is negated: scanning backwards
+ * from the token, a negator appears before any word other than an
+ * intervening modifier. This preserves negation across modifiers, so a
+ * claim of "paid" is not supported by "Payment is not yet paid".
+ */
+function isNegatedAt(tokens: string[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i--) {
+    const token = tokens[i]!;
+    if (NEGATORS.has(token)) return true;
+    // Adverbs intervene freely (review 6453002828): "not completely
+    // paid", "not entirely paid" — enumerating adverbs one review at
+    // a time never converges, so the -ly adverb class itself is an
+    // intervening modifier alongside the named set.
+    if (/^[a-z]+ly$/.test(token)) continue;
+    // The stray "t" of a stripped contraction ("hasn" + "t"): the
+    // negator stem immediately before it governs (review 6452651286).
+    // Stems like "can"/"won"/"don" are negators ONLY in this
+    // contraction position (review 6452729735) — bare "can" is an
+    // ordinary modal and must never read as negation on its own.
+    if (
+      token === "t" &&
+      i > 0 &&
+      (NEGATORS.has(tokens[i - 1]!) ||
+        CONTRACTION_NEGATION_STEMS.has(tokens[i - 1]!))
+    ) {
+      return true;
+    }
+    // Keep the negation in "do not consider it paid" scoped to the status.
+    if (token === "it" && tokens[i - 1] === "consider") {
+      i--;
+      continue;
+    }
+    if (!NEGATION_INTERVENING_MODIFIERS.has(token)) return false;
+  }
+  return false;
+}
+
+// Label words that name a specific monetary concept. Each label maps to
+// its OWN identity — never to a different claimable field: tax is not
+// shipping, and discount / deposit / balance / adjustment / credit are
+// not the total. When the label associated with a numeric token in the
+// quote denotes a concept other than the claimed monetary field, the
+// numeric does not support that field's claim.
 const MONETARY_LABEL_WORDS: Record<string, string> = {
   subtotal: "subtotal",
   shipping: "shipping_amount",
-  tax: "tax",
-  handling: "shipping_amount",
-  discount: "total_amount",
-  deposit: "total_amount",
-  balance: "total_amount",
-  adjustment: "total_amount",
-  credit: "total_amount",
+  tax: "tax_amount",
+  handling: "handling_amount",
+  discount: "discount_amount",
+  deposit: "deposit_amount",
+  balance: "balance_amount",
+  adjustment: "adjustment_amount",
+  credit: "credit_amount",
   total: "total_amount",
   "sub-total": "subtotal",
   "sub_total": "subtotal",
 };
 const MONETARY_FIELDS = new Set(["subtotal", "shipping_amount", "total_amount"]);
 
+// Ordinary words that can sit between a monetary label and its amount
+// without changing which field the label names: "Total amount: $60.00",
+// "Total due: $66.50", "Subtotal amount: $60.00". Label association scans
+// backwards over these modifiers to find the governing label word, so a
+// modifier neither breaks a field's own label ("Shipping amount" still
+// supports shipping_amount) nor launders a different field's label
+// ("Subtotal amount" still does not support total_amount).
+const MONETARY_LABEL_MODIFIERS = new Set(["amount", "due", "is", "the", "of"]);
+
+/**
+ * The monetary concept governing the numeric at `index` in `tokens`: scan
+ * backwards over ordinary label modifiers; the first other word decides.
+ * Returns the label's concept, or undefined when no label governs the
+ * numeric (start of quote, another numeric, or an unrelated word first).
+ */
+// Spelled-out currency words that form annotations with the same
+// effect as codes (review 6452570916): "Subtotal (US dollars)".
+const MONETARY_CURRENCY_WORDS = new Set([
+  "dollars", "dollar", "euros", "euro", "pounds", "pound", "pesos",
+  "peso", "rupees", "rupee", "yen", "francs", "franc", "kronor",
+  "krona", "yuan", "won", "reals", "real", "rand", "cents", "cent",
+]);
+
+// Structured-field label concepts (review 6457056862): some
+// fields are distinguished by the statement's opening label — a
+// "Seller address:" is not a delivery_address, a "Delivery
+// date:" is not an order_date, a "Payment method:" is not a
+// fulfillment_method. A statement whose opening matches a known
+// concept supports only that concept's field.
+const STATEMENT_CONCEPTS: { pattern: RegExp; concept: string }[] = [
+  { pattern: /^(?:seller|vendor) address$/, concept: "seller_address" },
+  { pattern: /^delivery address$/, concept: "delivery_address" },
+  { pattern: /^shipping address$/, concept: "shipping_address" },
+  { pattern: /^billing address$/, concept: "billing_address" },
+  { pattern: /^order date$/, concept: "order_date" },
+  { pattern: /^delivery date$/, concept: "delivery_date" },
+  { pattern: /^shipping date$/, concept: "shipping_date" },
+  { pattern: /^payment method$/, concept: "payment_method" },
+  { pattern: /^fulfillment method$/, concept: "fulfillment_method" },
+  { pattern: /^delivery method$/, concept: "delivery_method" },
+];
+const CONCEPT_GOVERNED_FIELDS = new Set(
+  STATEMENT_CONCEPTS.map((c) => c.concept),
+);
+
+function statementConceptForSegment(tokens: string[]): string | undefined {
+  for (const len of [2, 3]) {
+    if (tokens.length < len) continue;
+    const head = tokens.slice(0, len).join(" ");
+    for (const { pattern, concept } of STATEMENT_CONCEPTS) {
+      if (pattern.test(head)) return concept;
+    }
+  }
+  return undefined;
+}
+
+// The concept governing an OCCURRENCE (review 6457437179): the
+// nearest concept label at or before the occurrence — a statement
+// can carry several labeled fields ("Payment method: Cash,
+// Fulfillment method: Pickup"), and the second field's value is
+// governed by its own label, not the statement's opening one.
+function governingConceptForOccurrence(
+  tokens: string[],
+  runStart: number,
+): string | undefined {
+  for (let i = runStart; i >= 0; i--) {
+    for (const len of [2, 3]) {
+      if (i + len - 1 > runStart + 1) continue;
+      const head = tokens.slice(i, i + len).join(" ");
+      for (const { pattern, concept } of STATEMENT_CONCEPTS) {
+        if (pattern.test(head)) return concept;
+      }
+    }
+  }
+  return statementConceptForSegment(tokens);
+}
+
+function conceptOk(field: string, tokens: string[], runStart: number, runLength: number): boolean {
+  if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
+  const concept = governingConceptForOccurrence(tokens, runStart);
+  if (concept !== undefined && concept !== field) return false;
+  // A contiguous quote can still span two differently labeled fields.
+  for (let i = runStart + 1; i < runStart + runLength; i++) {
+    const next = statementConceptForSegment(tokens.slice(i, i + 3));
+    if (next !== undefined && next !== field) return false;
+  }
+  return true;
+}
+
+// Party-name fields and the statement labels that identify them
+// (review 6453057363): a statement opening with a party label
+// ("Seller:", "Customer:") states THAT party's name.
+const PARTY_FIELDS = new Set(["seller_name", "customer_name"]);
+const PARTY_FIELD_FOR_LABEL = new Map<string, string>([
+  ["seller", "seller_name"],
+  ["vendor", "seller_name"],
+  ["customer", "customer_name"],
+  ["buyer", "customer_name"],
+  ["client", "customer_name"],
+]);
+
+// The party label governing an occurrence (review 6453112323): the
+// nearest party-label token BEFORE the occurrence within the same
+// statement segment. A statement can carry several labeled parties
+// ("Seller: Blue Market, Customer: Mug Club.") — each name belongs
+// to the label that precedes it, on every value path (word-only
+// and numeric-bearing alike: "Studio 54" is a name too).
+//
+// A party word is a LABEL only where the raw text actually labels
+// it — "Seller:" with its colon (review 6453280670). Tokenization
+// drops the colon, so label positions are computed from the raw
+// quote: a party word inside a name ("Customer First Merch") is
+// part of the name, never a label.
+function partyLabelIndicesForQuote(quote: string): Set<number> {
+  const indices = new Set<number>();
+  // Search the compatibility-normalized representation (review
+  // 6453380730): the support tokenizer applies Unicode NFKC, under
+  // which a full-width colon (：) is label punctuation — searching
+  // the raw text for ASCII ":" alone made such labels invisible to
+  // the guard while the name still matched.
+  const normalized = quote.normalize("NFKC");
+  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)(?:\s+(?:name|contact))?\s*:/gi)) {
+    // Count with the SAME tokenizer the segments use
+    // (normalizeForValueSupport, review 6453327707): the match
+    // tokenizer splits decimals, grouped amounts, and hyphenated
+    // text the support tokenizer preserves, which shifted every
+    // label position after such content.
+    indices.add(normalizeForValueSupport(normalized.slice(0, match.index)).length);
+  }
+  return indices;
+}
+
+// Abbreviation-merged segments carrying each segment's LOCAL label
+// token indices (global quote label indices rebased by the
+// segments' cumulative token offsets — merged segments are a
+// partition of the quote's token stream).
+function abbreviationMergedSegmentsWithLabels(
+  quote: string,
+): { tokens: string[]; labelIndices: Set<number> }[] {
+  const globalLabels = partyLabelIndicesForQuote(quote);
+  const segments = abbreviationMergedSegments(quote);
+  const out: { tokens: string[]; labelIndices: Set<number> }[] = [];
+  let offset = 0;
+  for (const tokens of segments) {
+    const local = new Set<number>();
+    for (const g of globalLabels) {
+      if (g >= offset && g < offset + tokens.length) local.add(g - offset);
+    }
+    out.push({ tokens, labelIndices: local });
+    offset += tokens.length;
+  }
+  return out;
+}
+
+function partyOccurrenceOk(
+  field: string,
+  tokens: string[],
+  labelIndices: Set<number>,
+  runStart: number,
+  runLength = 1,
+): boolean {
+  if (!PARTY_FIELDS.has(field)) return true;
+  // Governing label: the nearest LABEL position before the run.
+  let governing: string | undefined;
+  for (let i = runStart - 1; i >= 0; i--) {
+    if (labelIndices.has(i)) {
+      governing = PARTY_FIELD_FOR_LABEL.get(tokens[i]!);
+      break;
+    }
+  }
+  if (governing !== undefined && governing !== field) return false;
+  // The run itself may not CROSS another party's label (review
+  // 6453217761): "Blue Market, Customer: Mug Club" claimed as one
+  // seller name starts under the Seller label but consumes the
+  // customer's name across the Customer label inside the run.
+  for (let k = runStart; k < runStart + runLength && k < tokens.length; k++) {
+    if (!labelIndices.has(k)) continue;
+    const inner = PARTY_FIELD_FOR_LABEL.get(tokens[k]!);
+    if (inner !== undefined && inner !== field) return false;
+  }
+  return true;
+}
+
+// Numeric-token matcher at module scope (review 6452920905): the
+// label scan and the claim-support check must share one definition
+// — a copy local to claimValueSupportedByEvidence left the helper
+// referencing an undefined identifier.
+const NUMERIC_TOKEN_RE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
+
+// Shared existence-negation test (reviews 6454408973, 6454467799,
+// 6454534450, 6455502292, 6455589774): whether the label ENDING at
+// labelEndIndex is existence-negated — auxiliaries and intervening
+// modifiers skipped, the negator plain ("not") or contracted
+// (stem + stray "t"), followed (after modifiers) by a provision
+// word. One implementation for every label consumer, so the
+// compound/contraction forms cannot drift apart again.
+function labelExistenceNegated(tokens: string[], labelEndIndex: number): boolean {
+  const PROVISION_WORDS = new Set([
+    "provided", "stated", "shown", "listed", "given", "available",
+    "included", "present", "specified", "recorded",
+  ]);
+  const CONTRACTION_STEMS = new Set([
+    "isn", "aren", "wasn", "weren", "hasn", "haven", "didn", "doesn",
+    "couldn", "shouldn", "wouldn", "mustn", "ain",
+  ]);
+  let j = labelEndIndex + 1;
+  const skipModifiers = (): void => {
+    while (
+      j < tokens.length &&
+      (tokens[j] === "is" || tokens[j] === "are" || tokens[j] === "was" ||
+        tokens[j] === "were" ||
+        NEGATION_INTERVENING_MODIFIERS.has(tokens[j]!) ||
+        /^[a-z]+ly$/.test(tokens[j]!))
+    ) {
+      j++;
+    }
+  };
+  skipModifiers();
+  const plainNegator =
+    tokens[j] === "not" || tokens[j] === "never" || tokens[j] === "no";
+  const contractionNegator =
+    tokens[j + 1] === "t" && CONTRACTION_STEMS.has(tokens[j] ?? "");
+  if (!plainNegator && !contractionNegator) return false;
+  j += contractionNegator ? 2 : 1;
+  skipModifiers();
+  return PROVISION_WORDS.has(tokens[j] ?? "");
+}
+
+function monetaryLabelForNumeric(tokens: string[], index: number): string | undefined {
+  // Whether the scan is inside a spelled-out currency annotation
+  // (the token just skipped, toward the amount, was a currency
+  // word such as "dollars" or "pesos").
+  let skippedCurrencyWord = false;
+  // Unrecognized (non-label, non-annotation) words skipped while
+  // looking for the governing label (review 6452863656).
+  let unrecognizedSkips = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    const token = tokens[i]!;
+    if (MONETARY_LABEL_MODIFIERS.has(token)) continue;
+    if (MONETARY_CURRENCY_WORDS.has(token)) {
+      skippedCurrencyWord = true;
+      continue;
+    }
+    // Inside a spelled-out annotation ("US dollars", "Mexican
+    // pesos", "New Taiwan dollars"), the qualifier tokens preceding
+    // the currency word belong to the annotation too: skip them
+    // until a label word (or the compound "total") stops the scan.
+    if (
+      skippedCurrencyWord &&
+      MONETARY_LABEL_WORDS[token] === undefined &&
+      token !== "total"
+    ) {
+      continue;
+    }
+    skippedCurrencyWord = false;
+    // A currency annotation between label and amount does not change
+    // the governing label (reviews 6452497054, 6452535143):
+    // "Subtotal (USD): $60.00" is still the subtotal. An allowlist of
+    // codes left every unlisted code (MXN, INR, SEK, …) unresolved,
+    // so the rule is structural instead: a three-letter token that
+    // is not itself a label word is an ISO-4217-style annotation and
+    // is skipped. The rule excludes table words by condition, so
+    // "tax" (three letters, in the table) still governs its amount.
+    if (/^[a-z]{3}$/.test(token) && MONETARY_LABEL_WORDS[token] === undefined) {
+      continue;
+    }
+    // Compound label (review 6452302453): "Sub total" is a subtotal,
+    // not a total — a "total" token directly preceded by "sub"
+    // resolves to the subtotal concept. (The hyphenated "sub-total"
+    // survives normalization as one token and is in the table.)
+    if (token === "total" && i > 0 && tokens[i - 1] === "sub") {
+      if (!labelExistenceNegated(tokens, i)) return "subtotal";
+    }
+    // Distinct monetary concepts that are NOT order totals (review
+    // 6453819008): "Unit price" and "Line total" govern their own
+    // amounts — an unrecognized concept must not read as unlabeled
+    // and let a total_amount claim through.
+    if (token === "price" && i > 0 && tokens[i - 1] === "unit") {
+      if (!labelExistenceNegated(tokens, i)) return "unit_price";
+    }
+    if (token === "total" && i > 0 && tokens[i - 1] === "line") {
+      if (!labelExistenceNegated(tokens, i)) return "line_total";
+    }
+    const label = MONETARY_LABEL_WORDS[token];
+    if (label !== undefined) {
+      // An EXISTENCE-negated label governs nothing (reviews
+      // 6454408973, 6455589774): "Subtotal is not provided …,
+      // amount due: $60.00 (total)" — the subtotal is explicitly
+      // absent; the scan skips it and keeps looking. Negation of
+      // a QUALIFIER leaves the label in force ("Subtotal is not
+      // final"). The shared helper applies the full test.
+      if (!labelExistenceNegated(tokens, i)) return label;
+    }
+    // Ordinary intervening wording does not erase the governing
+    // label (reviews 6452863656, 6454354592): "Subtotal estimate:
+    // $60.00" and "Subtotal, as shown on the order form for this
+    // customer: $60.00" are still subtotals. The scan continues
+    // past unrecognized words without a fixed bound — a longer
+    // annotation merely moved the bypass — stopping only at
+    // another amount (a label is never borrowed across one).
+    if (NUMERIC_TOKEN_RE.test(token)) return undefined;
+    unrecognizedSkips++;
+  }
+  return undefined;
+}
+
+/**
+ * Statement segments of a quote: item lines and sentences are separate
+ * statements. Delimiters are ";" and newlines, and a sentence-ending
+ * ".", "!" or "?" followed by whitespace or the end of the text — a dot
+ * between digits (a decimal point) or inside a token (an email address)
+ * is not a delimiter.
+ */
+function statementSegments(text: string): string[][] {
+  return text
+    .split(/(?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+/)
+    .map((part) => normalizeForValueSupport(part))
+    .filter((tokens) => tokens.length > 0);
+}
+
+// The same segmentation, retaining WHAT the boundary before each
+// segment was made of (review 6451940161): a run of periods only
+// ("period") versus any run containing a semicolon, newline, or
+// sentence-final !/? ("hard"). Abbreviation rejoining in the word-only
+// gate may cross a period boundary only — never a hard delimiter.
+function statementSegmentsWithBoundaries(
+  text: string,
+): { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] {
+  const parts = text.split(/((?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+)/);
+  const out: { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] = [];
+  // Boundary state ACCUMULATES across skipped empty segments (review
+  // 6452020675): in "Seller: Co; . Customer: Mug" the middle segment
+  // normalizes to zero tokens, and the boundary before "Customer" must
+  // still remember the semicolon — hard if ANY intervening delimiter
+  // run was hard, period only if every run was periods.
+  let pendingSeen = false;
+  let pendingHard = false;
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 1) {
+      pendingSeen = true;
+      if (/[;\n\r!?]/.test(parts[i]!)) pendingHard = true;
+      continue;
+    }
+    const tokens = normalizeForValueSupport(parts[i]!);
+    if (tokens.length === 0) continue;
+    out.push({
+      tokens,
+      boundaryBefore:
+        out.length === 0
+          ? null
+          : pendingHard
+            ? "hard"
+            : pendingSeen
+              ? "period"
+              : null,
+    });
+    pendingSeen = false;
+    pendingHard = false;
+  }
+  return out;
+}
+
 function normalizeForValueSupport(text: string): string[] {
   return text
     .normalize("NFKC")
+    // The Unicode MINUS folds to ASCII "-" (review 6456534840):
+    // NFKC leaves U+2212 untouched, so a stated negative amount
+    // ("Total: − $60.00") lost its sign in the strip below and
+    // certified as positive. Only U+2212 and the hyphen forms
+    // U+2010/U+2011 fold — the dash PUNCTUATION range
+    // (U+2012–U+2015: figure/en/em dashes, horizontal bar) is
+    // ordinary punctuation, not a sign (review 6456809448:
+    // "Total — $60.00" states a positive total).
+    .replace(/[\u2212\u2010\u2011]/g, "-")
+    // Accounting parentheses are a negative sign (review
+    // 6456936419): "($60.00)" states a negative amount. An
+    // opening paren directly before a currency symbol or digit
+    // becomes a separated minus token, so the existing sign
+    // binding applies; other parentheses stay punctuation.
+    .replace(/\(\s*(?=[€$£¥]|\d)/g, " - ")
     .toLowerCase()
     // Protect decimal dots so "50.18" stays as one token.
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
@@ -621,13 +1226,166 @@ function normalizeForContainmentFallback(text: string): string {
     .trim();
 }
 
+// The support context for an evidence reference (review
+// 6453452180): guards (party labels, monetary labels, negation)
+// must resolve against the SOURCE BLOCK's statement containing
+// the quote, not the model-selected quote alone — the contract
+// allows any unique contiguous substring as a quote, so a shortened
+// quote ("Mug Club", "$60.00", "paid") would otherwise omit the
+// very context that governs it. The quote is expanded to its
+// enclosing statement in the block (delimiters as in
+// statementSegmentsWithBoundaries); an unlocatable quote falls
+// back to itself.
+function supportTextForRef(
+  ref: EvidenceReference,
+  blocks: BlockIndex,
+): string {
+  const block = blocks.get(ref.evidence_id)?.get(ref.block_id);
+  if (block === undefined) return ref.quote;
+  const at = block.indexOf(ref.quote);
+  if (at < 0) return ref.quote;
+  const quoteEnd = at + ref.quote.length;
+  const isBoundary = (i: number): boolean => {
+    const ch = block[i]!;
+    if (ch === ";" || ch === "\n" || ch === "\r") return true;
+    if (ch === "." || ch === "!" || ch === "?") {
+      if (!(i + 1 >= block.length || /\s/.test(block[i + 1]!))) return false;
+      // Abbreviation periods are not boundaries (review
+      // 6453513581): "Customer: Dr. Jane Smith" is one statement —
+      // the same merging the segmenter applies, so a governing
+      // label before an abbreviation survives expansion.
+      if (ch === ".") {
+        let j = i - 1;
+        while (j >= 0 && /[A-Za-z]/.test(block[j]!)) j--;
+        const word = block.slice(j + 1, i).toLowerCase();
+        if (word.length === 1 || WORD_ONLY_ABBREVIATION_TOKENS.has(word)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return false;
+  };
+  let start = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    if (isBoundary(i)) {
+      start = i + 1;
+      break;
+    }
+  }
+  let stop = block.length;
+  for (let i = quoteEnd; i < block.length; i++) {
+    if (isBoundary(i)) {
+      stop = i;
+      break;
+    }
+  }
+  return block.slice(start, stop);
+}
+
+// Dual evaluation (reviews 6453452180, 6453513581, 6453576092):
+// the value must be FULLY supported by the model-selected quotes
+// themselves (membership — the complete value is stated inside the
+// quoted evidence), AND fully supported when each quote is
+// expanded to its enclosing source-block statement (governing
+// context — party labels, monetary labels, and negation the
+// shortened quote omitted). Either failure rejects the claim.
 function claimValueSupportedByEvidence(
   value: string,
   evidence: EvidenceReference[],
   blocks: BlockIndex,
   field: string,
 ): boolean {
-  const numericRE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
+  if (!evaluateValueSupport(value, evidence, blocks, field)) return false;
+  const supportEvidence = evidence.map((ref) => ({
+    ...ref,
+    quote: supportTextForRef(ref, blocks),
+  }));
+  return evaluateValueSupport(value, supportEvidence, blocks, field);
+}
+
+function evaluateValueSupport(
+  value: string,
+  evidence: EvidenceReference[],
+  blocks: BlockIndex,
+  field: string,
+): boolean {
+  const numericRE = NUMERIC_TOKEN_RE;
+  const supportEvidence = evidence;
+
+  // Contact values keep their punctuation (review 6453707597):
+  // token normalization turns "maria@example.com" and
+  // "maria.example@com" into the same token sequence, certifying
+  // an altered contact. A contact-shaped value (an "@" in the
+  // value, or a contact/email field) must occur VERBATIM —
+  // case-insensitively, punctuation intact — inside the evidence
+  // text this leg evaluates.
+  if (value.includes("@") || /contact|email/i.test(field)) {
+    const needle = value.trim().toLowerCase();
+    if (needle.length === 0) return false;
+    // Boundary-aware (review 6453770288): a substring of a longer
+    // contact ("ann@example.com" inside "joann@example.com") is a
+    // DIFFERENT contact — the match must not be flanked by
+    // contact-continuation characters.
+    // Party binding for contacts (review 6454767662): a contact
+    // stated under the OTHER party's label ("Seller contact:
+    // seller@example.com") is not the claimed party's contact,
+    // however exactly it matches. The occurrence's governing label
+    // is resolved in its own statement segment.
+    const contactPartyField =
+      field === "customer_contact"
+        ? "customer_name"
+        : field === "seller_contact"
+          ? "seller_name"
+          : undefined;
+    const occursBounded = (haystack: string): boolean => {
+      const text = haystack.toLowerCase();
+      let from = 0;
+      for (;;) {
+        const at = text.indexOf(needle, from);
+        if (at < 0) return false;
+        const before = at > 0 ? text[at - 1]! : "";
+        const after = at + needle.length < text.length ? text[at + needle.length]! : "";
+        if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) {
+          // Occurrence-local checks in the occurrence's own
+          // statement segment: governing party label (above) and
+          // NEGATION (review 6455044479) — "Customer contact: not
+          // ann@example.com" states no customer contact; a value
+          // carrying its own negation ("not ann@example.com")
+          // still matches, because then the negator is part of
+          // the matched needle itself.
+          const tokenIndex = normalizeForValueSupport(haystack.slice(0, at)).length;
+          let segStart = 0;
+          let ok = false;
+          for (const seg of abbreviationMergedSegmentsWithLabels(haystack)) {
+            if (tokenIndex < segStart + seg.tokens.length) {
+              const local = tokenIndex - segStart;
+              let governing: string | undefined;
+              for (const li of seg.labelIndices) {
+                if (li < local) {
+                  governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                }
+              }
+              const partyOk =
+                contactPartyField === undefined ||
+                governing === undefined ||
+                governing === contactPartyField;
+              const negated = local > 0 && isNegatedAt(seg.tokens, local);
+              ok = partyOk && !negated;
+              break;
+            }
+            segStart += seg.tokens.length;
+          }
+          if (ok) return true;
+        }
+        from = at + 1;
+      }
+    };
+    return evidence.some((ref) => {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) return false;
+      return occursBounded(ref.quote);
+    });
+  }
 
   const valueTokens = normalizeForValueSupport(value);
   if (valueTokens.length === 0) {
@@ -637,7 +1395,7 @@ function claimValueSupportedByEvidence(
     // quote's collapsed string with a real token boundary on both sides.
     const collapsedValue = normalizeForContainmentFallback(value);
     if (collapsedValue.length === 0) return false;
-    for (const ref of evidence) {
+    for (const ref of supportEvidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
       if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
     }
@@ -646,7 +1404,7 @@ function claimValueSupportedByEvidence(
 
   // Collect all quote token sequences per evidence / quote.
   const quoteTokenSeqs: string[][] = [];
-  for (const ref of evidence) {
+  for (const ref of supportEvidence) {
     if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
     quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
   }
@@ -662,65 +1420,371 @@ function claimValueSupportedByEvidence(
   const valueWords = valueTokens.filter((t) => !numericRE.test(t));
 
   // Word tokens: the value's word-token sequence must form a contiguous
-  // subsequence in at least one quote, with no negator word immediately
-  // preceding the matched run. This closes the path where "Paid" is
-  // accepted against "Not paid": "paid" appears in ["not","paid"] but
-  // the token before the match is "not", a negator.
+  // subsequence in at least one quote, and the matched run must not be
+  // negated. Negation is preserved across intervening modifiers, so this
+  // closes both "Paid" against "Not paid" and "paid" against "Payment is
+  // not yet paid", while a faithfully quoted "not yet paid" value — whose
+  // own token sequence includes the negator — still matches.
   if (valueWords.length > 0) {
     let wordMatchOk = false;
     for (const qt of quoteTokenSeqs) {
-      // Find the first occurrence of the value word sequence as a
-      // contiguous subsequence in this quote's token sequence.
-      const matchStart = findContiguousSubsequence(qt, valueWords);
-      if (matchStart < 0) continue;
-      // Check the token immediately before the matched run: if it is a
-      // negator, this match is invalid (negation changes the meaning).
-      if (matchStart > 0) {
-        const preceding = qt[matchStart - 1];
-        if (preceding && NEGATORS.has(preceding)) continue;
-      }
+      // Any NON-NEGATED occurrence of the value word sequence in this
+      // quote supports the match (review 6452236649): the first
+      // occurrence may be negated ("Payment status: Not paid") while a
+      // later statement affirms the value ("Payment status: paid").
+      // A negated run — a negator before it, allowing intervening
+      // modifiers such as "yet" in "not yet paid" — is invalid
+      // (negation changes the meaning), but only for that occurrence.
+      if (!hasNonNegatedOccurrence(qt, valueWords)) continue;
       wordMatchOk = true;
       break;
     }
+    if (valueNumerics.length === 0) {
+      // A textual monetary value carrying its OWN label binds to
+      // it (review 6455303629): "Shipping: Free" claimed as
+      // total_amount is a shipping fact whatever statement it sits
+      // in — the first monetary label word (or compound) inside
+      // the value itself governs it, mirroring the numeric path's
+      // own-label guard.
+      if (MONETARY_FIELDS.has(field)) {
+        let ownLabel: string | undefined;
+        for (let i = 0; i < valueTokens.length; i++) {
+          const t = valueTokens[i]!;
+          if (t === "total" && valueTokens[i - 1] === "sub") ownLabel = "subtotal";
+          else if (t === "total" && valueTokens[i - 1] === "line") ownLabel = "line_total";
+          else if (t === "price" && valueTokens[i - 1] === "unit") ownLabel = "unit_price";
+          else if (MONETARY_LABEL_WORDS[t] !== undefined) ownLabel = MONETARY_LABEL_WORDS[t];
+          if (ownLabel !== undefined) break;
+        }
+        if (ownLabel !== undefined && ownLabel !== field) return false;
+      }
+      // Word-only values (names and other pure-word fields) are supported
+      // ONLY as a complete phrase inside ONE statement: the contiguous,
+      // non-negated run must occur within a single statement segment of
+      // a single quote (reviews 6451315989, 6451541283, 6451588642).
+      // Token membership fabricates values from separate facts sharing
+      // a segment ("Blue Mug" from "Seller: Blue Market, Customer: Mug
+      // Club."), and even a contiguous run in the whole-quote token
+      // stream splices across statement delimiters, which tokenization
+      // drops ("red Tote" from "Mug red; Tote blue"; "Blue Customer"
+      // from "Seller: Blue; Customer: Mug"). A name is its phrase,
+      // stated in one statement, or it is not stated.
+      let segmentMatchOk = false;
+      if (wordMatchOk) {
+        for (const ref of supportEvidence) {
+          if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+          // Abbreviation-aware segments (reviews 6451825672,
+          // 6451940161): statementSegments splits at every period,
+          // dividing faithful abbreviated names ("St. James Merch",
+          // "Dr. Jane Smith") mid-phrase; abbreviationMergedSegments
+          // rejoins only across abbreviation periods, never across a
+          // hard delimiter, so "Co Customer" across "Seller: Co;
+          // Customer: Mug" stays a splice, not a name.
+          const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
+          for (const { tokens: segment, labelIndices } of segments) {
+            // Party-label binding is PER-OCCURRENCE (reviews
+            // 6453057363, 6453112323, 6453162865): the occurrence
+            // scan below binds each run to its nearest preceding
+            // party label. An opening-label veto here would wrongly
+            // reject the SECOND party's faithful name in a two-party
+            // statement, so there is deliberately no segment-level
+            // veto.
+            // Same occurrence enumeration within the segment (review
+            // 6452236649): a negated first occurrence does not end
+            // the search inside this statement either. Each
+            // occurrence must ALSO sit under its own party label
+            // (review 6453112323): in "Seller: Blue Market, Customer:
+            // Mug Club." the Mug Club occurrence is governed by the
+            // Customer label, not the statement's opening Seller.
+            let occurrenceOk = false;
+            for (let start = 0; start + valueWords.length <= segment.length; start++) {
+              let run = true;
+              for (let k = 0; k < valueWords.length; k++) {
+                if (segment[start + k] !== valueWords[k]) {
+                  run = false;
+                  break;
+                }
+              }
+              if (!run) continue;
+              if (start > 0 && isNegatedAt(segment, start)) continue;
+              if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
+              if (!conceptOk(field, segment, start, valueWords.length)) continue;
+              // Textual monetary values bind to their governing
+              // label too (review 6455121378): "Free" is a stated
+              // amount, and "Shipping: Free" claimed as total_amount
+              // transfers another field's fact exactly like a
+              // numeric amount would. The segment-local
+              // existence-negation veto applies here as at the
+              // numeric gate (review 6455408875): an explicitly
+              // absent concept ("Subtotal is not yet provided,
+              // amount due: Free") rejects its own field.
+              if (MONETARY_FIELDS.has(field)) {
+                if (statementNegatesField(segment, field)) continue;
+                const labelField =
+                  monetaryLabelForNumeric(segment, start) ??
+                  monetaryLabelAfterNumeric(segment, start);
+                if (labelField !== undefined && labelField !== field) continue;
+              }
+              occurrenceOk = true;
+              break;
+            }
+            if (!occurrenceOk) continue;
+            segmentMatchOk = true;
+            break;
+          }
+          if (segmentMatchOk) break;
+        }
+      }
+      // The single-statement requirement binds NAME-like fields
+      // (review 6454894757): party names and other *_name values
+      // must be stated as one phrase in one statement — that is
+      // what stops cross-statement name splices. Free-text fields
+      // (notes and the like) are faithful transcriptions whose
+      // value legitimately spans a semicolon inside its own quote
+      // ("Gift wrap requested; include a handwritten card"); for
+      // them the quote-level contiguous non-negated run
+      // (wordMatchOk) is the support, exactly as quoted.
+      const nameLikeField =
+        PARTY_FIELDS.has(field) || field.endsWith("_name") || field === "payment_status";
+      // Monetary fields require the segment result too (review
+      // 6455198181): the label guard for textual amounts lives in
+      // the segment loop, so a monetary field may not fall through
+      // on the quote-level run alone.
+      const segmentRequired =
+        nameLikeField || MONETARY_FIELDS.has(field) || CONCEPT_GOVERNED_FIELDS.has(field);
+      if (segmentRequired && !segmentMatchOk) return false;
+      if (!segmentRequired && !wordMatchOk) return false;
+    }
     if (!wordMatchOk) {
-      // Fallback: distinct word tokens must at least appear verbatim
-      // in the quote union and pass the negation-adjacency check on any
-      // individual occurrence. This keeps short values and multi-word
-      // values that span different quotes working.
-      for (const word of [...new Set(valueWords)]) {
-        if (word.length >= 3) {
-          if (!allQuoteTokens.has(word)) return false;
-        } else {
-          const collapsedWord = normalizeForContainmentFallback(word);
-          if (collapsedWord.length === 0) continue;
-          let found = false;
-          for (const ref of evidence) {
-            if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-            if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
-              found = true;
+      // Fallback (R4): the verbatim-phrase attempt above (the complete
+      // word sequence as one contiguous, non-negated run in a single
+      // quote) has failed. Token membership may then support the value
+      // ONLY when every distinct word token co-occurs within ONE
+      // statement segment of ONE quote, each with a non-negated
+      // occurrence in that segment. Independent membership across the
+      // quote union is NOT support: it fabricated "Blue Mug" from
+      // "Seller: Blue Market. Customer: Mug Club.", joining a word from
+      // one statement with a word from an unrelated statement. Values
+      // whose words are spread across segments or quotes fail here.
+      // Short tokens (< 3 chars) keep the boundary-aware containment
+      // check, scoped to the same single segment's text. Word-only
+      // values never reach this fallback (see above); the joint
+      // word+numeric binding below is the guard for mixed values.
+      let segmentOk = false;
+      // Complete-run pre-check (review 6452447017): a faithful
+      // transcription whose complete token sequence — words and
+      // numerics interleaved exactly as written — occurs as one
+      // contiguous run inside ONE merged segment is supported even
+      // when the value itself retains a negative qualifier ("St.
+      // James Mug 3 no print $10 $30"): the per-word negation check
+      // below would reject "print" for following the value's OWN
+      // "no", although the run as a whole is not negated (nothing
+      // negates its start). Claims that OMIT the qualifier still
+      // fail: their shorter sequence's run is a different run, and
+      // the co-occurrence check below still applies to them.
+      for (const ref of supportEvidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        for (const seg of abbreviationMergedSegments(ref.quote)) {
+          const at = findContiguousSubsequence(seg, valueTokens);
+          if (at < 0) continue;
+          if (at > 0 && isNegatedAt(seg, at)) continue;
+          segmentOk = true;
+          break;
+        }
+        if (segmentOk) break;
+      }
+      for (const ref of supportEvidence) {
+        if (segmentOk) break;
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        // Abbreviation-aware segments (review 6452360117): the
+        // fallback must not split "St." from "James" either — a
+        // faithful mixed item line ("St. James Mug 3 red $10 $30",
+        // quantity between description words) has all its words in
+        // ONE merged segment. Merged segments never cross a hard
+        // delimiter, so the cross-statement protection is unchanged.
+        // The segment text for short-token containment is the merged
+        // segment's tokens rejoined.
+        for (const segment of abbreviationMergedSegments(ref.quote)) {
+          const segmentText = segment.join(" ");
+          let allInSegment = true;
+          for (const word of [...new Set(valueWords)]) {
+            if (word.length >= 3) {
+              let wordOk = false;
+              for (let i = 0; i < segment.length; i++) {
+                if (segment[i] !== word) continue;
+                if (i > 0 && isNegatedAt(segment, i)) continue;
+                wordOk = true;
+                break;
+              }
+              if (!wordOk) { allInSegment = false; break; }
+            } else {
+              const collapsedWord = normalizeForContainmentFallback(word);
+              if (collapsedWord.length === 0) continue;
+              if (!labelOccursInText(collapsedWord, normalizeForContainmentFallback(segmentText))) { allInSegment = false; break; }
+            }
+          }
+          if (allInSegment) { segmentOk = true; break; }
+        }
+        if (segmentOk) break;
+      }
+      if (!segmentOk) return false;
+    }
+  }
+
+  // Joint word+numeric binding (including numeric-only): every item
+  // value — whether it carries words, numerics, or both — must be
+  // supported as a complete, single-segment transcription of one
+  // item/fact. Without this, "Mug blue 3 $10 $30" accepted against
+  // "Mug red 3 $10 $30; Tote blue 2 $5 $10", and the numeric-only
+  // "3 $5 $10" accepted against the same quote (quantity from the mug,
+  // prices from the tote — no item line states those figures together).
+  if (valueNumerics.length > 0) {
+    let jointOk = false;
+    // Faithful contiguous transcription (non-item fields only): the
+    // value's complete token sequence occurs verbatim as one
+    // contiguous, non-negated run inside ONE abbreviation-merged
+    // statement segment. Segmentation splits on ". " and breaks
+    // address abbreviations such as "St." in "12 St. James Street";
+    // the merged segments rejoin exactly those abbreviation periods,
+    // so the faithful address still matches — but the run may never
+    // cross a hard delimiter (review 6452097696): the whole-quote
+    // token stream drops semicolons/newlines, which let
+    // "12 Main Street 99" borrow the 99 from "99 items ordered"
+    // across a "; ". The `items` binding below is deliberately
+    // unchanged: item claims get no exception in any case.
+    // Monetary binding for mixed values (review 6455813271): the
+    // complete-value run itself must sit under the claimed field's
+    // label — the numeric gate's independent occurrence retry may
+    // not certify a run from a different statement ("Estimated
+    // $60.00" occurs only under Subtotal; the equal total amount
+    // elsewhere never says "Estimated").
+    const monetaryRunOk = (seg: string[], runStart: number): boolean => {
+      if (!MONETARY_FIELDS.has(field)) return true;
+      if (statementNegatesField(seg, field)) return false;
+      let lastNumeric = -1;
+      for (let k = 0; k < valueTokens.length; k++) {
+        if (NUMERIC_TOKEN_RE.test(valueTokens[k]!)) lastNumeric = runStart + k;
+      }
+      if (lastNumeric < 0) return true;
+      // A separated minus binds the run's amount too (review
+      // 6455970015).
+      {
+        let firstNumeric = -1;
+        for (let k = 0; k < valueTokens.length; k++) {
+          if (NUMERIC_TOKEN_RE.test(valueTokens[k]!)) {
+            firstNumeric = runStart + k;
+            break;
+          }
+        }
+        const valueFirstNumericIdx = firstNumeric - runStart;
+        const signRetained =
+          valueTokens[valueFirstNumericIdx]!.startsWith("-") ||
+          valueTokens[valueFirstNumericIdx]!.startsWith("$-") ||
+          (valueFirstNumericIdx > 0 &&
+            valueTokens[valueFirstNumericIdx - 1] === "-");
+        if (firstNumeric > 0 && seg[firstNumeric - 1] === "-" && !signRetained) {
+          return false;
+        }
+      }
+      const labelField =
+        monetaryLabelForNumeric(seg, lastNumeric) ??
+        monetaryLabelAfterNumeric(seg, lastNumeric);
+      return labelField === undefined || labelField === field;
+    };
+    if (field !== "items") {
+      for (const ref of supportEvidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        for (const { tokens: seg, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
+          const verbatimAt = findContiguousSubsequence(seg, valueTokens);
+          if (
+            verbatimAt >= 0 &&
+            !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
+            partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length) &&
+            conceptOk(field, seg, verbatimAt, valueTokens.length) &&
+            monetaryRunOk(seg, verbatimAt)
+          ) {
+            jointOk = true;
+            break;
+          }
+        }
+        if (jointOk) break;
+      }
+    }
+    for (const ref of supportEvidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      // Abbreviation-aware segments (review 6452302453): a faithful
+      // item line containing "St." is one item line; merged segments
+      // rejoin only abbreviation periods, never hard delimiters, so
+      // cross-item splices stay rejected.
+      for (const { tokens: segment, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
+        // The value's COMPLETE token sequence — words and numerics
+        // interleaved exactly as written — must occur as one contiguous,
+        // non-negated run inside this single segment: the complete
+        // transcription of one item/fact (review 6451437323). Matching
+        // the words and the numeric subsequence independently within
+        // the segment still transferred another item's numerics to the
+        // matched words: "Mug red 2 $5 $10" passed against "Mug red 3
+        // $10 $30, Tote blue 2 $5 $10" (the mug's words, the tote's
+        // numbers). Bag membership was removed for the same reason in
+        // review 6451382743 ("Mug blue 3 $10 $30"; "Blue Mug 3"). A
+        // value whose parts are merely co-present in a segment is not
+        // stated by that segment.
+        for (let start = 0; start + valueTokens.length <= segment.length; start++) {
+          if (segment[start] !== valueTokens[0]) continue;
+          let run = true;
+          for (let k = 1; k < valueTokens.length; k++) {
+            if (segment[start + k] !== valueTokens[k]) {
+              run = false;
               break;
             }
           }
-          if (!found) return false;
+          if (!run) continue;
+          if (start > 0 && isNegatedAt(segment, start)) continue;
+          if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
+          if (!conceptOk(field, segment, start, valueTokens.length)) continue;
+          if (!monetaryRunOk(segment, start)) continue;
+          jointOk = true;
+          break;
         }
+        if (jointOk) break;
       }
-      // Negation-adjacency: for each word token that matches in a quote,
-      // check the immediately preceding token is not a negator.
-      for (const word of [...new Set(valueWords)]) {
-        if (word.length < 3) continue;
-        let safeMatch = false;
-        for (const qt of quoteTokenSeqs) {
-          for (let i = 0; i < qt.length; i++) {
-            if (qt[i] !== word) continue;
-            if (i > 0 && NEGATORS.has(qt[i - 1]!)) continue;
-            safeMatch = true;
-            break;
-          }
-          if (safeMatch) break;
-        }
-        if (!safeMatch) return false;
-      }
+      if (jointOk) break;
     }
+    if (!jointOk) return false;
+  }
+
+  // Word-only items values: the same one-item binding (review
+  // 6451541283). A word-only `items` value ("red Tote") carries no
+  // numerics, so the joint gate above does not run, and the word branch
+  // matches against the whole normalized quote — splicing the variant
+  // of one item line onto the description of another ("Mug red; Tote
+  // blue"). A word-only items value is supported only as one
+  // contiguous, non-negated run of its complete token sequence inside
+  // a single statement segment.
+  if (field === "items" && valueNumerics.length === 0 && valueWords.length > 0) {
+    let runOk = false;
+    for (const ref of supportEvidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      for (const segment of abbreviationMergedSegments(ref.quote)) {
+        for (let start = 0; start + valueTokens.length <= segment.length; start++) {
+          if (segment[start] !== valueTokens[0]) continue;
+          let run = true;
+          for (let k = 1; k < valueTokens.length; k++) {
+            if (segment[start + k] !== valueTokens[k]) {
+              run = false;
+              break;
+            }
+          }
+          if (!run) continue;
+          if (start > 0 && isNegatedAt(segment, start)) continue;
+          runOk = true;
+          break;
+        }
+        if (runOk) break;
+      }
+      if (runOk) break;
+    }
+    if (!runOk) return false;
   }
 
   // Numeric tokens: every numeric from the value must appear verbatim in
@@ -728,55 +1792,183 @@ function claimValueSupportedByEvidence(
   // AND the sequence of the full normalized numeric tokens must be a
   // subsequence of their order in at least one quote. Additionally, when
   // the claimed field is a monetary field, the matched numeric must not
-  // be immediately preceded by a label word for a *different* monetary
-  // field.
+  // be governed by a label word for a *different* monetary concept
+  // (see monetaryLabelForNumeric).
   if (valueNumerics.length > 0) {
+    // The value's OWN label binds first (review 6452651286): when the
+    // claimed value itself carries a monetary label ("Subtotal (US
+    // dollars): $60.00" claimed as total_amount), that label governs
+    // the value — the quote-side occurrence search may not wander to
+    // a different, equal amount under the claimed field's label and
+    // certify the value from an occurrence that does not state it.
+    if (MONETARY_FIELDS.has(field)) {
+      let lastNumericIdx = -1;
+      for (let i = 0; i < valueTokens.length; i++) {
+        if (numericRE.test(valueTokens[i]!)) lastNumericIdx = i;
+      }
+      if (lastNumericIdx >= 0) {
+        const ownLabel =
+          monetaryLabelForNumeric(valueTokens, lastNumericIdx) ??
+          monetaryLabelAfterNumeric(valueTokens, lastNumericIdx);
+        if (ownLabel !== undefined && ownLabel !== field) return false;
+      }
+    }
     const distinctNumerics = [...new Set(valueNumerics)];
     for (const num of distinctNumerics) {
       if (!allQuoteTokens.has(num)) return false;
     }
 
-    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[] }[] = [];
-    for (const qt of quoteTokenSeqs) {
-      const qn: string[] = [];
-      for (const t of qt) {
-        if (numericRE.test(t)) qn.push(t);
-      }
-      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt });
-    }
-    let subseqOk = false;
-    for (const qn of quoteNumericSeqs) {
-      let qi = 0;
-      let matched = 0;
-      for (const n of valueNumerics) {
-        while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
-        if (qi >= qn.tokens.length) break;
-        matched++;
-        qi++;
-      }
-      if (matched === valueNumerics.length) {
-        // Field-label check: if the claimed field is a monetary field,
-        // the numeric in the quote must not be labeled as a different
-        // monetary field.
-        if (MONETARY_FIELDS.has(field)) {
-          const lastNumeric = valueNumerics[valueNumerics.length - 1]!;
-          const matchedIndex = qn.fullSeq.indexOf(lastNumeric);
-          if (matchedIndex > 0) {
-            const precedingWord = qn.fullSeq[matchedIndex - 1];
-            if (precedingWord !== undefined) {
-              const labelField = MONETARY_LABEL_WORDS[precedingWord];
-              if (labelField !== undefined && labelField !== field) continue;
-            }
+    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[]; fullIndices: number[] }[] = [];
+    const quoteTextsForSeqs: string[] = [];
+    {
+      let seqIdx = 0;
+      for (const ref of supportEvidence) {
+        if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        const qt = quoteTokenSeqs[seqIdx++]!;
+        const qn: string[] = [];
+        const indices: number[] = [];
+        for (let i = 0; i < qt.length; i++) {
+          if (numericRE.test(qt[i]!)) {
+            qn.push(qt[i]!);
+            indices.push(i);
           }
         }
-        subseqOk = true;
-        break;
+        quoteNumericSeqs.push({ tokens: qn, fullSeq: qt, fullIndices: indices });
+        quoteTextsForSeqs.push(ref.quote);
       }
+    }
+    // Mixed values (words + numerics) are certified by the JOINT
+    // occurrence alone (review 6455813271): the complete run
+    // contains every numeric verbatim, in place, under its own
+    // label — the independent subsequence search may not re-certify
+    // the numerics from a different occurrence.
+    let subseqOk = valueWords.length > 0;
+    for (let qnIdx = 0; qnIdx < quoteNumericSeqs.length && !subseqOk; qnIdx++) {
+      const qn = quoteNumericSeqs[qnIdx]!;
+      // Try successive starting positions (review 6452182390): a
+      // greedy first-occurrence match governed by ANOTHER field's
+      // label must not end the search — a later occurrence of the
+      // same amount may be governed by the claimed field ("Subtotal:
+      // $60.00; Total: $60.00" states the total as well). On a label
+      // failure the scan retries from just after the failed attempt's
+      // first matched token; the label check always binds to the
+      // occurrence the successful attempt actually used.
+      for (let startQi = 0; startQi < qn.tokens.length && !subseqOk; startQi++) {
+        let qi = startQi;
+        let matchedCount = 0;
+        let firstQi = -1;
+        let lastMatchedFullIndex = -1;
+        for (const n of valueNumerics) {
+          while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
+          if (qi >= qn.tokens.length) break;
+          if (firstQi < 0) firstQi = qi;
+          lastMatchedFullIndex = qn.fullIndices[qi]!;
+          qi++;
+          matchedCount++;
+        }
+        // The subsequence match must be COMPLETE: every numeric in the
+        // value matched, in order. A partial match — some numerics matched
+        // before the scan ran off the end — is not support: it would accept
+        // a value whose numerics merely exist in the quote in a different
+        // order (e.g. "Mug $30 $10 3" against "Mug 3 $10 $30"), letting
+        // quantity, unit price, and line total be exchanged.
+        if (matchedCount === valueNumerics.length && matchedCount > 0) {
+          // Field-label check: if the claimed field is a monetary field,
+          // the numeric actually matched in the quote must not be governed
+          // by a label for a different monetary concept. The label is
+          // resolved across ordinary modifiers ("amount", "due"), so
+          // "Subtotal amount: $60.00" does not support total_amount while
+          // "Total amount: $60.00" and "Shipping amount: $12.00" support
+          // their own fields.
+          if (MONETARY_FIELDS.has(field) && lastMatchedFullIndex >= 0) {
+            // An explicitly ABSENT concept rejects its own field
+            // outright (review 6454593946), whatever label (or
+            // lack of one) governs the amount — scoped to the
+            // STATEMENT containing the matched occurrence (review
+            // 6454693415): an earlier statement's absent subtotal
+            // must not veto a later statement's stated one
+            // ("Subtotal is not provided; Corrected subtotal:
+            // $60.00").
+            // Both the negation veto and the label resolution are
+            // scoped to the matched occurrence's own STATEMENT
+            // (reviews 6454693415, 6454968161): the whole-quote
+            // token stream drops statement boundaries, so a label
+            // from an unrelated preceding statement ("Shipping is
+            // not charged; $60.00 (total)") must not govern this
+            // amount.
+            const quoteText = quoteTextsForSeqs[qnIdx] ?? "";
+            let segStart = 0;
+            let containing: string[] = qn.fullSeq;
+            for (const seg of abbreviationMergedSegments(quoteText)) {
+              if (lastMatchedFullIndex < segStart + seg.length) {
+                containing = seg;
+                break;
+              }
+              segStart += seg.length;
+            }
+            const localIdx = lastMatchedFullIndex - segStart;
+            if (statementNegatesField(containing, field)) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
+            }
+            const labelField =
+              monetaryLabelForNumeric(containing, localIdx) ??
+              monetaryLabelAfterNumeric(containing, localIdx);
+            if (labelField !== undefined && labelField !== field) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
+            }
+            // A separated minus binds its amount (review
+            // 6455970015): "Total: - $60.00" states a NEGATIVE
+            // amount — an unsigned value may not certify from an
+            // occurrence immediately preceded by a "-" token.
+            {
+              const firstValueNumeric = valueNumerics[0]!;
+              const firstFullIdx = qn.fullIndices[firstQi]!;
+              // A sign RETAINED in the value's own tokens ("-"
+              // as its own token before the first numeric, or
+              // attached) is a faithful signed transcription
+              // (review 6456325470); only an OMITTED sign rejects.
+              const firstNumericValueIdx = valueTokens.findIndex((t) =>
+                NUMERIC_TOKEN_RE.test(t),
+              );
+              const signRetained =
+                firstValueNumeric.startsWith("-") ||
+                firstValueNumeric.startsWith("$-") ||
+                (firstNumericValueIdx > 0 &&
+                  valueTokens[firstNumericValueIdx - 1] === "-");
+              if (!signRetained && qn.fullSeq[firstFullIdx - 1] === "-") {
+                startQi = firstQi; // for-loop increment moves past it
+                continue;
+              }
+            }
+          }
+          subseqOk = true;
+        }
+      }
+      if (subseqOk) break;
     }
     if (!subseqOk) return false;
   }
 
   return valueTokens.length > 0;
+}
+
+/** True when `needle` occurs contiguously in `haystack` at at least
+ *  one position whose run is NOT negated (review 6452236649). The
+ *  first occurrence may be the negated one ("Payment status: Not
+ *  paid; Payment status: paid") — later occurrences must be searched
+ *  before the value is rejected; rejection stands only when every
+ *  occurrence is negated. */
+function hasNonNegatedOccurrence(haystack: string[], needle: string[]): boolean {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j !== needle.length) continue;
+    if (i > 0 && isNegatedAt(haystack, i)) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Returns the start index of `needle` as a contiguous subsequence of

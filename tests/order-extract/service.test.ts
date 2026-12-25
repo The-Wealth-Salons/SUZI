@@ -678,6 +678,1836 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
     expect(adapter.calls).toBe(1);
   });
+
+  it("rejects an items value whose numerics appear in the quote in reversed order", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $30 $10 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a partial numeric subsequence match followed by an out-of-order numeric", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $10 $30 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts an items value whose numerics match the quote completely and in order", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug 3 $10 $30", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a paid claim whose quote negates it across an intervening word (not yet paid)", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a payment_status value that faithfully quotes the negation (not yet paid)", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "not yet paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a shipping_amount supported only by a tax label (tax is not shipping)", async () => {
+    const input = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Tax: $12.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$12.00", { evidence: [ref("Tax: $12.00")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  const notTotal: [string, string][] = [
+    ["discount", "Discount: $5.00"],
+    ["deposit", "Deposit: $5.00"],
+    ["balance", "Balance: $5.00"],
+    ["adjustment", "Adjustment: $5.00"],
+    ["credit", "Credit: $5.00"],
+  ];
+  it.each(notTotal)("rejects a total_amount supported only by a %s label", async (_name, quote) => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: quote }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$5.00", { evidence: [ref(quote)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a total_amount supported only by a subtotal label across a modifier (Subtotal amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Subtotal amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a shipping_amount under its own label across a modifier (Shipping amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Shipping amount: $12.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$12.00", { evidence: [ref("Shipping amount: $12.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a total_amount under its own label across a modifier (Total amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Total amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Total amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a subtotal under its own label across a modifier (Subtotal amount)", async () => {
+    const input = orderInput({
+      requested_fields: ["subtotal"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref("Subtotal amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects an items variant fabricated across separate item lines (blue mug)", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug blue 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a delivery_address faithfully transcribed with an abbreviation (12 St. James Street)", async () => {
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "12 St. James Street" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 St. James Street", { evidence: [ref("12 St. James Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a word-only seller_name fabricated across unrelated statements (Blue Mug)", async () => {
+    const text = "Seller: Blue Market. Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts the faithful word-only seller_name in a single statement (Blue Market)", async () => {
+    const text = "Seller: Blue Market. Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a word-only seller_name fabricated within one comma-joined segment (Blue Mug, review 6451315989)", async () => {
+    // A comma does not split statement segments, so segment-scoped token
+    // membership still joined the seller's "Blue" with the customer's
+    // "Mug". Word-only values are phrase-only: no complete phrase, no
+    // support.
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts the faithful word-only seller_name in the comma-joined form (Blue Market, review 6451315989)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a mixed items value whose words are a bag across one comma-joined segment (Mug blue, review 6451382743)", async () => {
+    // Words and numerics were independently present in one segment:
+    // "blue" belongs to the tote, not the mug. Support must come from
+    // the same item — a contiguous word run with its numerics, or the
+    // complete verbatim sequence — never from a bag of parts.
+    const text = "Mug red 3 $10 $30, Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug blue 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a mixed seller_name joining separate parties in one comma-joined segment (Blue Mug 3, review 6451382743)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club 3.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Mug 3", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects an items value borrowing another item's numerics within one segment (numeric transfer, review 6451437323)", async () => {
+    // The words match the mug; every numeric matches the tote. Support
+    // requires the complete transcription of ONE item — words and
+    // numerics interleaved as written, contiguous in one segment.
+    const text = "Mug red 3 $10 $30, Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug red 2 $5 $10", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a word-only items value spliced across item lines (red Tote, review 6451541283)", async () => {
+    // The variant of one line joined to the description of another:
+    // neither item states "red Tote". Word-only items values must occur
+    // as one complete run inside a single item line.
+    for (const text of ["Mug red; Tote blue", "Mug red\nTote blue"]) {
+      const input = orderInput({
+        requested_fields: ["items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "items", "red Tote", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
+  it("accepts a faithful word-only items description from one line (review 6451541283)", async () => {
+    const text = "Mug red; Tote blue";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Tote blue", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a word-only seller_name spliced across statement delimiters (red Tote / Blue Customer, review 6451588642)", async () => {
+    // The whole-quote token stream drops delimiters, so "red Tote" is
+    // contiguous across "Mug red; Tote blue" and "Blue Customer" across
+    // "Seller: Blue; Customer: Mug". Word-only values must form their
+    // phrase inside ONE statement segment.
+    for (const [field, text, value] of [
+      ["seller_name", "Mug red; Tote blue", "red Tote"],
+      ["customer_name", "Mug red; Tote blue", "red Tote"],
+      ["seller_name", "Seller: Blue; Customer: Mug", "Blue Customer"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
+  it("accepts faithfully transcribed abbreviated word-only names (review 6451825672)", async () => {
+    // statementSegments splits at the abbreviation period; the phrase
+    // is one name in one statement and must stay supported.
+    for (const [field, value] of [
+      ["seller_name", "St. James Merch"],
+      ["customer_name", "Dr. Jane Smith"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text: value }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(value)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("rejects a total claimed from a spaced or hyphenated subtotal label (review 6452302453)", async () => {
+    for (const text of ["Sub total: $60.00", "Sub-total: $60.00"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("accepts a faithful item line containing an abbreviation (review 6452302453)", async () => {
+    const text = "St. James Mug red 3 $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug red 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a faithful item line with an abbreviation and the quantity between description words (review 6452360117)", async () => {
+    const text = "St. James Mug 3 red $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug 3 red $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects an affirmative payment status negated through completion qualifiers (review 6453002828)", async () => {
+    for (const text of [
+      "Payment status: not completely paid",
+      "Payment status: not entirely paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects an affirmative payment status negated through ordinary modifiers (review 6452974200)", async () => {
+    for (const text of [
+      "Payment status: not currently paid",
+      "Payment status: not actually paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects an affirmative payment status under can't/won't contractions (review 6452729735)", async () => {
+    for (const text of [
+      "Payment status: can't be paid",
+      "Payment status: won't be paid",
+      "Payment status: don't consider it paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // A bare modal "can" is not a negator: the affirmative
+    // transcription still passes.
+    const okText = "Payment status: can be paid online";
+    const okInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+    });
+    const okOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "can be paid online", { evidence: [ref(okText)] })],
+      unknown_fields: [],
+    });
+    const ok = await run(okInput, okOutput);
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("rejects an affirmative payment status read through ordinary negation (review 6452651286)", async () => {
+    for (const text of [
+      "Payment status: not fully paid",
+      "Payment status: hasn't been paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithful negative transcription itself still passes.
+    const negText = "Payment status: not fully paid";
+    const negInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: negText }])],
+    });
+    const negOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "not fully paid", { evidence: [ref(negText)] })],
+      unknown_fields: [],
+    });
+    const neg = await run(negInput, negOutput);
+    expect(neg.result.status).toBe("ok");
+  });
+
+  it("scopes existence negation to the matched amount's own statement (review 6454693415)", async () => {
+    for (const text of [
+      "Subtotal is not provided; Corrected subtotal: $60.00",
+      "Subtotal is not provided. Corrected subtotal: $60.00",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("rejects a claim for a concept the statement explicitly negates (review 6454593946)", async () => {
+    for (const text of [
+      "Subtotal is not yet provided, amount due: $60.00",
+      "Subtotal is not currently available, amount due: $60.00",
+    ]) {
+      const badSub = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(code(badSub.result)).toBe("CLAIM_INTEGRITY_INVALID");
+      const okTotal = await run(
+        orderInput({
+          requested_fields: ["total_amount"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(okTotal.result.status).toBe("ok");
+    }
+  });
+
+  it("preserves existence negation across intervening modifiers (review 6454534450)", async () => {
+    for (const text of [
+      "Subtotal is not yet provided, amount due: $60.00 (total)",
+      "Subtotal is not currently available, amount due: $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+      const badSub = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(code(badSub.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps a label whose qualifier (not its existence) is negated (review 6454467799)", async () => {
+    const text = "Subtotal is not final: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("does not let a negated earlier label override the amount's own postfix label (review 6454408973)", async () => {
+    const text =
+      "Subtotal is not provided on this order form because items were bundled, amount due: $60.00 (total)";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("keeps a governing prefix label through a long annotation (review 6454354592)", async () => {
+    const text = "Subtotal, as shown on the order form for this customer: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const ok = await run(
+      orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("resolves a long postfix annotation through its actual extent (review 6454307668)", async () => {
+    const text = "$60.00 (United States of America dollars, as shown on the order form, subtotal)";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const ok = await run(
+      orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("resolves long currency qualifier sequences structurally (review 6454229717)", async () => {
+    const text = "$60.00 (United States of America dollars subtotal)";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const ok = await run(
+      orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("resolves multi-word currency qualifiers before binding a postfix label (review 6454162978)", async () => {
+    for (const text of ["$60.00 (United States dollars subtotal)", "$60.00 (South African rand subtotal)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      const ok = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(ok.result.status).toBe("ok");
+    }
+  });
+
+  it("resolves spelled-out currency annotations before binding a postfix label (review 6454088970)", async () => {
+    for (const text of ["$60.00 (US dollars subtotal)", "$60.00 (New Taiwan dollars subtotal)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      // The faithful subtotal claim against the same text passes.
+      const ok = await run(
+        orderInput({
+          requested_fields: ["subtotal"],
+          evidence: [source("ev1", [{ block_id: "b1", text }])],
+        }),
+        orderOutput({
+          claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(text)] })],
+          unknown_fields: [],
+        }),
+      );
+      expect(ok.result.status).toBe("ok");
+    }
+  });
+
+  it("binds postfix compound labels (line total, unit price, sub total) at index 0 (review 6454008640)", async () => {
+    for (const text of ["$60.00 (line total)", "$60.00 (unit price)", "$60.00 (sub total)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The genuine postfix total still passes.
+    const okText = "$60.00 (total)";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("binds postfix labels even when the amount is the first token (review 6453929800)", async () => {
+    for (const text of ["$60.00 (subtotal)", "$60.00 (line total)"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("binds postfix and parenthetical monetary labels to their amounts (review 6453877854)", async () => {
+    for (const text of ["$60.00 (subtotal)", "Amount: $60.00 subtotal"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00")] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects unit-price and line-total amounts claimed as the order total (review 6453819008)", async () => {
+    for (const text of ["Unit price: $60.00", "Line total: $60.00"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00")] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // A genuinely stated order total still passes, even quoted short.
+    const okText = "Total: $60.00";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("does not certify a contact that is only a substring of a different contact (review 6453770288)", async () => {
+    const text = "Contact: joann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("scopes the governing label to the matched amount's own statement (review 6454968161)", async () => {
+    for (const text of [
+      "Shipping is not charged; $60.00 (total)",
+      "Shipping is not charged. $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("supports a faithful free-text value spanning a semicolon in its own quote (review 6454894757)", async () => {
+    const text = "Notes: Gift wrap requested; include a handwritten card";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [
+        claim("c1", "notes", "Gift wrap requested; include a handwritten card", {
+          evidence: [ref(text)],
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("binds structured fields to the label governing their occurrence (review 6457437179)", async () => {
+    const text = "Payment method: Cash, Fulfillment method: Pickup";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["fulfillment_method"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "fulfillment_method", "Pickup", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+    const ok2 = await run(
+      orderInput({
+        requested_fields: ["payment_method"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "payment_method", "Cash", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok2.result.status).toBe("ok");
+  });
+
+  it("enforces the concept check for word-only structured fields (review 6457221527)", async () => {
+    const cases: { text: string; field: string; value: string }[] = [
+      { text: "Fulfillment method: Pickup", field: "payment_method", value: "Pickup" },
+      { text: "Seller address: Main Street", field: "delivery_address", value: "Main Street" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Payment method: Cash";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["payment_method"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "payment_method", "Cash", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("binds structured fields to their source labels (review 6457056862)", async () => {
+    const cases: { text: string; field: string; value: string }[] = [
+      { text: "Delivery address: 12 Main Street, Seller address: 99 Other Street", field: "delivery_address", value: "12 Main Street, Seller address: 99 Other Street" },
+      { text: "Seller address: 12 Main Street", field: "delivery_address", value: "12 Main Street" },
+      { text: "Delivery date: March 3, 2027", field: "order_date", value: "March 3, 2027" },
+      { text: "Payment method: Cash", field: "fulfillment_method", value: "Cash" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithfully labeled controls pass.
+    const okText = "Delivery address: 12 Main Street, Seller address: 99 Other Street";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["delivery_address"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "delivery_address", "12 Main Street", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("reads accounting parentheses as a negative sign (review 6456936419)", async () => {
+    const text = "Total: ($60.00)";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const unsigned = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, unsigned);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "total_amount", "($60.00)", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("does not read dash punctuation as a negative sign (review 6456809448)", async () => {
+    const text = "Total: \u2014 $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("preserves Unicode minus signs in monetary values (review 6456534840)", async () => {
+    const text = "Total: \u2212 $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "total_amount", "- $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("keeps faithfully transcribed separated negative amounts (review 6456325470)", async () => {
+    const text = "Total: - $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const value of ["- $60.00", "Total: - $60.00"]) {
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("binds a separated minus to its amount (review 6455970015)", async () => {
+    const text = "Total: - $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const quote of ["$60.00", text]) {
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("binds a mixed value's numerics to the complete run's own occurrence (review 6455813271)", async () => {
+    const text = "Subtotal: Estimated $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "Estimated $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful total claim still passes.
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("does not let a compound label's head token negate a different field (review 6455693022)", async () => {
+    const text = "Sub total is not provided, amount due: $60.00 (total)";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("applies one existence-negation test in label resolution and the absent-field veto (review 6455589774)", async () => {
+    for (const text of [
+      "Subtotal isn't provided, amount due: $60.00 (total)",
+      "Sub total is not provided, amount due: $60.00 (total)",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+    const textual = "Subtotal isn't provided, amount due: Free";
+    const badTextual = await run(
+      orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text: textual }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "subtotal", "Free", { evidence: [ref(textual)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(badTextual.result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("recognizes compound and contracted existence negation (review 6455502292)", async () => {
+    for (const text of [
+      "Sub total is not provided, amount due: Free",
+      "Subtotal isn't provided, amount due: Free",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["subtotal"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "subtotal", "Free", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("applies the absent-field veto to textual monetary values (review 6455408875)", async () => {
+    const text = "Subtotal is not yet provided, amount due: Free";
+    const input = orderInput({
+      requested_fields: ["subtotal"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "subtotal", "Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("binds a textual monetary value's own embedded label (review 6455303629)", async () => {
+    const text = "Shipping: Free";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "Shipping: Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("requires the segment label result for textual monetary values (review 6455198181)", async () => {
+    const cross = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal: waived" }])],
+    });
+    const bad = await run(
+      cross,
+      orderOutput({
+        claims: [claim("c1", "shipping_amount", "waived", { evidence: [ref("Subtotal: waived")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const own = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Shipping: Free" }])],
+    });
+    const good = await run(
+      own,
+      orderOutput({
+        claims: [claim("c1", "shipping_amount", "Free", { evidence: [ref("Shipping: Free")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("binds textual monetary values to their governing label (review 6455121378)", async () => {
+    for (const text of ["Shipping: Free", "Subtotal: Free"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "Free", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Total: Free";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "total_amount", "Free", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("rejects a contact occurrence the source negates (review 6455044479)", async () => {
+    for (const [text, value] of [
+      ["Customer contact: not ann@example.com", "ann@example.com"],
+      ["Customer contact: not 555-0100", "555-0100"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: ["customer_contact"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "customer_contact", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("binds a contact claim to its own party's labeled contact (review 6454767662)", async () => {
+    const text = "Seller contact: seller@example.com; Customer contact: buyer@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const swapped = orderOutput({
+      claims: [claim("c1", "customer_contact", "seller@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, swapped);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "customer_contact", "buyer@example.com", { evidence: [ref("buyer@example.com")] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("keeps contact punctuation faithful (review 6453707597)", async () => {
+    const text = "Contact: maria@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const altered = orderOutput({
+      claims: [claim("c1", "customer_contact", "maria.example@com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, altered);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "customer_contact", "maria@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("recognizes 'Customer name:' / 'Buyer name:' form labels (review 6453658208)", async () => {
+    for (const text of ["Customer name: Marisol Vega", "Buyer name: Marisol Vega"]) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", "Marisol Vega", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Seller name: Marisol Vega";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Marisol Vega", { evidence: [ref(okText)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("requires the complete value inside the quote itself, not only its block statement (review 6453576092)", async () => {
+    const cases: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Mug red 3 $10 $30", field: "items", value: "Mug red 3 $10 $30", quote: "Mug" },
+      { text: "Customer: Jane Smith", field: "customer_name", value: "Jane Smith", quote: "Jane" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects label-only quotes and keeps labels across abbreviation periods (review 6453513581)", async () => {
+    const labelOnly: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Seller: Blue Market", field: "seller_name", value: "Blue Market", quote: "Seller:" },
+      { text: "Total: $60.00", field: "total_amount", value: "$60.00", quote: "Total:" },
+      { text: "Customer: Dr. Jane Smith", field: "seller_name", value: "Jane Smith", quote: "Jane Smith" },
+    ];
+    for (const c of labelOnly) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithful customer claim across the abbreviation passes.
+    const okText = "Customer: Dr. Jane Smith";
+    const ok = await run(
+      orderInput({
+        requested_fields: ["customer_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Dr. Jane Smith", { evidence: [ref("Dr. Jane Smith")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("resolves governing context from the source block, not the shortened quote (review 6453452180)", async () => {
+    const cases: { text: string; field: string; value: string; quote: string }[] = [
+      { text: "Seller: Blue Market; Customer: Mug Club", field: "seller_name", value: "Mug Club", quote: "Mug Club" },
+      { text: "Subtotal: $60.00", field: "total_amount", value: "$60.00", quote: "$60.00" },
+      { text: "Payment status: Not paid", field: "payment_status", value: "paid", quote: "paid" },
+    ];
+    for (const c of cases) {
+      const input = orderInput({
+        requested_fields: [c.field],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", c.field, c.value, { evidence: [ref(c.quote)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("recognizes full-width colon party labels (review 6453380730)", async () => {
+    const text = "Seller： Blue Market, Customer： Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("keeps party-label positions aligned across decimal content before the labels (review 6453327707)", async () => {
+    const text = "Order 1.0; Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("treats party words inside a name as name text, not labels (review 6453280670)", async () => {
+    const t1 = "Seller: Customer First Merch.";
+    const good1 = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: t1 }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Customer First Merch", { evidence: [ref(t1)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good1.result.status).toBe("ok");
+    const t2 = "Customer: Vendor Studio.";
+    const good2 = await run(
+      orderInput({
+        requested_fields: ["customer_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Vendor Studio", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good2.result.status).toBe("ok");
+  });
+
+  it("rejects a claimed name that spans two parties across a label (review 6453217761)", async () => {
+    const text = "Seller: Blue Market, Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [
+        claim("c1", "seller_name", "Blue Market, Customer: Mug Club", { evidence: [ref(text)] }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("binds each name occurrence to its governing party label on all paths (review 6453112323)", async () => {
+    // Numeric-bearing name under the other party's label.
+    const t1 = "Customer: Studio 54";
+    const in1 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t1 }])],
+    });
+    const bad1 = await run(
+      in1,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Studio 54", { evidence: [ref(t1)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad1.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const good1 = await run(
+      orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text: "Seller: Studio 54" }])],
+      }),
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Studio 54", { evidence: [ref("Seller: Studio 54")] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(good1.result.status).toBe("ok");
+    // Two labeled parties in ONE statement: the second name belongs
+    // to the second label.
+    const t2 = "Seller: Blue Market, Customer: Mug Club.";
+    const in2 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+    });
+    const bad2 = await run(
+      in2,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(code(bad2.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful SECOND-party claims pass in both orders (review
+    // 6453162865).
+    const in2c = orderInput({
+      requested_fields: ["customer_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t2 }])],
+    });
+    const goodCustomer = await run(
+      in2c,
+      orderOutput({
+        claims: [claim("c1", "customer_name", "Mug Club", { evidence: [ref(t2)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(goodCustomer.result.status).toBe("ok");
+    const t3 = "Customer: Mug Club, Seller: Blue Market.";
+    const in3 = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text: t3 }])],
+    });
+    const goodSeller = await run(
+      in3,
+      orderOutput({
+        claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(t3)] })],
+        unknown_fields: [],
+      }),
+    );
+    expect(goodSeller.result.status).toBe("ok");
+  });
+
+  it("binds party names to their labeled statements (review 6453057363)", async () => {
+    const text = "Seller: Blue Market. Customer: Mug Club.";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const swapped = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const bad = await run(input, swapped);
+    expect(code(bad.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    const faithful = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const good = await run(input, faithful);
+    expect(good.result.status).toBe("ok");
+  });
+
+  it("rejects an affirmative payment status negated as 'not quite paid' (review 6453057363)", async () => {
+    const text = "Payment status: not quite paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    // The faithful qualified transcription still passes.
+    const negOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "not quite paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const neg = await run(input, negOutput);
+    expect(neg.result.status).toBe("ok");
+  });
+
+  it("validates a total across intervening wording without throwing (review 6452920905)", async () => {
+    const text = "Total estimated amount: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("keeps the governing monetary label across ordinary intervening wording (review 6452863656)", async () => {
+    for (const text of ["Subtotal estimate: $60.00", "Subtotal estimated amount: $60.00"]) {
+      const input = orderInput({
+        requested_fields: ["total_amount"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The subtotal claim against the same wording still passes.
+    const okText = "Subtotal estimate: $60.00";
+    const okInput = orderInput({
+      requested_fields: ["subtotal"],
+      evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+    });
+    const okOutput = orderOutput({
+      claims: [claim("c1", "subtotal", "$60.00", { evidence: [ref(okText)] })],
+      unknown_fields: [],
+    });
+    const ok = await run(okInput, okOutput);
+    expect(ok.result.status).toBe("ok");
+  });
+
+  it("rejects a monetary value whose own label names a different field (review 6452651286)", async () => {
+    const text = "Subtotal (US dollars): $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "Subtotal (US dollars): $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("keeps the governing monetary label across a currency annotation (review 6452497054)", async () => {
+    for (const [field, value, text] of [
+      ["total_amount", "$60.00", "Subtotal (USD): $60.00"],
+      ["total_amount", "$6.50", "Shipping (USD): $6.50"],
+      ["total_amount", "$60.00", "Subtotal (MXN): $60.00"],
+      ["total_amount", "$60.00", "Subtotal (INR): $60.00"],
+      ["total_amount", "$60.00", "Subtotal (US dollars): $60.00"],
+      ["total_amount", "$60.00", "Shipping (Mexican pesos): $60.00"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    const okText = "Total (USD): $60.00";
+    const okInput = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: okText }])],
+    });
+    const okOutput = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(okText)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(okInput, okOutput);
+    expect(result.status).toBe("ok");
+    // Positive spelled-out annotation control (review 6452570916).
+    const spelledText = "Total (US dollars): $60.00";
+    const spelledInput = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: spelledText }])],
+    });
+    const spelledOutput = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(spelledText)] })],
+      unknown_fields: [],
+    });
+    const spelled = await run(spelledInput, spelledOutput);
+    expect(spelled.result.status).toBe("ok");
+    // Positive own-field case for an unlisted code (review
+    // 6452535143): shipping under an SEK annotation supports
+    // shipping_amount.
+    const sekText = "Shipping (SEK): $6.50";
+    const sekInput = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: sekText }])],
+    });
+    const sekOutput = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$6.50", { evidence: [ref(sekText)] })],
+      unknown_fields: [],
+    });
+    const sek = await run(sekInput, sekOutput);
+    expect(sek.result.status).toBe("ok");
+  });
+
+  it("accepts a faithful item line retaining its own negative qualifier (review 6452447017)", async () => {
+    const text = "St. James Mug 3 no print $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug 3 no print $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects an item claim that omits the stated negative qualifier (review 6452447017)", async () => {
+    const text = "St. James Mug 3 no print $10 $30";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "St. James Mug 3 print $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a word-only value affirmed by a later occurrence after a negated one (review 6452236649)", async () => {
+    // First occurrence negated, a later statement (or a later
+    // occurrence in the same statement) affirms the value.
+    for (const text of [
+      "Payment status: Not paid; Payment status: paid",
+      "Payment status: Not paid, later marked paid",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("accepts a total stated after an equal subtotal (review 6452182390)", async () => {
+    // The first $60.00 occurrence is governed by "Subtotal"; the
+    // search must continue to the occurrence governed by "Total".
+    const text = "Subtotal: $60.00; Total: $60.00";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects mixed non-item values spliced across hard delimiters (review 6452097696)", async () => {
+    // The joint exception may not flatten delimiters: "12 Main
+    // Street 99" borrows the 99 from an unrelated statement.
+    for (const text of [
+      "Delivery address: 12 Main Street; 99 items ordered",
+      "Delivery address: 12 Main Street\n99 items ordered",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["delivery_address"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "delivery_address", "12 Main Street 99", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects word-only names spliced across hard delimiters after abbreviation-ending segments (review 6451940161)", async () => {
+    // The abbreviation rejoin may cross a PERIOD boundary only. A
+    // segment ending in "Co" or the initial "A" followed by a
+    // semicolon or newline is two statements, not one name.
+    for (const [text, value] of [
+      ["Seller: Co; Customer: Mug", "Co Customer"],
+      ["Seller: Co\nCustomer: Mug", "Co Customer"],
+      ["Seller: A; Customer: Mug", "A Customer"],
+    ] as const) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result, adapter } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(adapter.calls).toBe(1);
+    }
+  });
+
+  it("rejects splices where a hard delimiter hides behind a tokenless segment (review 6452020675)", async () => {
+    // "Seller: Co; . Customer: Mug": the middle segment normalizes to
+    // zero tokens; the boundary before "Customer" must still remember
+    // the semicolon.
+    for (const text of [
+      "Seller: Co; . Customer: Mug",
+      "Seller: Co\n. Customer: Mug",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["seller_name"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "seller_name", "Co Customer", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("accepts items values bound to a single item line of a multi-line quote", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    for (const value of ["Mug red 3 $10 $30", "Tote blue 2 $5 $10"]) {
+      const output = orderOutput({
+        claims: [claim("c1", "items", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

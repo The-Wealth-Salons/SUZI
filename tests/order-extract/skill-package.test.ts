@@ -99,6 +99,158 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
 
+  it("rejects an items value whose numerics are reversed against the quote", async () => {
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Mug 3 $10 $30" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug $30 $10 3", { evidence: [ref("Mug 3 $10 $30")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a paid claim whose quote negates it across an intervening word", async () => {
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Payment is not yet paid" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("Payment is not yet paid")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a shipping_amount supported only by a tax label", async () => {
+    const input = orderInput({
+      requested_fields: ["shipping_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Tax: $12.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "shipping_amount", "$12.00", { evidence: [ref("Tax: $12.00")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a total_amount supported only by a discount label", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Discount: $5.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$5.00", { evidence: [ref("Discount: $5.00")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a total_amount supported only by a subtotal label across a modifier", async () => {
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "Subtotal amount: $60.00" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Subtotal amount: $60.00")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts shipping and total amounts under their own labels across a modifier", async () => {
+    const cases: ["shipping_amount" | "total_amount", string, string][] = [
+      ["shipping_amount", "Shipping amount: $12.00", "$12.00"],
+      ["total_amount", "Total amount: $60.00", "$60.00"],
+    ];
+    for (const [field, quote, value] of cases) {
+      const input = orderInput({
+        requested_fields: [field],
+        evidence: [source("ev1", [{ block_id: "b1", text: quote }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", field, value, { evidence: [ref(quote)] })],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result.status).toBe("ok");
+    }
+  });
+
+  it("rejects an items variant fabricated across separate item lines (blue mug)", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Mug blue 3 $10 $30", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts an items value bound to a single item line of a multi-line quote", async () => {
+    const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
+    const input = orderInput({
+      requested_fields: ["items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "items", "Tote blue 2 $5 $10", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts a delivery_address faithfully transcribed with an abbreviation (12 St. James Street)", async () => {
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text: "12 St. James Street" }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 St. James Street", { evidence: [ref("12 St. James Street")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects a calculated total from subtotal and shipping quotes", async () => {
     const input = orderInput({
       requested_fields: ["total_amount"],
