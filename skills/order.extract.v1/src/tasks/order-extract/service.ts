@@ -831,6 +831,15 @@ const CONCEPT_GOVERNED_FIELDS = new Set(
   STATEMENT_CONCEPTS.map((c) => c.concept),
 );
 
+// Address-like fields whose value may span unlabeled continuation
+// lines after a hard delimiter (review 6457921384): "Delivery
+// address: Main Street\nSpringfield" is one faithful address value
+// split across a newline; the continuation "Springfield" has no
+// field label of its own and belongs to the address.
+const ADDRESS_LIKE_FIELDS = new Set(
+  STATEMENT_CONCEPTS.filter((c) => c.concept.endsWith("_address")).map((c) => c.concept),
+);
+
 function statementConceptForSegment(tokens: string[]): string | undefined {
   for (const len of [2, 3]) {
     if (tokens.length < len) continue;
@@ -1481,7 +1490,42 @@ function evaluateValueSupport(
           // hard delimiter, so "Co Customer" across "Seller: Co;
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
-          for (const { tokens: segment, labelIndices } of segments) {
+          for (let si = 0; si < segments.length; si++) {
+            const { tokens: segment, labelIndices } = segments[si]!;
+            // Address continuation lines (review 6457921384): a
+            // hard delimiter (newline) may split a faithful address
+            // across segments ("Delivery address: Main Street\n
+            // Springfield"). Unlabeled continuation segments — those
+            // with no party labels and no statement-concept label of
+            // their own — belong to the same address field. Join them
+            // into an effective segment; reject any continuation that
+            // carries its own label.
+            let effectiveSegment = segment;
+            let effLabelIndices: Set<number> | null = null;
+            if (ADDRESS_LIKE_FIELDS.has(field)) {
+              let j = si + 1;
+              while (j < segments.length) {
+                const next = segments[j]!;
+                if (
+                  next.labelIndices.size > 0 ||
+                  statementConceptForSegment(next.tokens) !== undefined
+                ) {
+                  break;
+                }
+                j++;
+              }
+              if (j > si + 1) {
+                const joined: string[] = [...segment];
+                const joinedLabels = new Set(labelIndices);
+                for (let k = si + 1; k < j; k++) {
+                  const base = joined.length;
+                  joined.push(...segments[k]!.tokens);
+                  for (const l of segments[k]!.labelIndices) joinedLabels.add(base + l);
+                }
+                effectiveSegment = joined;
+                effLabelIndices = joinedLabels;
+              }
+            }
             // Party-label binding is PER-OCCURRENCE (reviews
             // 6453057363, 6453112323, 6453162865): the occurrence
             // scan below binds each run to its nearest preceding
@@ -1497,18 +1541,19 @@ function evaluateValueSupport(
             // Mug Club." the Mug Club occurrence is governed by the
             // Customer label, not the statement's opening Seller.
             let occurrenceOk = false;
-            for (let start = 0; start + valueWords.length <= segment.length; start++) {
+            for (let start = 0; start + valueWords.length <= effectiveSegment.length; start++) {
               let run = true;
               for (let k = 0; k < valueWords.length; k++) {
-                if (segment[start + k] !== valueWords[k]) {
+                if (effectiveSegment[start + k] !== valueWords[k]) {
                   run = false;
                   break;
                 }
               }
               if (!run) continue;
-              if (start > 0 && isNegatedAt(segment, start)) continue;
-              if (!partyOccurrenceOk(field, segment, labelIndices, start, valueWords.length)) continue;
-              if (!conceptOk(field, segment, start, valueWords.length)) continue;
+              if (start > 0 && isNegatedAt(effectiveSegment, start)) continue;
+              const labels = effLabelIndices ?? labelIndices;
+              if (!partyOccurrenceOk(field, effectiveSegment, labels, start, valueWords.length)) continue;
+              if (!conceptOk(field, effectiveSegment, start, valueWords.length)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
@@ -1519,10 +1564,10 @@ function evaluateValueSupport(
               // absent concept ("Subtotal is not yet provided,
               // amount due: Free") rejects its own field.
               if (MONETARY_FIELDS.has(field)) {
-                if (statementNegatesField(segment, field)) continue;
+                if (statementNegatesField(effectiveSegment, field)) continue;
                 const labelField =
-                  monetaryLabelForNumeric(segment, start) ??
-                  monetaryLabelAfterNumeric(segment, start);
+                  monetaryLabelForNumeric(effectiveSegment, start) ??
+                  monetaryLabelAfterNumeric(effectiveSegment, start);
                 if (labelField !== undefined && labelField !== field) continue;
               }
               occurrenceOk = true;
