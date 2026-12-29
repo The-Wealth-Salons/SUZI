@@ -87,6 +87,15 @@ describe("loi.extract.v1 service: success", () => {
     expect(result.data.receipt.adapter.mock).toBe(true);
     expect(result.data.receipt.prompt_package).toBe("loi.extract.v1@1.0.0");
     expect(result.data.receipt.input_digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(result.data.receipt.validation).toEqual({
+      input_schema: "passed",
+      output_schema: "passed",
+      evidence_references: "passed",
+      evidence_quotes: "passed",
+      evidence_value: "passed",
+      field_coverage: "passed",
+      claim_integrity: "passed",
+    });
   });
 
   it("result contract enforces the outcome rules on its own", async () => {
