@@ -275,6 +275,7 @@
             "output_schema",
             "evidence_references",
             "evidence_quotes",
+            "evidence_value",
             "field_coverage",
             "claim_integrity"
           ],
@@ -289,6 +290,9 @@
               "const": "passed"
             },
             "evidence_quotes": {
+              "const": "passed"
+            },
+            "evidence_value": {
               "const": "passed"
             },
             "field_coverage": {

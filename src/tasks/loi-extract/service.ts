@@ -142,9 +142,13 @@ async function run(
     evidence: resolveRefs(flag.evidence),
   }));
 
-  // 6. Requested-field coverage and claim/conflict integrity.
+  // 6. Requested-field coverage, claim/conflict integrity, and
+  //    evidence-supported value check (the extracted value must appear
+  //    inside at least one evidence quote for that claim — a valid quote
+  //    paired with a fabricated value is rejected here).
   checkFieldCoverage(input.requested_fields, output);
   checkClaimIntegrity(output);
+  checkClaimValueSupported(blocks, output);
 
   if (output.outcome === "abstained" && output.abstention_reason === null) {
     return fail("OUTPUT_SCHEMA_INVALID");
@@ -181,6 +185,7 @@ async function run(
         output_schema: "passed",
         evidence_references: "passed",
         evidence_quotes: "passed",
+        evidence_value: "passed",
         field_coverage: "passed",
         claim_integrity: "passed",
       },
@@ -427,6 +432,36 @@ function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEviden
     quote: ref.quote,
     span: resolution.span,
   };
+}
+
+/**
+ * Evidence-supported value rule: for every claim, the extracted value
+ * must appear as a case-folded substring inside at least one evidence
+ * block referenced by that claim. A claim that quotes evidence correctly
+ * but returns a value not supported by it (e.g. "$9,999,999" where the
+ * block says "$48,500") is rejected.
+ *
+ * Normalization is the same NFC + case fold used for span resolution (no
+ * punctuation removal), so the check does not weaken the quote-existence
+ * contract. The lookup uses the validated block text from the index, not
+ * the claim's quote field, so the check cannot be fooled by a quote that
+ * happens to include the fabricated value.
+ */
+function checkClaimValueSupported(index: BlockIndex, output: LoiExtractionOutput): void {
+  for (const claim of output.claims) {
+    const needle = claim.value.normalize("NFC").toLowerCase();
+    if (needle.length === 0) throw new TaskFailure("EVIDENCE_VALUE_INVALID");
+    let found = false;
+    for (const ref of claim.evidence) {
+      const text = index.get(ref.evidence_id)?.get(ref.block_id);
+      if (text === undefined) continue;
+      if (text.normalize("NFC").toLowerCase().includes(needle)) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw new TaskFailure("EVIDENCE_VALUE_INVALID");
+  }
 }
 
 function checkFieldCoverage(
