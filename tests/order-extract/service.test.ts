@@ -2625,6 +2625,58 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // P1 (review PRR_kwDOVcqe488AAAABhoStRQ): currency label must
+  // stop address continuation — "Delivery address: 12 Main
+  // Street\nCurrency: USD" claims no address beyond "Main Street".
+  it("rejects an address fabricated by crossing a currency label on a newline (numbered path)", async () => {
+    const text = "Delivery address: 12 Main Street\nCurrency: USD";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Currency USD", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P1 (review PRR_kwDOVcqe488AAAABhoStRQ): items label must
+  // stop address continuation — "Delivery address: Main
+  // Street\nItems: Mug" claims no address beyond "Main Street".
+  it("rejects an address fabricated by crossing an items label on a newline (word-only path)", async () => {
+    const text = "Delivery address: Main Street\nItems: Mug";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Items Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P2 (review PRR_kwDOVcqe488AAAABhoStRQ): a standalone
+  // postal-code continuation line must be accepted — "Delivery
+  // address: 12 Main Street\n90210" faithfully states "12 Main
+  // Street 90210".
+  it("accepts a numbered multiline address with standalone postal code continuation", async () => {
+    const text = "Delivery address: 12 Main Street\n90210";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street 90210", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

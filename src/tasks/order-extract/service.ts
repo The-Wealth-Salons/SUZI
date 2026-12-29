@@ -879,6 +879,8 @@ const FIELD_LABEL_WORD_PATTERNS: { head: string; concept?: string }[] = [
   { head: "payment status", concept: "payment_status" },
   { head: "notes" },
   { head: "gift wrap" },
+  { head: "currency" },
+  { head: "items" },
 ];
 
 function segmentStartsWithFieldLabel(tokens: string[]): boolean {
@@ -1593,9 +1595,17 @@ function evaluateValueSupport(
                   break;
                 }
                 // A continuation segment starting with a numeric
-                // is a separate statement, not an address line
-                // ("99 items ordered", "$5 shipping").
-                if (NUMERIC_TOKEN_RE.test(next.tokens[0]!)) break;
+                // token is a separate statement when it also
+                // contains word tokens ("99 items ordered",
+                // "$5 shipping"); a purely-numeric segment
+                // ("90210") is a legitimate address continuation
+                // (a postal code on its own line, review
+                // PRR_kwDOVcqe488AAAABhoStRQ P2).
+                if (
+                  NUMERIC_TOKEN_RE.test(next.tokens[0]!) &&
+                  next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))
+                )
+                  break;
                 j++;
               }
               if (j > si + 1) {
@@ -1849,7 +1859,18 @@ function evaluateValueSupport(
               ) {
                 break;
               }
-              if (NUMERIC_TOKEN_RE.test(next.tokens[0]!)) break;
+              // A continuation segment starting with a numeric
+              // token is a separate statement when it also
+              // contains word tokens ("99 items ordered",
+              // "$5 shipping"); a purely-numeric segment
+              // ("90210") is a legitimate address continuation
+              // (a postal code on its own line, review
+              // PRR_kwDOVcqe488AAAABhoStRQ P2).
+              if (
+                NUMERIC_TOKEN_RE.test(next.tokens[0]!) &&
+                next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))
+              )
+                break;
               j++;
             }
             if (j > si + 1) {
