@@ -526,6 +526,113 @@ series about resource deserts — declined-with-reason: it is a content
 idea, not a workflow SUZI can carry or a resource model Pinq can learn;
 the lane's charter rejects content/marketing candidates in the record.
 Filed 2026-12-19, opportunity lane cycle 1.
+## Candidates (cycle 2 filing, 2026-12-22 — opportunity lane weekly deep scan)
+
+Sources, in the lane's trust order: (a) the fleet's own unmet-need
+data — 130 open signals in `public.gap_signals` (Resources), read live
+2026-12-22 via the Lovable query route, plus the miss-seeker queue's
+per-cell outcomes (`public.miss_seeker_queue`, same read); (b) national
+public evidence, web-verified 2026-12-22 with sources named per entry.
+An external Manus research pass for this cycle (task
+EAMNkf6ECieHgUiKQ7wmzk, housing + tax-filing evidence) was in flight
+at filing time; its findings, when they land, are scored as a cycle-2
+addendum, not silently merged. The cycle-1 Manus pass (task
+2iq6d3doAJTtZvbTbsrfT9) is still waiting on its sub-researchers at
+this read — the cycle-1 addendum remains outstanding.
+
+### Cycle-2 evidence updates to existing entries (merged, not refiled)
+
+- **UC-14 (benefits enrollment & renewal companion):** open
+  benefits-enrollment signals now 49 across 10 city cells (Chicago 9,
+  Eureka 9, San Jose 8, Denver 8, Santa Rosa 7, Cleveland 2, Austin 2,
+  El Paso 2, Cincinnati 1, Columbus 1). Every worked benefits cell in
+  the miss-seeker queue closed as `already_covered` — the corpus has
+  the answer; the failure is findability and enrollment completion,
+  which is exactly UC-14's workflow. Added frequency, no new entry.
+- **UC-15 (childcare find-and-verify):** childcare is now the largest
+  open cluster — 56 signals across 10 city cells (Fort Worth 9,
+  Austin 8, Cincinnati 8, Columbus 7, Dallas 7, Cleveland 6, Chicago 6,
+  Denver 2, Colorado Springs 2, El Paso 1), likewise all
+  `already_covered` in the seeker queue. Added frequency, no new entry.
+- **UC-16 (place-first help navigation):** the place cluster shrank
+  from ~89 signals (cycle 1) to ~25 — the Atlanta place cell (51
+  signals) closed `answered_by_promotion` after the cycle-1 sourcing
+  pass, and 6 further place cells closed `staged`. The remaining
+  place-level weight is the full-hub cell (10 signals, seeker outcome
+  `no_source_found` — the one genuinely unmet cell in the queue),
+  which strengthens UC-16's guided-entry half (UC-09's problem) rather
+  than its directory half. Added evidence, no new entry.
+- **Population movement:** open signals 191 (cycle 1) → 105 (after the
+  automatic miss-sourcing feedback leg closed 86) → 130 at this read,
+  newest signal 2026-12-22. Seeker outcomes across 35 cells:
+  `already_covered` 23 cells / 146 signals, `answered_by_promotion`
+  2 / 53, `staged` 6 / 14, `no_source_found` 1 / 10, `invalid_signal`
+  3 / 6. Learning for the scoring model: in this population the
+  dominant failure is findability of existing help, not absence of
+  help — fit and buildability for navigation/completion workflows
+  (UC-14/15/16 class) are confirmed; source-discovery candidates
+  should be scored down unless a cell reads `no_source_found`.
+
+### From national public evidence (new gap classes)
+
+**UC-21 — Housing-help & eviction-prevention companion.**
+Problem: a person behind on rent, facing eviction, or shut off from
+utilities has to find rental/utility assistance that is actually open,
+apply inside short and varying windows with the right documents, and —
+once a filing lands — meet court deadlines they usually learn about
+too late. The help exists in fragments; the sequence is what fails.
+Source: United Way Worldwide 211 Impact Survey (2025 data, released
+2026-03-31) — 19M referrals in 2025, of which housing was 6M (31%,
+the largest category, up 150% in a decade) and was named by local 211
+leaders the biggest unmet need; utilities second at 3.1M referrals.
+Eviction Lab (Princeton; PNAS 2022 estimates) — an average of 3.6M
+eviction cases filed per year (2000–2018), ~2.7M households threatened
+annually. Fleet corroboration: housing is not yet a Resources miss
+category — this candidate arrives from the national leg (charter
+source c), and the lane records that honestly.
+Implied area: assistance find-and-apply sequencing (rental + utility
+assistance, application document checklists, window/deadline
+tracking) and eviction-timeline preparation (notice → filing → hearing
+documents), handing the legal questions themselves to UC-20's
+navigation — preparation only, never legal advice.
+Catalog home: none yet — new family (housing-help workflows), beside
+UC-14's benefits companion and UC-20's civic-help navigation.
+Score: scale 5 × severity 5 × fit 4 × buildability 3 = 300.
+State: candidate.
+
+**UC-22 — Tax-filing & refund-recovery companion.**
+Problem: people who most need their refunds are the least likely to
+file for them — they do not know a refund is waiting, cannot assemble
+the documents, miss the free help that exists, or learn about the
+three-year claim window after it closes.
+Source: IRS news release IR-2025-46 (2025-04-11) — more than $1B in
+tax-year-2021 refunds unclaimed by an estimated 1.1M non-filers at
+that read; IRS IR-2026-37 (2026-03-20) — about $1.2B unclaimed for tax
+year 2022 by over 1.3M people, median refund $686. VITA/TCE free
+preparation serves roughly 2.5–3M returns a year (Brookings/IRS
+program figures) against a far larger eligible population, and the
+Direct File report record estimates $5–12B/yr in refundable credits
+currently unclaimed by low-income non-filers.
+Implied area: filing-readiness workflows — document gathering
+checklists (W-2/1099/5498 recovery), free-route routing (VITA/TCE,
+Free File) by eligibility, prior-year and three-year-window deadline
+tracking. Preparation and routing only — SUZI does not prepare or
+file the return.
+Catalog home: none yet — new family (civic-finance workflows), beside
+UC-05's financial-reporting integrity family.
+Score: scale 5 × severity 4 × fit 4 × buildability 3 = 240.
+State: candidate.
+
+**Declined in cycle 2 (gate evidence).** A public "housing crisis by
+the numbers" dashboard/content series built on the 211 data —
+declined-with-reason: it is a content idea, not a workflow SUZI can
+carry or a resource model Pinq can learn; the charter's rejection
+gate applies as in cycle 1. A second notion — scoring tenants'
+eviction risk for landlords — was rejected without filing: the
+requester it serves is not the person SUZI is for, and no fleet
+evidence supports it.
+Filed 2026-12-22, opportunity lane cycle 2.
+
 ---
 
 *Queue opened 2026-12-12. Maintenance: new candidates are appended as new
