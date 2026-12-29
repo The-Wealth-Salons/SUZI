@@ -114,10 +114,7 @@ export function openAICompatibleConfigFromEnv(
 ): OpenAICompatibleAdapterConfig {
   const baseUrl = env[MODEL_ENV.baseUrl]?.trim();
   const model = env[MODEL_ENV.model]?.trim();
-  const missing = [
-    ...(baseUrl ? [] : [MODEL_ENV.baseUrl]),
-    ...(model ? [] : [MODEL_ENV.model]),
-  ];
+  const missing = [...(baseUrl ? [] : [MODEL_ENV.baseUrl]), ...(model ? [] : [MODEL_ENV.model])];
   if (!baseUrl || !model) {
     throw new ModelConfigurationError(
       `Model is not configured: set ${missing.join(" and ")}. There is no automatic fallback.`,

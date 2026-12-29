@@ -21,7 +21,11 @@ function fakeFetch(body: unknown, status = 200) {
   return { impl, calls };
 }
 
-const completion = (content: string, finish_reason = "stop", extra: Record<string, unknown> = {}) => ({
+const completion = (
+  content: string,
+  finish_reason = "stop",
+  extra: Record<string, unknown> = {},
+) => ({
   choices: [{ message: { role: "assistant", content, ...extra }, finish_reason }],
   usage: { prompt_tokens: 812, completion_tokens: 240 },
 });
@@ -61,7 +65,11 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
       [completion("", "stop", { refusal: "I can't do that" }), "MODEL_REFUSAL"],
     ];
     for (const [body, expected] of cases) {
-      const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: fakeFetch(body).impl });
+      const adapter = createOpenAICompatibleAdapter({
+        baseUrl: "http://127.0.0.1/v1",
+        model: "m",
+        fetchImpl: fakeFetch(body).impl,
+      });
       const result = await createLoiExtractionService({ adapter }).execute(loiInput());
       expect(result).toEqual({ status: "failed", error: { code: expected } });
     }
@@ -69,7 +77,11 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
 
   it("maps HTTP errors and malformed bodies to MODEL_UNAVAILABLE", async () => {
     for (const fetcher of [fakeFetch({ error: "boom" }, 500), fakeFetch({ nope: true })]) {
-      const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: fetcher.impl });
+      const adapter = createOpenAICompatibleAdapter({
+        baseUrl: "http://127.0.0.1/v1",
+        model: "m",
+        fetchImpl: fetcher.impl,
+      });
       const result = await createLoiExtractionService({ adapter }).execute(loiInput());
       expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
     }
@@ -169,7 +181,11 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
       });
       return new Response(stream, { status: 500, headers: { "content-type": "text/plain" } });
     }) as unknown as typeof fetch;
-    const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: impl });
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
     const result = await createLoiExtractionService({ adapter }).execute(loiInput());
     expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
     expect(calls).toBe(1);
@@ -190,7 +206,8 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
     config.baseUrl = "http://127.0.0.1:9999/v9";
     const result = await createLoiExtractionService({ adapter }).execute(loiInput());
     expect(result.status).toBe("ok");
-    if (result.status === "ok") expect(result.data.receipt.adapter.model_ref).toBe("original-model");
+    if (result.status === "ok")
+      expect(result.data.receipt.adapter.model_ref).toBe("original-model");
     const [url, init] = calls[0] ?? [];
     expect(String(url)).toBe("http://127.0.0.1:8080/v1/chat/completions");
     const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -207,12 +224,18 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
     });
     const result = await createLoiExtractionService({ adapter }).execute(loiInput());
     expect(result.status).toBe("ok");
-    expect(String(calls[0]?.[0])).toBe("http://127.0.0.1:8080/v1/chat/completions?api-version=2024-10-21");
+    expect(String(calls[0]?.[0])).toBe(
+      "http://127.0.0.1:8080/v1/chat/completions?api-version=2024-10-21",
+    );
   });
 
   it("does not follow redirects from the model server", async () => {
     const { impl, calls } = fakeFetch({ error: "redirect" }, 302);
-    const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: impl });
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
     const result = await createLoiExtractionService({ adapter }).execute(loiInput());
     expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
     expect(calls).toHaveLength(1);
@@ -221,10 +244,16 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
 
   it("sends a strict provider schema without the unsupported outcome conditionals", async () => {
     const { impl, calls } = fakeFetch(completion(JSON.stringify(loiOutput())));
-    const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", fetchImpl: impl });
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
     await createLoiExtractionService({ adapter }).execute(loiInput());
     const sent = JSON.parse(String(calls[0]?.[1]?.body)) as Record<string, unknown>;
-    const rf = sent["response_format"] as { json_schema: { strict: boolean; schema: Record<string, unknown> } };
+    const rf = sent["response_format"] as {
+      json_schema: { strict: boolean; schema: Record<string, unknown> };
+    };
     expect(rf.json_schema.strict).toBe(true);
     expect(rf.json_schema.schema).not.toHaveProperty("allOf");
     expect(rf.json_schema.schema["properties"]).toHaveProperty("claims");
@@ -289,7 +318,12 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
 
   it("sends an optional bearer token only in a header", async () => {
     const { impl, calls } = fakeFetch(completion(JSON.stringify(loiOutput())));
-    const adapter = createOpenAICompatibleAdapter({ baseUrl: "http://127.0.0.1/v1", model: "m", apiKey: "local-test-token", fetchImpl: impl });
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      apiKey: "local-test-token",
+      fetchImpl: impl,
+    });
     await createLoiExtractionService({ adapter }).execute(loiInput());
     const [url, init] = calls[0] ?? [];
     expect(String(url)).not.toContain("local-test-token");
@@ -309,25 +343,37 @@ describe("adapter factory transport policy (direct callers get the env path's ru
       }),
     ).toThrow(ModelConfigurationError);
     expect(() =>
-      createOpenAICompatibleAdapter({ baseUrl: "http://models.example.org:8080/v1", model: "m", fetchImpl: impl }),
-    ).toThrow(/uses http for a non-loopback host; use https so evidence and credentials are not sent in cleartext/);
+      createOpenAICompatibleAdapter({
+        baseUrl: "http://models.example.org:8080/v1",
+        model: "m",
+        fetchImpl: impl,
+      }),
+    ).toThrow(
+      /uses http for a non-loopback host; use https so evidence and credentials are not sent in cleartext/,
+    );
     expect(calls).toHaveLength(0);
   });
 
   it("rejects an invalid URL and a non-http(s) scheme at construction", () => {
     const { impl } = fakeFetch(completion("{}"));
-    expect(() => createOpenAICompatibleAdapter({ baseUrl: "not a url", model: "m", fetchImpl: impl })).toThrow(
-      ModelConfigurationError,
-    );
-    expect(() => createOpenAICompatibleAdapter({ baseUrl: "ftp://127.0.0.1/v1", model: "m", fetchImpl: impl })).toThrow(
-      ModelConfigurationError,
-    );
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "not a url", model: "m", fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "ftp://127.0.0.1/v1", model: "m", fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
   });
 
   it("allows loopback http at construction", () => {
     const { impl } = fakeFetch(completion("{}"));
-    for (const baseUrl of ["http://127.0.0.1:8080/v1", "http://localhost:8080/v1", "http://[::1]:8080/v1"]) {
-      expect(() => createOpenAICompatibleAdapter({ baseUrl, model: "m", fetchImpl: impl })).not.toThrow();
+    for (const baseUrl of [
+      "http://127.0.0.1:8080/v1",
+      "http://localhost:8080/v1",
+      "http://[::1]:8080/v1",
+    ]) {
+      expect(() =>
+        createOpenAICompatibleAdapter({ baseUrl, model: "m", fetchImpl: impl }),
+      ).not.toThrow();
     }
   });
 
@@ -356,8 +402,10 @@ describe("adapter factory transport policy (direct callers get the env path's ru
     ];
     const { impl } = fakeFetch(completion("{}"));
     for (const [baseUrl, allowed] of cases) {
-      const envOutcome = () => openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: baseUrl, SUZI_MODEL_ID: "phi" });
-      const factoryOutcome = () => createOpenAICompatibleAdapter({ baseUrl, model: "phi", fetchImpl: impl });
+      const envOutcome = () =>
+        openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: baseUrl, SUZI_MODEL_ID: "phi" });
+      const factoryOutcome = () =>
+        createOpenAICompatibleAdapter({ baseUrl, model: "phi", fetchImpl: impl });
       if (allowed) {
         expect(envOutcome, baseUrl).not.toThrow();
         expect(factoryOutcome, baseUrl).not.toThrow();
@@ -372,12 +420,21 @@ describe("adapter factory transport policy (direct callers get the env path's ru
 describe("model configuration", () => {
   it("errors on missing configuration instead of falling back to a mock", () => {
     expect(() => openAICompatibleConfigFromEnv({})).toThrow(ModelConfigurationError);
-    expect(() => openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "http://127.0.0.1:8080/v1" })).toThrow(/SUZI_MODEL_ID/);
-    expect(() => openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "ftp://x", SUZI_MODEL_ID: "m" })).toThrow(ModelConfigurationError);
+    expect(() =>
+      openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "http://127.0.0.1:8080/v1" }),
+    ).toThrow(/SUZI_MODEL_ID/);
+    expect(() =>
+      openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "ftp://x", SUZI_MODEL_ID: "m" }),
+    ).toThrow(ModelConfigurationError);
   });
 
   it("reads a complete configuration", () => {
-    expect(openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "http://127.0.0.1:8080/v1", SUZI_MODEL_ID: "phi" })).toEqual({
+    expect(
+      openAICompatibleConfigFromEnv({
+        SUZI_MODEL_BASE_URL: "http://127.0.0.1:8080/v1",
+        SUZI_MODEL_ID: "phi",
+      }),
+    ).toEqual({
       baseUrl: "http://127.0.0.1:8080/v1",
       model: "phi",
     });
@@ -385,13 +442,22 @@ describe("model configuration", () => {
 
   it("rejects cleartext http for non-loopback hosts but allows loopback http and remote https", () => {
     expect(() =>
-      openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "http://models.example.org:8080/v1", SUZI_MODEL_ID: "phi" }),
+      openAICompatibleConfigFromEnv({
+        SUZI_MODEL_BASE_URL: "http://models.example.org:8080/v1",
+        SUZI_MODEL_ID: "phi",
+      }),
     ).toThrow(ModelConfigurationError);
     expect(
-      openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "http://localhost:8080/v1", SUZI_MODEL_ID: "phi" }).baseUrl,
+      openAICompatibleConfigFromEnv({
+        SUZI_MODEL_BASE_URL: "http://localhost:8080/v1",
+        SUZI_MODEL_ID: "phi",
+      }).baseUrl,
     ).toBe("http://localhost:8080/v1");
     expect(
-      openAICompatibleConfigFromEnv({ SUZI_MODEL_BASE_URL: "https://models.example.org/v1", SUZI_MODEL_ID: "phi" }).baseUrl,
+      openAICompatibleConfigFromEnv({
+        SUZI_MODEL_BASE_URL: "https://models.example.org/v1",
+        SUZI_MODEL_ID: "phi",
+      }).baseUrl,
     ).toBe("https://models.example.org/v1");
   });
 });

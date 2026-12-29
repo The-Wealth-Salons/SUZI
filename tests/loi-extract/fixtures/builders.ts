@@ -69,7 +69,12 @@ export function ref(quote: string, evidenceId = "ev1", blockId = "b1"): Evidence
   return { evidence_id: evidenceId, block_id: blockId, quote };
 }
 
-export function claim(id: string, field: ModelClaim["field"], quote: string, extra: Partial<ModelClaim> = {}): ModelClaim {
+export function claim(
+  id: string,
+  field: ModelClaim["field"],
+  quote: string,
+  extra: Partial<ModelClaim> = {},
+): ModelClaim {
   return {
     claim_id: id,
     field,
