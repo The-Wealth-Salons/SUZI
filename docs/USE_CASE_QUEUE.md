@@ -635,6 +635,121 @@ Filed 2026-12-22, opportunity lane cycle 2.
 
 ---
 
+## Candidates (cycle 3 filing, 2026-12-29 — opportunity lane weekly deep scan)
+
+Sources, in the lane's trust order: (a) the fleet's own unmet-need
+data — 217 open signals in `public.gap_signals` (Resources), read live
+2026-12-29 via the Lovable query route, plus the miss-seeker queue's
+per-cell outcomes (`public.miss_seeker_queue`, same read); (b) the
+Chingona Community document-type mining (2026-12-05, unchanged — no
+newer mining in fleet records); (c) national public evidence,
+web-verified 2026-12-29 with sources named per entry. The cycle-3
+Manus research pass could not be dispatched: the Manus API returned
+429 `resource_exhausted` (credit limit exceeded) on 2026-12-29; the
+manus.im / Manus 2.0 Lite browser route is recorded as the fallback
+for the main agent, and the still-outstanding cycle-1/cycle-2 Manus
+addenda remain outstanding — nothing Manus-sourced is claimed in
+this filing. A Perplexity question (disability-stage preparation
+patterns) is filed for the main route on SUZI#27 with this cycle.
+
+### Cycle-3 evidence updates to existing entries (merged, not refiled)
+
+- **UC-14 (benefits enrollment & renewal companion):** open
+  benefits-enrollment signals rose from 49 (cycle 2) to **90 across
+  the same 10 city cells** (Chicago 13, Denver 13, San Jose 13,
+  Eureka 12, Santa Rosa 11, Austin 7, Cleveland 6, Cincinnati 5,
+  Columbus 5, El Paso 5). The miss-seeker queue still closes every
+  worked benefits cell `already_covered` (now 25 cells / 229 signals
+  across all needs) — the corpus has the answer; findability and
+  enrollment completion remain the failure, which is UC-14's exact
+  workflow. Added frequency, no new entry.
+- **UC-15 (childcare find-and-verify):** childcare remains the
+  largest open cluster and grew from 56 to **94 signals across 10
+  city cells** (Fort Worth 14, Austin 12, Cincinnati 12, Dallas 12,
+  Columbus 11, Chicago 10, Cleveland 10, Colorado Springs 6,
+  Denver 5, El Paso 2), likewise `already_covered` in the seeker
+  queue. Added frequency, no new entry.
+- **UC-16 / UC-09 (place-first navigation / full-hub guided entry):**
+  the full-hub cell — the queue's one `no_source_found` cell — grew
+  from 10 to **15 signals**; place/location cells hold ~18 further
+  signals. The guided-entry half of UC-16 (state your problem, get
+  routed) remains the one genuinely unmet fleet cell. Added
+  evidence, no new entry.
+- **Population movement:** open signals 130 (cycle 2) → **217** at
+  this read, newest signal 2026-12-29; ~87 net new signals arrived
+  in seven days, concentrated in the two `already_covered` clusters
+  above. Seeker outcomes across 37 cells: `already_covered` 25
+  cells / 229 signals, `answered_by_promotion` 2 / 53, `staged`
+  6 / 14, `no_source_found` 1 / 15, `invalid_signal` 3 / 6.
+  Learning, confirming cycle 2's revision: the dominant failure is
+  still findability of existing help, not absence of help — and the
+  arrival rate is accelerating, which raises the buildability value
+  of the UC-14/15/16 navigation-and-completion class rather than
+  opening a new fleet-evidence class this cycle.
+- **Outcome movements since cycle 2 (LEARNING loop):** cycle-2's
+  filing PR #65 merged 2026-12-29 — UC-21 and UC-22 are on main,
+  still `candidate`. No queue candidate has yet moved to
+  `accepted-into-catalog`, `building`, or `built`, and no real
+  usage signal exists for any UC entry; the scoring model is
+  therefore unchanged this cycle. Adjacent build signal outside the
+  queue's states: skills in UC-17/UC-10's document family continue
+  to land in this repo (checkin.extract.v1 merged via #56;
+  loi.extract #50, media.extract #52, order.extract #53 and
+  meeting.extract #54 open) — the roster/document family's
+  buildability scores (5) are corroborated, and Chingona type 9
+  (meeting transcript) is already covered by that build line, so
+  it is not filed as a candidate.
+
+### From national public evidence (new gap class)
+
+**UC-23 — Disability claim & appeal companion (SSDI/SSI).**
+Problem: a person who cannot work must carry a disability claim
+through a multi-stage process measured in years — gathering medical
+and work evidence, meeting 60-day appeal windows at each stage, and
+understanding which stage they are in — while most first
+applications are denied and the appeal ladder is where claims are
+actually won. The sequence, the evidence file, and the deadlines
+are what fail people; the adjudication itself is SSA's.
+Source: SSA FY2025 Workload Data: Disability Decisions (prepared
+2026-01-08) — 2,246,542 initial decisions, only 36% allowed (64%
+denied); reconsideration 584,625 decisions, 16% allowed; ALJ
+hearings 277,740 dispositions, 50% allowed. SSA FY2025 Agency
+Financial Report figures: ~885,180 initial disability claims
+pending at end of FY2025 (down from the 1.3M FY2024 all-time high,
+still nearly double FY2019), average initial processing ~226 days
+in FY2025, hearings averaging 284 days from request to decision —
+a denied-then-appealed claim routinely spans about two years.
+Fleet corroboration: disability is not a Resources miss category;
+this candidate arrives from the national leg (charter source c),
+recorded honestly, and is distinct from UC-14 — UC-14 covers
+means-tested benefits enrollment/renewal, while disability is a
+determination-and-appeals process with medical-evidence assembly
+at its center.
+Implied area: claim-stage navigation and preparation — stage
+explanation in plain language, medical/work evidence gathering
+checklists, 60-day appeal-window deadline tracking, function-report
+preparation help, and representative / legal-aid finder (handing
+the legal questions to UC-20's navigation). Preparation and
+navigation only — never adjudication, never outcome prediction,
+never legal advice.
+Catalog home: none yet — new family (determination & appeals
+workflows), beside UC-14's benefits companion and UC-20's
+civic-help navigation.
+Score: scale 5 × severity 5 × fit 4 × buildability 3 = 300.
+State: candidate.
+
+**Declined in cycle 3 (gate evidence).** Chingona document type 10
+(event photo album share → media record) — declined-with-reason:
+single attestation in the 2026-12-05 corpus, no national-scale
+evidence behind it, and low severity for the people affected; it
+does not clear the lane's evidence bar. A second notion — predicting
+an individual disability claim's chances — was rejected without
+filing: outcome prediction is adjudication-adjacent, serves no
+preparation workflow, and no fleet evidence supports it.
+Filed 2026-12-29, opportunity lane cycle 3.
+
+---
+
 *Queue opened 2026-12-12. Maintenance: new candidates are appended as new
 UC entries with their sources; state changes are edited in place with the
 date and the record that decided them. The SUZI/Pinq push consumes this queue
