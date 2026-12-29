@@ -81,6 +81,7 @@ function monetaryLabelAfterNumeric(
     // swallow it ("sub" is three letters and reads as a currency
     // annotation on its own).
     if (token === "line" && tokens[i + 1] === "total") return "line_total";
+    if (token === "item" && tokens[i + 1] === "total") return "line_total";
     if (token === "unit" && tokens[i + 1] === "price") return "unit_price";
     if (token === "sub" && tokens[i + 1] === "total") return "subtotal";
     // Spelled-out currency annotations resolve completely before
@@ -1078,6 +1079,9 @@ function monetaryLabelForNumeric(tokens: string[], index: number): string | unde
     if (token === "total" && i > 0 && tokens[i - 1] === "line") {
       if (!labelExistenceNegated(tokens, i)) return "line_total";
     }
+    if (token === "total" && i > 0 && tokens[i - 1] === "item") {
+      if (!labelExistenceNegated(tokens, i)) return "line_total";
+    }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) {
       // An EXISTENCE-negated label governs nothing (reviews
@@ -1461,6 +1465,7 @@ function evaluateValueSupport(
           const t = valueTokens[i]!;
           if (t === "total" && valueTokens[i - 1] === "sub") ownLabel = "subtotal";
           else if (t === "total" && valueTokens[i - 1] === "line") ownLabel = "line_total";
+          else if (t === "total" && valueTokens[i - 1] === "item") ownLabel = "line_total";
           else if (t === "price" && valueTokens[i - 1] === "unit") ownLabel = "unit_price";
           else if (MONETARY_LABEL_WORDS[t] !== undefined) ownLabel = MONETARY_LABEL_WORDS[t];
           if (ownLabel !== undefined) break;
