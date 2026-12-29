@@ -46,7 +46,7 @@ confirm that a quoted value semantically belongs to the field it is
 offered for). A document with no LOI content at all gets an abstention,
 not a partial extraction (the model is instructed to detect this; the
 runtime validator does not independently establish that a document lacks
-LOI content — see skills/README.md close loop). The output is a transcription of the letter's own statements,
+LOI content). The output is a transcription of the letter's own statements,
 not an evaluation — the skill does not score the proposal, verify the
 applicant, or decide funding.
 
