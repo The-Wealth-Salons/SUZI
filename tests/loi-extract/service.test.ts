@@ -499,6 +499,28 @@ describe("loi.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("EVIDENCE_QUOTE_INVALID");
   });
 
+  it("rejects a claim whose value does not appear in its own cited quote", async () => {
+    // The value "$48,500" appears elsewhere in the block but the claim cites
+    // "Harborlight Youth Alliance" which does not contain it.
+    const text = "Harborlight Youth Alliance. The total requested is $48,500.";
+    const input = loiInput({
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = loiOutput({
+      claims: [
+        claim("c1", "applicant_organization", "Harborlight Youth Alliance"),
+        claim("c2", "amount_requested", "$48,500", {
+          evidence: [ref("Harborlight Youth Alliance", "ev1", "b1")],
+        }),
+      ],
+      unknown_fields: [{ field: "contact", reason: "not_stated" }, { field: "project_period", reason: "not_stated" }],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("EVIDENCE_VALUE_INVALID");
+  });
+
+
+
   it("maps finish reason length to MODEL_OUTPUT_TRUNCATED before parsing", async () => {
     const adapter = mockFor(loiOutput(), "length");
     const result = await createLoiExtractionService({ adapter }).execute(loiInput());

@@ -29,15 +29,9 @@ const PAIRS: [string, string][] = [
     "contracts/tasks/loi.extract.v1/result.schema.json",
     "contracts/tasks/loi.extract.v1/result.schema.json",
   ],
-  [
-    "prompts/loi.extract.v1/1.0.0/manifest.json",
-    "prompts/loi.extract.v1/1.0.0/manifest.json",
-  ],
+  ["prompts/loi.extract.v1/1.0.0/manifest.json", "prompts/loi.extract.v1/1.0.0/manifest.json"],
   ["prompts/loi.extract.v1/1.0.0/system.md", "prompts/loi.extract.v1/1.0.0/system.md"],
-  [
-    "prompts/loi.extract.v1/1.0.0/CHANGELOG.md",
-    "prompts/loi.extract.v1/1.0.0/CHANGELOG.md",
-  ],
+  ["prompts/loi.extract.v1/1.0.0/CHANGELOG.md", "prompts/loi.extract.v1/1.0.0/CHANGELOG.md"],
   ["src/tasks/loi-extract/index.ts", "src/tasks/loi-extract/index.ts"],
   ["src/tasks/loi-extract/types.ts", "src/tasks/loi-extract/types.ts"],
   ["src/tasks/loi-extract/digest.ts", "src/tasks/loi-extract/digest.ts"],

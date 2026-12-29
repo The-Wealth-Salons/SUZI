@@ -13,7 +13,10 @@ function fakeFetch(body: unknown, status = 200) {
   const calls: FetchArgs[] = [];
   const impl = (async (...args: FetchArgs) => {
     calls.push(args);
-    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
   }) as typeof fetch;
   return { impl, calls };
 }

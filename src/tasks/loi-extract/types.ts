@@ -256,6 +256,7 @@ export interface ExecutionReceipt {
     output_schema: "passed";
     evidence_references: "passed";
     evidence_quotes: "passed";
+    evidence_value: "passed";
     field_coverage: "passed";
     claim_integrity: "passed";
   };

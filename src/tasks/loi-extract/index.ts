@@ -4,10 +4,7 @@ export {
   MAX_MODEL_OUTPUT_LENGTH,
   detectInstructionLikeText,
 } from "./service.js";
-export type {
-  CreateLoiExtractionServiceOptions,
-  LoiExtractionService,
-} from "./service.js";
+export type { CreateLoiExtractionServiceOptions, LoiExtractionService } from "./service.js";
 export { createMockAdapter, MOCK_MODEL_REF } from "./adapters/mock.js";
 export {
   createOpenAICompatibleAdapter,

@@ -436,16 +436,17 @@ function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEviden
 
 /**
  * Evidence-supported value rule: for every claim, the extracted value
- * must appear as a case-folded substring inside at least one evidence
- * block referenced by that claim. A claim that quotes evidence correctly
- * but returns a value not supported by it (e.g. "$9,999,999" where the
- * block says "$48,500") is rejected.
+ * must appear as a case-folded substring inside at least one of the
+ * claim's validated quotes. A claim that quotes evidence correctly
+ * but returns a value not supported by that quote (e.g. "$9,999,999"
+ * where the cited quote says "$48,500") is rejected — even if the
+ * value happens to appear elsewhere in the block.
  *
  * Normalization is the same NFC + case fold used for span resolution (no
  * punctuation removal), so the check does not weaken the quote-existence
- * contract. The lookup uses the validated block text from the index, not
- * the claim's quote field, so the check cannot be fooled by a quote that
- * happens to include the fabricated value.
+ * contract. The lookup uses the claim's ref.quote after it has already
+ * been validated to exist in the block, so the check cannot be fooled by
+ * a quote that happens to include the fabricated value.
  */
 function checkClaimValueSupported(index: BlockIndex, output: LoiExtractionOutput): void {
   for (const claim of output.claims) {
@@ -453,9 +454,12 @@ function checkClaimValueSupported(index: BlockIndex, output: LoiExtractionOutput
     if (needle.length === 0) throw new TaskFailure("EVIDENCE_VALUE_INVALID");
     let found = false;
     for (const ref of claim.evidence) {
-      const text = index.get(ref.evidence_id)?.get(ref.block_id);
-      if (text === undefined) continue;
-      if (text.normalize("NFC").toLowerCase().includes(needle)) {
+      // Search the validated quote text, not the full block. The quote has
+      // already passed resolveQuote at this point, so it is guaranteed to
+      // exist in the block and does not need to be re-checked.
+      const quoteText = ref.quote;
+      if (quoteText.length === 0) continue;
+      if (quoteText.normalize("NFC").toLowerCase().includes(needle)) {
         found = true;
         break;
       }

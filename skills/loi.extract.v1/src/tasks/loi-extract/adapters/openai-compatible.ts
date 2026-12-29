@@ -102,7 +102,8 @@ function assertSafeModelBaseUrl(baseUrl: string, label: string): void {
   }
   if (parsed.protocol === "http:" && !isLoopbackHost(parsed.hostname)) {
     throw new ModelConfigurationError(
-      `${label} uses http for a non-loopback host; use https so evidence and credentials are not sent in cleartext.`,
+      `${label} uses http for a non-loopback host; use https so ` +
+        `evidence and credentials are not sent in cleartext.`,
     );
   }
 }
@@ -130,7 +131,8 @@ export function openAICompatibleConfigFromEnv(
     timeoutMs = Number(timeoutRaw);
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
       throw new ModelConfigurationError(
-        `${MODEL_ENV.timeoutMs} must be a positive timer-compatible millisecond integer, got ${timeoutRaw}`,
+        `${MODEL_ENV.timeoutMs} must be a positive timer-compatible millisecond integer, ` +
+          `got ${timeoutRaw}`,
       );
     }
   }
@@ -208,12 +210,41 @@ export function createOpenAICompatibleAdapter(
   // of the object it passed in; if it mutates or reuses that object later,
   // the request must still go to the model the descriptor (and therefore
   // the receipt) names, with the credentials and limits captured here.
+  const timeoutMsRaw = config.timeoutMs;
+  let timeoutMs: number;
+  if (timeoutMsRaw !== undefined) {
+    if (!Number.isSafeInteger(timeoutMsRaw) || timeoutMsRaw <= 0 || timeoutMsRaw > 2_147_483_647) {
+      throw new ModelConfigurationError(
+        "timeoutMs must be a positive timer-compatible millisecond integer for " +
+          "direct-call adapters.",
+      );
+    }
+    timeoutMs = timeoutMsRaw;
+  } else {
+    timeoutMs = 120_000;
+  }
+  const maxResponseBytesRaw = config.maxResponseBytes;
+  let maxResponseBytes: number;
+  if (maxResponseBytesRaw !== undefined) {
+    if (
+      !Number.isFinite(maxResponseBytesRaw) ||
+      !Number.isInteger(maxResponseBytesRaw) ||
+      maxResponseBytesRaw <= 0
+    ) {
+      throw new ModelConfigurationError(
+        "maxResponseBytes must be a positive finite integer for direct-call adapters.",
+      );
+    }
+    maxResponseBytes = maxResponseBytesRaw;
+  } else {
+    maxResponseBytes = MAX_MODEL_RESPONSE_BYTES;
+  }
   const snapshot = {
     baseUrl: config.baseUrl,
     model: config.model,
     ...(config.apiKey !== undefined ? { apiKey: config.apiKey } : {}),
-    timeoutMs: config.timeoutMs ?? 120_000,
-    maxResponseBytes: config.maxResponseBytes ?? MAX_MODEL_RESPONSE_BYTES,
+    timeoutMs,
+    maxResponseBytes,
     fetchImpl: config.fetchImpl ?? fetch,
   };
   const endpoint = chatCompletionsEndpoint(snapshot.baseUrl);
@@ -298,7 +329,10 @@ function parseChatCompletion(body: unknown): AdapterResponse {
   const refusal = m["refusal"];
   const content = m["content"];
   let finishReason: FinishReason;
-  if ((typeof refusal === "string" && refusal.length > 0) || c["finish_reason"] === "content_filter") {
+  if (
+    (typeof refusal === "string" && refusal.length > 0) ||
+    c["finish_reason"] === "content_filter"
+  ) {
     finishReason = "refusal";
   } else if (c["finish_reason"] === "length") {
     finishReason = "length";
