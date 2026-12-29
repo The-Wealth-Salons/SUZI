@@ -728,6 +728,35 @@ function abbreviationMergedSegments(quote: string): string[][] {
 }
 
 /**
+ * Segments with boundary-type information preserved. Like
+ * abbreviationMergedSegments but retains the boundaryBefore of
+ * each output segment's first raw segment (after abbreviation
+ * merges), so address-continuation logic can distinguish newline
+ * continuations from semicolons and periods.
+ */
+function abbreviationMergedSegmentsWithBoundary(
+  quote: string,
+): { tokens: string[]; boundaryBefore: "period" | "newline" | "semicolon" | null }[] {
+  const rawSegments = statementSegmentsWithBoundaries(quote);
+  const out: { tokens: string[]; boundaryBefore: "period" | "newline" | "semicolon" | null }[] = [];
+  for (const seg of rawSegments) {
+    const prev = out[out.length - 1];
+    if (
+      prev !== undefined &&
+      prev.tokens.length > 0 &&
+      seg.boundaryBefore === "period" &&
+      (WORD_ONLY_ABBREVIATION_TOKENS.has(prev.tokens[prev.tokens.length - 1]!) ||
+        prev.tokens[prev.tokens.length - 1]!.length === 1)
+    ) {
+      prev.tokens.push(...seg.tokens);
+    } else {
+      out.push({ tokens: [...seg.tokens], boundaryBefore: seg.boundaryBefore });
+    }
+  }
+  return out;
+}
+
+/**
  * True when the token at `index` in `tokens` is negated: scanning backwards
  * from the token, a negator appears before any word other than an
  * intervening modifier. This preserves negation across modifiers, so a
@@ -841,6 +870,39 @@ const ADDRESS_LIKE_FIELDS = new Set(
   STATEMENT_CONCEPTS.filter((c) => c.concept.endsWith("_address")).map((c) => c.concept),
 );
 
+// Non-concept, non-party field labels whose presence in a segment
+// starts a new field and must stop address-continuation merging
+// (review 6457921384): "Payment status:", "Shipping:", "Notes:" and
+// similar labels are not in STATEMENT_CONCEPTS but still name a
+// distinct field.
+const FIELD_LABEL_WORD_PATTERNS: { head: string; concept?: string }[] = [
+  { head: "payment status", concept: "payment_status" },
+  { head: "notes" },
+  { head: "gift wrap" },
+];
+
+function segmentStartsWithFieldLabel(tokens: string[]): boolean {
+  if (tokens.length === 0) return false;
+  // Party labels (seller, customer, etc.) — already covered by
+  // labelIndices, but also detectable from first-token patterns.
+  if (statementConceptForSegment(tokens) !== undefined) return true;
+  for (const { head } of FIELD_LABEL_WORD_PATTERNS) {
+    const headWords = head.split(" ");
+    if (headWords.length <= tokens.length) {
+      let match = true;
+      for (let i = 0; i < headWords.length; i++) {
+        if (tokens[i] !== headWords[i]) { match = false; break; }
+      }
+      if (match) return true;
+    }
+  }
+  // Standalone monetary label words (e.g. "Shipping:" as first and
+  // only label word of a segment — "Shipping: Free" tokenizes to
+  // ["shipping","free"]).
+  if (MONETARY_LABEL_WORDS[tokens[0]!] !== undefined) return true;
+  return false;
+}
+
 function statementConceptForSegment(tokens: string[]): string | undefined {
   for (const len of [2, 3]) {
     if (tokens.length < len) continue;
@@ -931,20 +993,23 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // Abbreviation-merged segments carrying each segment's LOCAL label
 // token indices (global quote label indices rebased by the
 // segments' cumulative token offsets — merged segments are a
-// partition of the quote's token stream).
+// partition of the quote's token stream) and the boundary type
+// before each segment (review 6457921384 second pass: address
+// continuation must distinguish newline continuations from
+// semicolons and periods).
 function abbreviationMergedSegmentsWithLabels(
   quote: string,
-): { tokens: string[]; labelIndices: Set<number> }[] {
+): { tokens: string[]; labelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] {
   const globalLabels = partyLabelIndicesForQuote(quote);
-  const segments = abbreviationMergedSegments(quote);
-  const out: { tokens: string[]; labelIndices: Set<number> }[] = [];
+  const segments = abbreviationMergedSegmentsWithBoundary(quote);
+  const out: { tokens: string[]; labelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] = [];
   let offset = 0;
-  for (const tokens of segments) {
+  for (const { tokens, boundaryBefore } of segments) {
     const local = new Set<number>();
     for (const g of globalLabels) {
       if (g >= offset && g < offset + tokens.length) local.add(g - offset);
     }
-    out.push({ tokens, labelIndices: local });
+    out.push({ tokens, labelIndices: local, boundaryBefore });
     offset += tokens.length;
   }
   return out;
@@ -1126,20 +1191,22 @@ function statementSegments(text: string): string[][] {
 // gate may cross a period boundary only — never a hard delimiter.
 function statementSegmentsWithBoundaries(
   text: string,
-): { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] {
+): { tokens: string[]; boundaryBefore: "period" | "newline" | "semicolon" | null }[] {
   const parts = text.split(/((?:[;\n\r]+|\.(?=\s|$)|[!?](?=\s|$))+)/);
-  const out: { tokens: string[]; boundaryBefore: "period" | "hard" | null }[] = [];
+  const out: { tokens: string[]; boundaryBefore: "period" | "newline" | "semicolon" | null }[] = [];
   // Boundary state ACCUMULATES across skipped empty segments (review
   // 6452020675): in "Seller: Co; . Customer: Mug" the middle segment
   // normalizes to zero tokens, and the boundary before "Customer" must
-  // still remember the semicolon — hard if ANY intervening delimiter
-  // run was hard, period only if every run was periods.
+  // still remember the semicolon. Precedence: semicolon > newline >
+  // period — a mixed delimiter run with any semicolon is semicolon.
   let pendingSeen = false;
-  let pendingHard = false;
+  let pendingSemicolon = false;
+  let pendingNewline = false;
   for (let i = 0; i < parts.length; i++) {
     if (i % 2 === 1) {
       pendingSeen = true;
-      if (/[;\n\r!?]/.test(parts[i]!)) pendingHard = true;
+      if (/[;!?]/.test(parts[i]!)) pendingSemicolon = true;
+      else if (/[\n\r]/.test(parts[i]!)) pendingNewline = true;
       continue;
     }
     const tokens = normalizeForValueSupport(parts[i]!);
@@ -1149,14 +1216,17 @@ function statementSegmentsWithBoundaries(
       boundaryBefore:
         out.length === 0
           ? null
-          : pendingHard
-            ? "hard"
-            : pendingSeen
-              ? "period"
-              : null,
+          : pendingSemicolon
+            ? "semicolon"
+            : pendingNewline
+              ? "newline"
+              : pendingSeen
+                ? "period"
+                : null,
     });
     pendingSeen = false;
-    pendingHard = false;
+    pendingSemicolon = false;
+    pendingNewline = false;
   }
   return out;
 }
@@ -1498,25 +1568,34 @@ function evaluateValueSupport(
           for (let si = 0; si < segments.length; si++) {
             const { tokens: segment, labelIndices } = segments[si]!;
             // Address continuation lines (review 6457921384): a
-            // hard delimiter (newline) may split a faithful address
-            // across segments ("Delivery address: Main Street\n
-            // Springfield"). Unlabeled continuation segments — those
-            // with no party labels and no statement-concept label of
-            // their own — belong to the same address field. Join them
-            // into an effective segment; reject any continuation that
-            // carries its own label.
+            // newline may split a faithful address across segments
+            // ("Delivery address: Main Street\nSpringfield").
+            // Unlabeled continuation segments — those with no party
+            // labels, no statement-concept label, and no other field
+            // label of their own — belong to the same address field.
+            // Only newline boundaries are crossed (semicolons and
+            // periods end the address), and a continuation segment
+            // that carries its own numeric data (e.g. "99 items
+            // ordered") is a separate statement — not part of the
+            // address — so "Delivery address: 12 Main Street\n99
+            // items ordered" never certifies "12 Main Street 99".
             let effectiveSegment = segment;
             let effLabelIndices: Set<number> | null = null;
             if (ADDRESS_LIKE_FIELDS.has(field)) {
               let j = si + 1;
               while (j < segments.length) {
                 const next = segments[j]!;
+                if (next.boundaryBefore !== "newline") break;
                 if (
                   next.labelIndices.size > 0 ||
-                  statementConceptForSegment(next.tokens) !== undefined
+                  segmentStartsWithFieldLabel(next.tokens)
                 ) {
                   break;
                 }
+                // A continuation segment starting with a numeric
+                // is a separate statement, not an address line
+                // ("99 items ordered", "$5 shipping").
+                if (NUMERIC_TOKEN_RE.test(next.tokens[0]!)) break;
                 j++;
               }
               if (j > si + 1) {
@@ -1744,14 +1823,54 @@ function evaluateValueSupport(
     if (field !== "items") {
       for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
-        for (const { tokens: seg, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
-          const verbatimAt = findContiguousSubsequence(seg, valueTokens);
+        const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
+        for (let si = 0; si < segments.length; si++) {
+          const { tokens: seg, labelIndices, boundaryBefore: _bnd } = segments[si]!;
+          // Address continuation lines for numeric-bearing values
+          // (review 6457921384 second pass): the word-only path
+          // already merges unlabeled continuation segments for
+          // address-like fields; the joint word+numeric path must
+          // apply the same rule so that "12 Main Street\nSpringfield"
+          // is not rejected (its numeric "12" routes it here, and
+          // without continuation the four-token value spans two
+          // segments and matches neither alone). The same safety
+          // rules apply: only newline boundaries, no field labels,
+          // and no numeric-bearing continuation segments.
+          let effSeg = seg;
+          let effLabels = labelIndices;
+          if (ADDRESS_LIKE_FIELDS.has(field)) {
+            let j = si + 1;
+            while (j < segments.length) {
+              const next = segments[j]!;
+              if (next.boundaryBefore !== "newline") break;
+              if (
+                next.labelIndices.size > 0 ||
+                segmentStartsWithFieldLabel(next.tokens)
+              ) {
+                break;
+              }
+              if (NUMERIC_TOKEN_RE.test(next.tokens[0]!)) break;
+              j++;
+            }
+            if (j > si + 1) {
+              const joined: string[] = [...seg];
+              const joinedLabels = new Set(labelIndices);
+              for (let k = si + 1; k < j; k++) {
+                const base = joined.length;
+                joined.push(...segments[k]!.tokens);
+                for (const l of segments[k]!.labelIndices) joinedLabels.add(base + l);
+              }
+              effSeg = joined;
+              effLabels = joinedLabels;
+            }
+          }
+          const verbatimAt = findContiguousSubsequence(effSeg, valueTokens);
           if (
             verbatimAt >= 0 &&
-            !(verbatimAt > 0 && isNegatedAt(seg, verbatimAt)) &&
-            partyOccurrenceOk(field, seg, labelIndices, verbatimAt, valueTokens.length) &&
-            conceptOk(field, seg, verbatimAt, valueTokens.length) &&
-            monetaryRunOk(seg, verbatimAt)
+            !(verbatimAt > 0 && isNegatedAt(effSeg, verbatimAt)) &&
+            partyOccurrenceOk(field, effSeg, effLabels, verbatimAt, valueTokens.length) &&
+            conceptOk(field, effSeg, verbatimAt, valueTokens.length) &&
+            monetaryRunOk(effSeg, verbatimAt)
           ) {
             jointOk = true;
             break;

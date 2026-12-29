@@ -2508,6 +2508,123 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       expect(result.status).toBe("ok");
     }
   });
+
+  // P2 (review 6457921384 second pass): numbered multiline
+  // addresses must be accepted — the joint word+numeric path must
+  // apply address continuation so that "12 Main Street\nSpringfield"
+  // is not rejected.
+  it("accepts a numbered multiline address properly split across a newline", async () => {
+    const text = "Delivery address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street\nSpringfield", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // P2: the equivalent unnumbered address must still work.
+  it("accepts a word-only multiline address split across a newline", async () => {
+    const text = "Delivery address: Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street\nSpringfield", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // P1: semicolons must NOT be treated as address continuation
+  // boundaries — "Delivery address: Main Street; Gift wrap
+  // requested" must not certify "Main Street Gift wrap requested".
+  it("rejects an address fabricated by joining across a semicolon", async () => {
+    const text = "Delivery address: Main Street; Gift wrap requested";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Gift wrap requested", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P1: field labels beyond party labels and statement concepts
+  // must stop address continuation — "Delivery address: Main
+  // Street\nShipping: Free" must not certify "Main Street Shipping
+  // Free" (Shipping is a monetary label).
+  it("rejects an address fabricated by crossing a shipping label on a newline", async () => {
+    const text = "Delivery address: Main Street\nShipping: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Shipping Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P1: numeric-bearing continuation segments are separate
+  // statements, not address lines — "Delivery address: Main
+  // Street\n99 items ordered" must not merge the "99".
+  it("rejects an address fabricated by crossing a numeric-bearing continuation on a newline", async () => {
+    const text = "Delivery address: Main Street\n99 items ordered";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street 99 items ordered", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P1: payment_status label must stop address continuation.
+  it("rejects an address fabricated by crossing a payment status label on a newline", async () => {
+    const text = "Delivery address: Main Street\nPayment status: paid";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Payment status paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // P2: a faithful address WITH a number across a newline that
+  // also contains an address-like word in the continuation must
+  // still work.
+  it("accepts a numbered multiline address with street suffix in continuation", async () => {
+    const text = "Delivery address: 12 Main Street\nSpringfield, OR 97477";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street\nSpringfield, OR 97477", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
