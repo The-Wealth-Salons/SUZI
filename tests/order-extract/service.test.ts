@@ -2677,6 +2677,26 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // P2 (review PRRT_kwDOVcqe487HfxFJ): concept-governed words
+  // inside a value ("Payment Method Road") are NOT labels because
+  // they carry no colon punctuation. The conceptOk fix scans only
+  // concept-label positions in the raw quote for cross-label
+  // conflicts, not every token. "Delivery address: Payment Method
+  // Road" must accept the faithful address value.
+  it("accepts a delivery address containing a concept-label word without colon punctuation", async () => {
+    const text = "Delivery address: Payment Method Road";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Payment Method Road", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

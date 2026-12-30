@@ -937,14 +937,48 @@ function governingConceptForOccurrence(
   return statementConceptForSegment(tokens);
 }
 
-function conceptOk(field: string, tokens: string[], runStart: number, runLength: number): boolean {
+function conceptOk(
+  field: string,
+  tokens: string[],
+  runStart: number,
+  runLength: number,
+  conceptLabelIndices: Set<number>,
+): boolean {
   if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
-  const concept = governingConceptForOccurrence(tokens, runStart);
-  if (concept !== undefined && concept !== field) return false;
-  // A contiguous quote can still span two differently labeled fields.
-  for (let i = runStart + 1; i < runStart + runLength; i++) {
-    const next = statementConceptForSegment(tokens.slice(i, i + 3));
-    if (next !== undefined && next !== field) return false;
+  // Governing concept: the nearest concept-label position before
+  // the run. Only positions that carry label punctuation in the raw
+  // quote are recognized — words inside a value ("Payment Method
+  // Road") do not carry a colon and are NOT labels (review
+  // PRRT_kwDOVcqe487HfxFJ). Preserves nearest-label behavior for
+  // "Cash" and "Pickup" because those are not concept-governed
+  // fields.
+  let governing: string | undefined;
+  for (let i = runStart - 1; i >= 0; i--) {
+    if (conceptLabelIndices.has(i)) {
+      for (const len of [2, 3]) {
+        if (i + len > tokens.length) continue;
+        const head = tokens.slice(i, i + len).join(" ");
+        for (const { pattern, concept } of STATEMENT_CONCEPTS) {
+          if (pattern.test(head)) { governing = concept; break; }
+        }
+        if (governing !== undefined) break;
+      }
+      break;
+    }
+  }
+  if (governing !== undefined && governing !== field) return false;
+  // A contiguous quote can still span two differently labeled
+  // fields when a concept label appears inside the run.
+  for (let i = runStart; i < runStart + runLength && i < tokens.length; i++) {
+    if (!conceptLabelIndices.has(i)) continue;
+    for (const len of [2, 3]) {
+      if (i + len > tokens.length) continue;
+      const head = tokens.slice(i, i + len).join(" ");
+      for (const { pattern, concept } of STATEMENT_CONCEPTS) {
+        if (pattern.test(head) && concept !== field) return false;
+      }
+    }
+    break;
   }
   return true;
 }
@@ -992,6 +1026,24 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
   return indices;
 }
 
+// Concept-label positions computed from the raw quote (review
+// PRRT_kwDOVcqe487HfxFJ): concept-governed fields use label
+// punctuation (colon) to distinguish actual labels from matching
+// words inside a value. "Delivery address: Payment Method Road"
+// must not treat "Payment Method" (no colon) as a label — it is
+// part of the address value. Mirrors partyLabelIndicesForQuote.
+const CONCEPT_LABEL_RE =
+  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:/gi;
+
+function conceptLabelIndicesForQuote(quote: string): Set<number> {
+  const indices = new Set<number>();
+  const normalized = quote.normalize("NFKC");
+  for (const match of normalized.matchAll(CONCEPT_LABEL_RE)) {
+    indices.add(normalizeForValueSupport(normalized.slice(0, match.index)).length);
+  }
+  return indices;
+}
+
 // Abbreviation-merged segments carrying each segment's LOCAL label
 // token indices (global quote label indices rebased by the
 // segments' cumulative token offsets — merged segments are a
@@ -1001,17 +1053,22 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // semicolons and periods).
 function abbreviationMergedSegmentsWithLabels(
   quote: string,
-): { tokens: string[]; labelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] {
+): { tokens: string[]; labelIndices: Set<number>; conceptLabelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] {
   const globalLabels = partyLabelIndicesForQuote(quote);
+  const globalConceptLabels = conceptLabelIndicesForQuote(quote);
   const segments = abbreviationMergedSegmentsWithBoundary(quote);
-  const out: { tokens: string[]; labelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] = [];
+  const out: { tokens: string[]; labelIndices: Set<number>; conceptLabelIndices: Set<number>; boundaryBefore: "period" | "newline" | "semicolon" | null }[] = [];
   let offset = 0;
   for (const { tokens, boundaryBefore } of segments) {
     const local = new Set<number>();
     for (const g of globalLabels) {
       if (g >= offset && g < offset + tokens.length) local.add(g - offset);
     }
-    out.push({ tokens, labelIndices: local, boundaryBefore });
+    const localConcept = new Set<number>();
+    for (const g of globalConceptLabels) {
+      if (g >= offset && g < offset + tokens.length) localConcept.add(g - offset);
+    }
+    out.push({ tokens, labelIndices: local, conceptLabelIndices: localConcept, boundaryBefore });
     offset += tokens.length;
   }
   return out;
@@ -1568,7 +1625,7 @@ function evaluateValueSupport(
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
           for (let si = 0; si < segments.length; si++) {
-            const { tokens: segment, labelIndices } = segments[si]!;
+            const { tokens: segment, labelIndices, conceptLabelIndices } = segments[si]!;
             // Address continuation lines (review 6457921384): a
             // newline may split a faithful address across segments
             // ("Delivery address: Main Street\nSpringfield").
@@ -1583,6 +1640,7 @@ function evaluateValueSupport(
             // items ordered" never certifies "12 Main Street 99".
             let effectiveSegment = segment;
             let effLabelIndices: Set<number> | null = null;
+            let effConceptLabelIndices: Set<number> | null = null;
             if (ADDRESS_LIKE_FIELDS.has(field)) {
               let j = si + 1;
               while (j < segments.length) {
@@ -1611,13 +1669,16 @@ function evaluateValueSupport(
               if (j > si + 1) {
                 const joined: string[] = [...segment];
                 const joinedLabels = new Set(labelIndices);
+                const joinedConceptLabels = new Set(conceptLabelIndices);
                 for (let k = si + 1; k < j; k++) {
                   const base = joined.length;
                   joined.push(...segments[k]!.tokens);
                   for (const l of segments[k]!.labelIndices) joinedLabels.add(base + l);
+                  for (const l of segments[k]!.conceptLabelIndices) joinedConceptLabels.add(base + l);
                 }
                 effectiveSegment = joined;
                 effLabelIndices = joinedLabels;
+                effConceptLabelIndices = joinedConceptLabels;
               }
             }
             // Party-label binding is PER-OCCURRENCE (reviews
@@ -1646,8 +1707,9 @@ function evaluateValueSupport(
               if (!run) continue;
               if (start > 0 && isNegatedAt(effectiveSegment, start)) continue;
               const labels = effLabelIndices ?? labelIndices;
+              const conceptLabels = effConceptLabelIndices ?? conceptLabelIndices;
               if (!partyOccurrenceOk(field, effectiveSegment, labels, start, valueWords.length)) continue;
-              if (!conceptOk(field, effectiveSegment, start, valueWords.length)) continue;
+              if (!conceptOk(field, effectiveSegment, start, valueWords.length, conceptLabels)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
@@ -1835,7 +1897,7 @@ function evaluateValueSupport(
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
         for (let si = 0; si < segments.length; si++) {
-          const { tokens: seg, labelIndices, boundaryBefore: _bnd } = segments[si]!;
+          const { tokens: seg, labelIndices, conceptLabelIndices, boundaryBefore: _bnd } = segments[si]!;
           // Address continuation lines for numeric-bearing values
           // (review 6457921384 second pass): the word-only path
           // already merges unlabeled continuation segments for
@@ -1848,6 +1910,7 @@ function evaluateValueSupport(
           // and no numeric-bearing continuation segments.
           let effSeg = seg;
           let effLabels = labelIndices;
+          let effConceptLabels = conceptLabelIndices;
           if (ADDRESS_LIKE_FIELDS.has(field)) {
             let j = si + 1;
             while (j < segments.length) {
@@ -1876,13 +1939,16 @@ function evaluateValueSupport(
             if (j > si + 1) {
               const joined: string[] = [...seg];
               const joinedLabels = new Set(labelIndices);
+              const joinedConceptLabels = new Set(conceptLabelIndices);
               for (let k = si + 1; k < j; k++) {
                 const base = joined.length;
                 joined.push(...segments[k]!.tokens);
                 for (const l of segments[k]!.labelIndices) joinedLabels.add(base + l);
+                for (const l of segments[k]!.conceptLabelIndices) joinedConceptLabels.add(base + l);
               }
               effSeg = joined;
               effLabels = joinedLabels;
+              effConceptLabels = joinedConceptLabels;
             }
           }
           const verbatimAt = findContiguousSubsequence(effSeg, valueTokens);
@@ -1890,7 +1956,7 @@ function evaluateValueSupport(
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(effSeg, verbatimAt)) &&
             partyOccurrenceOk(field, effSeg, effLabels, verbatimAt, valueTokens.length) &&
-            conceptOk(field, effSeg, verbatimAt, valueTokens.length) &&
+            conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels) &&
             monetaryRunOk(effSeg, verbatimAt)
           ) {
             jointOk = true;
@@ -1906,7 +1972,7 @@ function evaluateValueSupport(
       // item line containing "St." is one item line; merged segments
       // rejoin only abbreviation periods, never hard delimiters, so
       // cross-item splices stay rejected.
-      for (const { tokens: segment, labelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
+      for (const { tokens: segment, labelIndices, conceptLabelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
         // The value's COMPLETE token sequence — words and numerics
         // interleaved exactly as written — must occur as one contiguous,
         // non-negated run inside this single segment: the complete
@@ -1931,7 +1997,7 @@ function evaluateValueSupport(
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
-          if (!conceptOk(field, segment, start, valueTokens.length)) continue;
+          if (!conceptOk(field, segment, start, valueTokens.length, conceptLabelIndices)) continue;
           if (!monetaryRunOk(segment, start)) continue;
           jointOk = true;
           break;
