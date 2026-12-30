@@ -566,18 +566,6 @@ function clauseHasCompletedEvent(clause: string): boolean {
     /\b(countersigned|notarized|signed|approved|granted|paid|submitted|completed|recorded|filed|issued)\b/gi;
   let completed = false;
   for (const pm of clause.matchAll(participleRe)) {
-    // A present-tense main verb BEFORE the participle is the
-    // clause's event (review 6457197603): "the coordinator
-    // receives signed forms" — the participle only describes the
-    // forms; the receipt is present-tense and unrecorded.
-    const beforeParticiple = clause.slice(0, pm.index);
-    if (
-      /\b(?:approves|approving|signs|signing|grants|granting|consents|consenting|receives|receiving|notarizes|notarizing|submits|provides|issues|returns|completes|finalizes|authorizes|obtains|secures)\b/i.test(
-        beforeParticiple,
-      )
-    ) {
-      continue;
-    }
     const beforeWords = clause
       .slice(0, pm.index)
       .trimEnd()
@@ -666,6 +654,30 @@ function clauseHasCompletedEvent(clause: string): boolean {
       prevWord === "filing"
     ) {
       continue;
+    }
+    // A present-tense main verb governor followed by a content
+    // word after the participle means the participle is
+    // adjectival, not a completed event (SUZI#52): "the
+    // coordinator gets signed forms" — "gets" is the clause's
+    // present-tense main verb, and "signed" describes "forms".
+    if (
+      /^(?:is|are|was|were|be|been|being|am|have|has|had|having|do|does|did|doing|will|shall|would|should|could|might|may|must|can|cannot)$/i.test(
+        prevWord,
+      ) === false &&
+      /(?:[^s]s|[^u]es|ing)$/.test(prevWord) &&
+      !/ss$/.test(prevWord) &&
+      prevWord.length > 2
+    ) {
+      const after = clause.slice(pm.index! + pm[0].length);
+      const nm = after.match(/^\s*(\w+)/);
+      if (
+        nm &&
+        /^(?:by|to|for|with|from|in|on|at|as|of|or|and|but|the|a|an|that|this|her|his|their|its)$/i.test(
+          nm[1]!,
+        ) === false
+      ) {
+        continue;
+      }
     }
     completed = true;
   }

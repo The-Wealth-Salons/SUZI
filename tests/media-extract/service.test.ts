@@ -835,6 +835,20 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Elena Ruiz granted consent for photos only upon approval.",
     "Consent records: Elena Ruiz — photo — granted only after approval is obtained.",
     "Elena Ruiz granted consent for photos provided approval is obtained.",
+    // Adjectival participle with a present-tense main verb governor
+    // not in the enumerated exclusion list (SUZI#52): the
+    // participle describes a noun, not a completed event.
+    "Elena Ruiz granted consent for photos after the coordinator gets signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after the coordinator gets signed forms.",
+    "Elena Ruiz granted consent for photos after the coordinator needs signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after the coordinator needs signed forms.",
+    "Elena Ruiz granted consent for photos after the coordinator wants signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after the coordinator wants signed forms.",
+    "Elena Ruiz granted consent for photos when she signed the release and the coordinator gets signed forms.",
+    "Consent records: Elena Ruiz — photo — granted when she signed the release and the coordinator gets signed forms.",
+    "Elena Ruiz granted consent for photos after the coordinator takes signed forms.",
+    "Elena Ruiz granted consent for photos after the coordinator obtains signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after the coordinator obtains signed forms.",
   ]) {
     it(`rejects a conditional-construction entry: ${text.slice(0, 44)}…`, async () => {
       const input = mediaInput({
