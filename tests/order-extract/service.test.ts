@@ -2873,6 +2873,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
+
+  // P2 (review 6563397935): standalone monetary labels such as
+  // "Shipping:" and "Subtotal:" name distinct order fields and
+  // must stop a concept-governed value from consuming them, even
+  // within a comma-separated statement where address continuation
+  // does not split segments.
+  it("rejects a delivery address crossing a Shipping label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Shipping: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Shipping Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing a Subtotal label within one comma-separated statement (word-only path)", async () => {
+    const text = "Delivery address: Main Street, Subtotal: $60.00";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Subtotal $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

@@ -908,6 +908,18 @@ const FIELD_LABEL_WORD_PATTERNS: { head: string; concept?: string }[] = [
   { head: "gift wrap" },
   { head: "currency" },
   { head: "items" },
+  { head: "shipping", concept: "shipping_amount" },
+  { head: "subtotal", concept: "subtotal" },
+  { head: "sub-total", concept: "subtotal" },
+  { head: "sub_total", concept: "subtotal" },
+  { head: "tax", concept: "tax_amount" },
+  { head: "handling", concept: "handling_amount" },
+  { head: "discount", concept: "discount_amount" },
+  { head: "deposit", concept: "deposit_amount" },
+  { head: "balance", concept: "balance_amount" },
+  { head: "adjustment", concept: "adjustment_amount" },
+  { head: "credit", concept: "credit_amount" },
+  { head: "total", concept: "total_amount" },
 ];
 
 function segmentStartsWithFieldLabel(tokens: string[]): boolean {
@@ -1080,7 +1092,7 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // must not treat "Payment Method" (no colon) as a label — it is
 // part of the address value. Mirrors partyLabelIndicesForQuote.
 const CONCEPT_LABEL_RE =
-  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:/gi;
+  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:|\b(?:shipping|subtotal|sub-total|sub_total|tax|handling|discount|deposit|balance|adjustment|credit|total)\s*:/gi;
 
 function conceptLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();
