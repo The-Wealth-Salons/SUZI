@@ -984,21 +984,36 @@ function conceptOk(
   conceptLabelIndices: Set<number>,
 ): boolean {
   if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
-  // Governing concept: the nearest concept-label position before
-  // the run. Only positions that carry label punctuation in the raw
-  // quote are recognized — words inside a value ("Payment Method
-  // Road") do not carry a colon and are NOT labels (review
-  // PRRT_kwDOVcqe487HfxFJ). Preserves nearest-label behavior for
-  // "Cash" and "Pickup" because those are not concept-governed
-  // fields.
+  // Governing concept: the nearest label position before the run.
+  // Only positions that carry label punctuation in the raw quote
+  // are recognized — words inside a value ("Payment Method Road")
+  // do not carry a colon and are NOT labels (review
+  // PRRT_kwDOVcqe487HfxFJ). The nearest label may be a non-concept
+  // field boundary such as "Shipping amount:" or "Total due:";
+  // those must resolve to their own concept so a value that starts
+  // after them is not mis-certified as a concept-governed field
+  // (review 6565372443).
   let governing: string | undefined;
   for (let i = runStart - 1; i >= 0; i--) {
     if (conceptLabelIndices.has(i)) {
-      for (const len of [2, 3]) {
+      for (const len of [1, 2, 3]) {
         if (i + len > tokens.length) continue;
         const head = tokens.slice(i, i + len).join(" ");
         for (const { pattern, concept } of STATEMENT_CONCEPTS) {
           if (pattern.test(head)) { governing = concept; break; }
+        }
+        if (governing !== undefined) break;
+        // Non-concept field labels (Notes, Payment status,
+        // Shipping amount, Total due, Currency, Items, Gift wrap,
+        // etc.) are recorded in conceptLabelIndices but are not in
+        // STATEMENT_CONCEPTS. Resolve them through
+        // FIELD_LABEL_WORD_PATTERNS so they govern occurrences that
+        // follow them.
+        for (const { head: labelHead, concept: labelConcept } of FIELD_LABEL_WORD_PATTERNS) {
+          if (head === labelHead) {
+            governing = labelConcept ?? labelHead;
+            break;
+          }
         }
         if (governing !== undefined) break;
       }

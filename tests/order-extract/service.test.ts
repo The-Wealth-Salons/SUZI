@@ -2939,6 +2939,38 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  // P2 — Values that start AFTER a non-concept label must be governed
+  // by that label.  Without this, "Free" after "Shipping amount:" or
+  // "$60.00" after "Total due:" could be certified as a delivery
+  // address (review 6565372443).
+  it("rejects a delivery_address value that starts after a Shipping amount label (word-only path)", async () => {
+    const text = "Delivery address: 12 Main Street, Shipping amount: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Free", { evidence: [ref("Free", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery_address value that starts after a Total due label (numeric-only path)", async () => {
+    const text = "Delivery address: Main Street, Total due: $60.00";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "$60.00", { evidence: [ref("$60.00", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("accepts a faithful delivery address when Shipping amount is a separate field (positive control)", async () => {
     const text = "Delivery address: 12 Main Street, Shipping amount: Free";
     const input = orderInput({

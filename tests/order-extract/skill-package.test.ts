@@ -380,6 +380,42 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
 
+  // P2 — Values that start AFTER a non-concept label must be governed
+  // by that label in the packaged service too (review 6565372443).
+  it("rejects a delivery_address value that starts after a Shipping amount label (packaged copy, word-only path)", async () => {
+    const text = "Delivery address: 12 Main Street, Shipping amount: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Free", { evidence: [ref("Free", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a delivery_address value that starts after a Total due label (packaged copy, numeric-only path)", async () => {
+    const text = "Delivery address: Main Street, Total due: $60.00";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "$60.00", { evidence: [ref("$60.00", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
   it("accepts a faithful delivery address when Shipping amount is a separate field (packaged copy, positive control)", async () => {
     const text = "Delivery address: 12 Main Street, Shipping amount: Free";
     const input = orderInput({
