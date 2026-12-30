@@ -864,6 +864,62 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // Media-extract completion safeguards — SUZI#52 P1 regressions
+  // (reviews 6454916865, 6455393151, 6455766013).
+  //
+  // (1) Every after-prerequisite is checked independently (review
+  //     6454916865): a completed first prerequisite must not
+  //     fulfil an uncompleted second one.
+  // (2) Present-passive after-prerequisites are rejected across
+  //     ordinary intervening modifiers (review 6455393151).
+  // (3) Plural event nouns that end in -s still read as their
+  //     singulars in the exclusion list (review 6455766013).
+
+  for (const text of [
+    // Review 6454916865 — every after-prerequisite independently
+    "Elena Ruiz granted consent for photos after she signed the release and after the coordinator approves publication.",
+    "Consent records: Elena Ruiz — photo — granted after she signed the release and after the coordinator approves publication.",
+    // Review 6455393151 — present-passive across ordinary intervening modifiers
+    "Elena Ruiz granted consent for photos after the release is then signed.",
+    "Consent records: Elena Ruiz — photo — granted after the release is then signed.",
+    // Review 6455766013 — plural event nouns in the exclusion list
+    "Elena Ruiz granted consent for photos after she receives approvals granted by the coordinator.",
+  ]) {
+    it(`SUZI#52 P1 completion safeguard: rejects ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  // Affirmative control: a genuinely completed after-prerequisite
+  // preserves the entry (the participle is governed by a subject
+  // pronoun and no unfulfilled prerequisite follows it).
+  for (const text of [
+    "Elena Ruiz granted consent for photos after she signed the release.",
+    "Consent records: Elena Ruiz — photo — granted after she signed the release.",
+  ]) {
+    it(`SUZI#52 P1 affirmative control: accepts a completed prerequisite: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    });
+  }
+
   // Leading conditional constructions void entries too (review
   // 6452867096): "Only after approval is obtained, Elena Ruiz
   // granted consent for photos." states a prerequisite.
