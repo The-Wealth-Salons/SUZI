@@ -2984,6 +2984,81 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // P1 (review 6565792970): party labels are field boundaries too.
+  // A value wholly after a different party's label must not be
+  // certified as a concept-governed field.
+  it("rejects a delivery_address value that starts after a Customer label (word-only path)", async () => {
+    const text = "Delivery address: Main Street, Customer: Mug Club";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Mug Club", { evidence: [ref("Mug Club", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery_address value that starts after a Customer label (numeric-bearing path)", async () => {
+    const text = "Delivery address: Main Street, Customer: Studio 54";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Studio 54", { evidence: [ref("Studio 54", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery_address run that crosses a Customer label", async () => {
+    const text = "Delivery address: Main Street, Customer: Mug Club";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Customer Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery_address value that starts after a Seller label", async () => {
+    const text = "Seller: Blue Market, Delivery address: 22 Harbor";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Blue Market", { evidence: [ref("Blue Market", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: the faithful address before the party label
+  // is still accepted.
+  it("accepts a faithful delivery address before a Customer label", async () => {
+    const text = "Delivery address: Main Street, Customer: Mug Club";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

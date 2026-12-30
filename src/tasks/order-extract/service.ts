@@ -982,6 +982,7 @@ function conceptOk(
   runStart: number,
   runLength: number,
   conceptLabelIndices: Set<number>,
+  partyLabelIndices: Set<number>,
 ): boolean {
   if (!CONCEPT_GOVERNED_FIELDS.has(field)) return true;
   // Governing concept: the nearest label position before the run.
@@ -992,9 +993,20 @@ function conceptOk(
   // field boundary such as "Shipping amount:" or "Total due:";
   // those must resolve to their own concept so a value that starts
   // after them is not mis-certified as a concept-governed field
-  // (review 6565372443).
+  // (review 6565372443). Party labels are also boundaries: a value
+  // wholly after "Customer:" belongs to the customer field, not to
+  // an earlier delivery_address label (review 6565792970).
   let governing: string | undefined;
   for (let i = runStart - 1; i >= 0; i--) {
+    // Party labels bind first by proximity if the nearest label is
+    // a party label.
+    const partyField = partyLabelIndices.has(i)
+      ? PARTY_FIELD_FOR_LABEL.get(tokens[i]!)
+      : undefined;
+    if (partyField !== undefined) {
+      governing = partyField;
+      break;
+    }
     if (conceptLabelIndices.has(i)) {
       for (const len of [1, 2, 3]) {
         if (i + len > tokens.length) continue;
@@ -1033,7 +1045,14 @@ function conceptOk(
   // when the run crosses a non-concept field label such as
   // "Notes:" or "Payment status:" — those are field boundaries
   // that no concept-governed value may consume.
+  // Party labels inside the run are a boundary too (review
+  // 6565792970): "Delivery address: Main Street, Customer: Mug
+  // Club" must not certify "Mug Club" as delivery_address.
   for (let i = runStart; i < runStart + runLength && i < tokens.length; i++) {
+    const partyField = partyLabelIndices.has(i)
+      ? PARTY_FIELD_FOR_LABEL.get(tokens[i]!)
+      : undefined;
+    if (partyField !== undefined && partyField !== field) return false;
     if (!conceptLabelIndices.has(i)) continue;
     for (const len of [1, 2, 3]) {
       if (i + len > tokens.length) continue;
@@ -1793,7 +1812,7 @@ function evaluateValueSupport(
               const labels = effLabelIndices ?? labelIndices;
               const conceptLabels = effConceptLabelIndices ?? conceptLabelIndices;
               if (!partyOccurrenceOk(field, effectiveSegment, labels, start, valueWords.length)) continue;
-              if (!conceptOk(field, effectiveSegment, start, valueWords.length, conceptLabels)) continue;
+              if (!conceptOk(field, effectiveSegment, start, valueWords.length, conceptLabels, labels)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
               // amount, and "Shipping: Free" claimed as total_amount
@@ -2040,7 +2059,7 @@ function evaluateValueSupport(
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(effSeg, verbatimAt)) &&
             partyOccurrenceOk(field, effSeg, effLabels, verbatimAt, valueTokens.length) &&
-            conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels) &&
+            conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels, effLabels) &&
             monetaryRunOk(effSeg, verbatimAt)
           ) {
             jointOk = true;
@@ -2081,7 +2100,7 @@ function evaluateValueSupport(
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
-          if (!conceptOk(field, segment, start, valueTokens.length, conceptLabelIndices)) continue;
+          if (!conceptOk(field, segment, start, valueTokens.length, conceptLabelIndices, labelIndices)) continue;
           if (!monetaryRunOk(segment, start)) continue;
           jointOk = true;
           break;

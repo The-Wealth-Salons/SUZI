@@ -432,4 +432,40 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
   });
+
+  // P1 (review 6565792970): party labels are field boundaries in
+  // the packaged copy too.
+  it("rejects a delivery_address value that starts after a Customer label (packaged copy, word-only path)", async () => {
+    const text = "Delivery address: Main Street, Customer: Mug Club";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Mug Club", { evidence: [ref("Mug Club", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts a faithful delivery address before a Customer label (packaged copy, positive control)", async () => {
+    const text = "Delivery address: Main Street, Customer: Mug Club";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });
