@@ -659,6 +659,18 @@ function assignmentMatches(
         // 6456463517): the first non-adverb word is the main verb
         // or its object — polarity is decided by then. The phrase
         // "in fact" is consumed as BOTH tokens (review 6457181862).
+        // Negative adverbial phrases "in no way" and "at no point"
+        // are ordinary negators whose first token is a preposition,
+        // not an adverb — consume the whole phrase as a negator
+        // (review 6468794).
+        if (
+          (w === "in" || w === "at") &&
+          tailWords[wi + 1] === "no" &&
+          (tailWords[wi + 2] === "way" || tailWords[wi + 2] === "point")
+        ) {
+          negated = true;
+          break;
+        }
         if (w === "in" && tailWords[wi + 1] === "fact") {
           wi++;
           continue;
@@ -1043,6 +1055,15 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
     const t = nextTokens[ti]!;
     if (/^(?:not|never)$/.test(t)) return false;
     if (t === "no" && nextTokens[ti + 1] === "longer") return false;
+    // Negative adverbial phrases "in no way" and "at no point"
+    // are ordinary negators whose first token is a preposition,
+    // not an adverb — consume the whole phrase as a negator
+    // (review 6468794).
+    if (
+      (t === "in" || t === "at") &&
+      nextTokens[ti + 1] === "no" &&
+      (nextTokens[ti + 2] === "way" || nextTokens[ti + 2] === "point")
+    ) return false;
     // "in fact" is one adverbial phrase — consume BOTH tokens
     // (review 6457181862).
     if (t === "in" && nextTokens[ti + 1] === "fact") {

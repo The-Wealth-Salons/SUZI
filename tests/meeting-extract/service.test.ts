@@ -2274,6 +2274,110 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("detects 'in no way' and 'at no point' as negated commitments in both third-person and first-person scans (review 6468794)", async () => {
+    const cases: { text: string; quote: string; owner: string }[] = [
+      {
+        // Third-person "in no way"
+        text: "Priya Nair: Marcus Bell will in no way order the storage bins.",
+        quote: "order the storage bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // Third-person "at no point"
+        text: "Priya Nair: Marcus Bell will at no point order the storage bins.",
+        quote: "order the storage bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // First-person "in no way"
+        text: "Marcus Bell: I will in no way order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // First-person "at no point"
+        text: "Marcus Bell: I will at no point order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // Third-person "no longer" (already covered in 6457637154 — control)
+        text: "Priya Nair: Marcus Bell will no longer order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // First-person "no longer" (already covered in 6457637154 — control)
+        text: "Marcus Bell: I will no longer order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("accepts affirmative commitments with 'at' or 'in' prepositions that are not negative adverbial phrases (review 6468794)", async () => {
+    const cases: { text: string; quote: string; owner: string }[] = [
+      {
+        // "at noon" is a temporal phrase, not "at no point"
+        text: "Priya Nair: Marcus Bell will order bins at noon.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        // "in good time" is not "in no way"
+        text: "Priya Nair: Marcus Bell will in good time draft the schedule.",
+        quote: "draft the schedule",
+        owner: "Marcus Bell",
+      },
+      {
+        // "at the meeting" is a location, not a negator
+        text: "Priya Nair: Marcus Bell will at the meeting order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("treats a same day/month date in a different year as a new deadline (review 6454143095)", async () => {
     const text =
       "Priya Nair: Marcus Bell will order bins by January 20, 2027 and negotiate the contract by January 20, 2028.";
