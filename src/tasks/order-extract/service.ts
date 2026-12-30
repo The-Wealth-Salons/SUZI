@@ -1002,13 +1002,25 @@ function conceptOk(
   // be caught. "Delivery address: Main Street, Delivery address:
   // Annex, Payment method: Cash" must reject the delivery_address
   // claim because it crosses into "Payment method:".
+  // Extended (review PRR_kwDOVcqe488AAAABhxDZnA): also reject
+  // when the run crosses a non-concept field label such as
+  // "Notes:" or "Payment status:" — those are field boundaries
+  // that no concept-governed value may consume.
   for (let i = runStart; i < runStart + runLength && i < tokens.length; i++) {
     if (!conceptLabelIndices.has(i)) continue;
-    for (const len of [2, 3]) {
+    for (const len of [1, 2, 3]) {
       if (i + len > tokens.length) continue;
       const head = tokens.slice(i, i + len).join(" ");
       for (const { pattern, concept } of STATEMENT_CONCEPTS) {
         if (pattern.test(head) && concept !== field) return false;
+      }
+      // Non-concept field labels (and concept labels not in
+      // STATEMENT_CONCEPTS) that appear inside a concept-governed
+      // value's run are always a boundary: the value has crossed
+      // into a different field.
+      // (review PRR_kwDOVcqe488AAAABhxDZnA)
+      for (const { head: labelHead } of FIELD_LABEL_WORD_PATTERNS) {
+        if (head === labelHead) return false;
       }
     }
   }
@@ -1068,7 +1080,7 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // must not treat "Payment Method" (no colon) as a label — it is
 // part of the address value. Mirrors partyLabelIndicesForQuote.
 const CONCEPT_LABEL_RE =
-  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:/gi;
+  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:/gi;
 
 function conceptLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();

@@ -2762,6 +2762,69 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Regression: conceptOk must reject a concept-governed value
+  // whose run crosses a non-concept field label (review
+  // PRR_kwDOVcqe488AAAABhxDZnA).  "Notes:" and
+  // "Payment status:" are actual order-field labels and a
+  // delivery-address value may not consume them.
+  it("rejects a delivery address crossing a Notes label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Notes: gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street, Notes: gift wrap", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing a Payment status label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street, Payment status: paid", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing a Notes label within one comma-separated statement (word-only path)", async () => {
+    const text = "Delivery address: Main Street, Notes: gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street, Notes: gift wrap", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: the faithful address value without the
+  // trailing field label is still accepted.
+  it("accepts the faithful delivery address without the trailing field label", async () => {
+    const text = "Delivery address: 12 Main Street, Notes: gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
