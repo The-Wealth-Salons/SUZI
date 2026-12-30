@@ -224,6 +224,23 @@ describe("resource extraction evaluation scoring", () => {
     expect(score.spuriousClaims).toBe(1);
   });
 
+  it.each([
+    ["$25", "The price is not $25"],
+    ["$25", "No payment of $25 is required"],
+  ] as const)(
+    "rejects a negated monetary claim using the full monetary vocabulary (%s)",
+    (gold, claim) => {
+      expect(valueMatches(gold, claim, "cost")).toBe(false);
+      const score = scoreCase(
+        fixture("d01-clean-career-center"),
+        accepted([{ field: "cost", value: claim }]),
+        1,
+      );
+      expect(score.matchedValues).toBe(0);
+      expect(score.spuriousClaims).toBe(1);
+    },
+  );
+
   it("accepts a paid cost component in a separate clause from a free-service clause", () => {
     expect(valueMatches("$25", "No charge; coaching costs $25", "cost")).toBe(true);
     const score = scoreCase(
