@@ -2237,9 +2237,15 @@ function evaluateValueSupport(
                 if (oi === qnIdx) continue;
                 const oqn = quoteNumericSeqs[oi]!;
                 const oQuoteText = quoteTextsForSeqs[oi] ?? "";
-                // Search this other quote's numerics for the same
-                // subsequence; if found, check its label.
-                for (let oStart = 0; oStart < oqn.tokens.length && otherLabelOk; oStart++) {
+                // Enumerate every matching occurrence of the value's
+                // numeric subsequence in this other quote (review
+                // PRR_kwDOVcqe488AAAABhtVmcQ): the first occurrence
+                // may be unlabeled and hide a later occurrence that
+                // carries a different monetary label. If ANY matching
+                // occurrence is governed by a label for a different
+                // field, the unlabeled candidate cannot prove the
+                // claimed field.
+                for (let oStart = 0; oStart < oqn.tokens.length && otherLabelOk; ) {
                   let om = 0;
                   let oQi = oStart;
                   let oLastIdx = -1;
@@ -2267,7 +2273,10 @@ function evaluateValueSupport(
                   if (oLabel !== undefined && oLabel !== field) {
                     otherLabelOk = false;
                   }
-                  break;
+                  // Advance past this occurrence's first matched
+                  // numeric to keep searching for later occurrences
+                  // of the same subsequence in this quote.
+                  oStart = oStart + 1;
                 }
               }
               if (!otherLabelOk) {
