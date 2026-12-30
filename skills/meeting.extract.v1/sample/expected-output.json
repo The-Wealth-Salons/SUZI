@@ -1,0 +1,305 @@
+{
+  "status": "ok",
+  "data": {
+    "contract_version": "1.0",
+    "task": "meeting.extract.v1",
+    "request_id": "example-req-meeting-0001",
+    "outcome": "extracted",
+    "abstention_reason": null,
+    "claims": [
+      {
+        "claim_id": "c1",
+        "field": "meeting_title",
+        "value": "Volunteer Planning Meeting",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Volunteer Planning Meeting",
+            "span": {
+              "start": 0,
+              "end": 26,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "field": "meeting_date",
+        "value": "January 12, 2027",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "January 12, 2027",
+            "span": {
+              "start": 57,
+              "end": 73,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "field": "facilitator",
+        "value": "Priya Nair",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b1",
+            "quote": "Facilitated by Priya Nair",
+            "span": {
+              "start": 75,
+              "end": 100,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "field": "attendees",
+        "value": "Priya Nair",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Priya Nair",
+            "span": {
+              "start": 11,
+              "end": 21,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c5",
+        "field": "attendees",
+        "value": "Marcus Bell",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Marcus Bell",
+            "span": {
+              "start": 23,
+              "end": 34,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c6",
+        "field": "attendees",
+        "value": "Sofia Reyes",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Sofia Reyes",
+            "span": {
+              "start": 36,
+              "end": 47,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c7",
+        "field": "attendees",
+        "value": "Tom Okafor",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b2",
+            "quote": "Tom Okafor",
+            "span": {
+              "start": 53,
+              "end": 63,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c8",
+        "field": "decisions",
+        "value": "Move the pantry opening to Saturdays",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "We agreed to move the pantry opening to Saturdays",
+            "span": {
+              "start": 12,
+              "end": 61,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c9",
+        "field": "decisions",
+        "value": "Cap each shift at six volunteers",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b3",
+            "quote": "The group decided to cap each shift at six volunteers",
+            "span": {
+              "start": 76,
+              "end": 129,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c10",
+        "field": "action_items",
+        "value": "Draft the volunteer schedule",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "I will draft the volunteer schedule by January 20, 2027",
+            "span": {
+              "start": 13,
+              "end": 68,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "owner": "Sofia Reyes",
+        "due_date": "January 20, 2027",
+        "owner_unknown_reason": null,
+        "due_date_unknown_reason": null
+      },
+      {
+        "claim_id": "c11",
+        "field": "action_items",
+        "value": "Order the storage bins",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "Marcus Bell will order the storage bins",
+            "span": {
+              "start": 82,
+              "end": 121,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "owner": "Marcus Bell",
+        "due_date": null,
+        "owner_unknown_reason": null,
+        "due_date_unknown_reason": "not_stated"
+      },
+      {
+        "claim_id": "c12",
+        "field": "action_items",
+        "value": "Contact the bakery about donations",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b4",
+            "quote": "I will contact the bakery about donations",
+            "span": {
+              "start": 135,
+              "end": 176,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ],
+        "owner": "Tom Okafor",
+        "due_date": null,
+        "owner_unknown_reason": null,
+        "due_date_unknown_reason": "not_stated"
+      },
+      {
+        "claim_id": "c13",
+        "field": "open_questions",
+        "value": "Do we have funding for a second refrigerator?",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Do we have funding for a second refrigerator?",
+            "span": {
+              "start": 13,
+              "end": 58,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      },
+      {
+        "claim_id": "c14",
+        "field": "next_meeting_date",
+        "value": "February 9, 2027",
+        "assertion_kind": "source_statement",
+        "evidence": [
+          {
+            "evidence_id": "ev-0001",
+            "block_id": "b5",
+            "quote": "Our next meeting will be on February 9, 2027",
+            "span": {
+              "start": 71,
+              "end": 115,
+              "unit": "utf16_code_unit"
+            }
+          }
+        ]
+      }
+    ],
+    "unknown_fields": [],
+    "conflicts": [],
+    "review_flags": [],
+    "receipt": {
+      "prompt_package": "meeting.extract.v1@1.0.0",
+      "prompt_digest": "2b80bbbcea0d3630fd484d868e6ce2cd355e9197fd5fc9c411de277f151ab144",
+      "input_schema_digest": "69922d6273f4eb636c96661294e939efa7c52edb2545d4d176790dee0b45fd51",
+      "output_schema_digest": "abe444f18c68eba79c9ec623b33e4159071504c7c99e671a46c1493da44106ca",
+      "input_digest": "9d2024dee5f16404613867a9c6149104e07f56e575102d7e3ac145c5a5e85fa8",
+      "adapter": {
+        "adapter_id": "mock-canned@1",
+        "model_ref": "MOCK canned response (no model, no inference)",
+        "mock": true
+      },
+      "finish_reason": "stop",
+      "attempts": 1,
+      "usage": {
+        "input_tokens": "unknown",
+        "output_tokens": "unknown"
+      },
+      "validation": {
+        "input_schema": "passed",
+        "output_schema": "passed",
+        "evidence_references": "passed",
+        "evidence_quotes": "passed",
+        "field_coverage": "passed",
+        "claim_integrity": "passed"
+      }
+    }
+  }
+}

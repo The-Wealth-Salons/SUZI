@@ -1,0 +1,204 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "meeting_title",
+      "value": "Volunteer Planning Meeting",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Volunteer Planning Meeting"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "meeting_date",
+      "value": "January 12, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "January 12, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "facilitator",
+      "value": "Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Facilitated by Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "attendees",
+      "value": "Priya Nair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Priya Nair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "attendees",
+      "value": "Marcus Bell",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Marcus Bell"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "attendees",
+      "value": "Sofia Reyes",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Sofia Reyes"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "attendees",
+      "value": "Tom Okafor",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b2",
+          "quote": "Tom Okafor"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "decisions",
+      "value": "Move the pantry opening to Saturdays",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "We agreed to move the pantry opening to Saturdays"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "decisions",
+      "value": "Cap each shift at six volunteers",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b3",
+          "quote": "The group decided to cap each shift at six volunteers"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "action_items",
+      "value": "Draft the volunteer schedule",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "I will draft the volunteer schedule by January 20, 2027"
+        }
+      ],
+      "owner": "Sofia Reyes",
+      "due_date": "January 20, 2027",
+      "owner_unknown_reason": null,
+      "due_date_unknown_reason": null
+    },
+    {
+      "claim_id": "c11",
+      "field": "action_items",
+      "value": "Order the storage bins",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "Marcus Bell will order the storage bins"
+        }
+      ],
+      "owner": "Marcus Bell",
+      "due_date": null,
+      "owner_unknown_reason": null,
+      "due_date_unknown_reason": "not_stated"
+    },
+    {
+      "claim_id": "c12",
+      "field": "action_items",
+      "value": "Contact the bakery about donations",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b4",
+          "quote": "I will contact the bakery about donations"
+        }
+      ],
+      "owner": "Tom Okafor",
+      "due_date": null,
+      "owner_unknown_reason": null,
+      "due_date_unknown_reason": "not_stated"
+    },
+    {
+      "claim_id": "c13",
+      "field": "open_questions",
+      "value": "Do we have funding for a second refrigerator?",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Do we have funding for a second refrigerator?"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "next_meeting_date",
+      "value": "February 9, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b5",
+          "quote": "Our next meeting will be on February 9, 2027"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}

@@ -20,19 +20,41 @@ function normalizeForComparison(s: string): string {
     .replace(/p\.m\./g, "pm");
 }
 
-function hasDirectionalBound(value: string): "lower" | "upper" | null {
+type BoundDirection = "lower" | "upper";
+type BoundStrictness = "strict" | "inclusive";
+
+interface DirectionalBound {
+  direction: BoundDirection;
+  strictness: BoundStrictness;
+}
+
+function hasDirectionalBound(value: string): DirectionalBound | null {
   const text = normalizeForComparison(value);
-  if (/\b(?:older|above|at least|or older|and older)\b/.test(text)) return "lower";
-  if (/\b(?:younger|below|at most|or younger|and younger|under)\b/.test(text)) return "upper";
-  if (/\b(?:not exceed|does not exceed|must not exceed|no more than|up to|at or below)\b/.test(text))
-    return "upper";
+  const strictLower = /\b(?:older\s+than|above|over)\b/.test(text);
+  const inclusiveLower = /\b(?:at\s+least|or\s+older|and\s+older)\b/.test(text);
+  if (strictLower || inclusiveLower) {
+    return {
+      direction: "lower",
+      strictness: inclusiveLower ? "inclusive" : "strict",
+    };
+  }
+  const strictUpper = /\b(?:younger\s+than|below|under)\b/.test(text);
+  const inclusiveUpper =
+    /\b(?:at\s+most|or\s+younger|and\s+younger)\b/.test(text) ||
+    /\b(?:up\s+to|at\s+or\s+below)\b/.test(text);
+  const boundUpper =
+    /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than)\b/.test(text);
+  if (strictUpper || inclusiveUpper || boundUpper) {
+    return {
+      direction: "upper",
+      strictness: strictUpper && !inclusiveUpper && !boundUpper ? "strict" : "inclusive",
+    };
+  }
   return null;
 }
 
 const numericMarkers = (value: string): string[] =>
-  (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) =>
-    String(Number(number)),
-  );
+  (value.normalize("NFKC").match(/\d+(?:\.\d+)?/g) ?? []).map((number) => String(Number(number)));
 
 const arraysEqual = <T>(a: T[], b: T[]): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index]);
@@ -50,10 +72,24 @@ function eligibilityUnit(value: string): string | null {
   // split year-based phrasings from each other.
   if (/\byears?\b/.test(text)) return "years";
   if (/\bmonths?\b/.test(text)) return "months";
-  // Percentage of a named threshold
-  const pctThreshold = /\b\d+(?:\.\d+)?%\s*(?:of\s+the\s+)?(federal\s+poverty\s+line|state\s+median\s+income|area\s+median\s+income)\b/.exec(text);
+  // Percentage of a named threshold (e.g. "130% of the federal poverty
+  // line", "130% of state median income", "130% of area median income",
+  // or the abbreviated "130% federal poverty line"). Spelled-out
+  // "percent" / "percentage" must be recognized alongside "%" so that
+  // explicit percentage units do not fall through to unit-less matching.
+  const pctToken = /(?:%|\s*(?:percent|percentage|per\s+cent)\b)/.source;
+  const pctThreshold = new RegExp(
+    `\\b\\d+(?:\\.\\d+)?${pctToken}\\s*(?:of\\s+(?:the\\s+)?)?(federal\\s+poverty\\s+line|state\\s+median\\s+income|area\\s+median\\s+income)\\b`,
+  ).exec(text);
   if (pctThreshold) return pctThreshold[1]!.replace(/\s+/g, "-");
-  if (/\b\d+(?:\.\d+)?%\b/.test(text)) return "percent";
+  // Bare percentage. Accept "%" and spelled-out "percent" / "percentage"
+  // to keep bare percentage claims from being treated as unit-less.
+  if (new RegExp(`\\b\\d+(?:\\.\\d+)?${pctToken}`).test(text)) return "percent";
+  // Explicit monetary amounts are incompatible with any non-monetary
+  // eligibility threshold. "dollars" is a first-class unit family so the
+  // scorer can reject "at or below 130 dollars" matching "130% of the
+  // federal poverty line" rather than treating it as unit-less.
+  if (/\bdollars?\b/.test(text) || /\$\d+(?:\.\d+)?/.test(text)) return "dollars";
   return null;
 }
 
@@ -68,7 +104,41 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
   if (/\b(?:older|younger|old|age|and\s+older|or\s+older)\b/.test(text)) {
     return "years";
   }
+  // A bare number with no unit or age anchor is too ambiguous to assign a
+  // family; returning null keeps it compatible with anything (legacy
+  // unit-less behavior). Explicit monetary families are already handled by
+  // eligibilityUnit above.
   return null;
+}
+
+/**
+ * Detect any explicit recurring billing period in a cost phrase so that
+ * materially different prices ("$25 per month" vs "$25 per year") are not
+ * treated as equivalent by numeric matching alone.
+ */
+function costBillingPeriod(value: string): string | null {
+  const text = normalizeForComparison(value);
+  if (/\b(?:per\s+month|monthly|a\s+month|every\s+month)\b/.test(text)) return "month";
+  if (/\b(?:per\s+year|yearly|annual(?:ly)?|a\s+year|every\s+year)\b/.test(text)) return "year";
+  if (/\b(?:per\s+week|weekly|a\s+week|every\s+week)\b/.test(text)) return "week";
+  if (/\b(?:per\s+session|per\s+visit|per\s+appointment|per\s+class)\b/.test(text)) {
+    return "session";
+  }
+  return null;
+}
+
+/**
+ * Determine whether a single clause negates/waives its monetary component.
+ */
+function clauseCostNegated(clause: string): boolean {
+  // Reject the amount when its clause is negated or waived. This catches
+  // plurals/inflections ("fees waived", "$25 not charged") as well as
+  // explicitly free-service clauses that still contain a monetary word.
+  const negationWords =
+    /\b(?:no|not|never|without|none|waived|covered|gratis|free|exempt|optional)\b/;
+  const monetaryWords =
+    /\b(?:charge|charges|charged|cost|costs|costing|fee|fees|pay|paid|payment|payments|price|prices)\b/;
+  return negationWords.test(clause) && monetaryWords.test(clause);
 }
 
 /**
@@ -80,19 +150,14 @@ function eligibilityUnitFamily(unit: string | null, value: string): string | nul
 function costNumberNegated(claimValue: string, marker: string): boolean {
   const text = normalizeForComparison(claimValue);
   const clauses = text.split(/[;:,](?=\s|$)/);
-  const clausesWithMarker = clauses.filter((clause) => clause.includes(marker));
+  const escapedMarker = String(marker).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const markerRe = new RegExp(`\\b${escapedMarker}\\b`);
+  const clausesWithMarker = clauses.filter((clause) => markerRe.test(clause));
   if (clausesWithMarker.length === 0) return false;
-  return clausesWithMarker.every(
-    (clause) =>
-      /\b(?:no|not)\b/.test(clause) &&
-      /\b(?:charge|cost|fee|pay)\b/.test(clause),
-  );
+  return clausesWithMarker.every(clauseCostNegated);
 }
 
-function eligibilityUnitsCompatible(
-  goldValue: string,
-  claimValue: string,
-): boolean {
+function eligibilityUnitsCompatible(goldValue: string, claimValue: string): boolean {
   const goldUnit = eligibilityUnit(goldValue);
   const claimUnit = eligibilityUnit(claimValue);
   if (goldUnit === null || claimUnit === null) {
@@ -133,53 +198,26 @@ export function valueMatches(
   ) {
     const polarity = (value: string) => {
       const text = normalizeForComparison(value);
-      // Upper-bound phrases such as "not exceed" preserve the original
-      // meaning and should not trigger a polarity rejection.
       const boundPhrase =
         /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/.test(
           text,
         );
-      const negation =
-        boundPhrase ||
-        /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(text);
-      return { negation, boundPhrase };
+      const rawNegation = /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(text);
+      return { rawNegation, boundPhrase };
+    };
+    const boundPhrasePattern =
+      /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/g;
+    const independentNegation = (value: string): boolean => {
+      const stripped = normalizeForComparison(value).replace(boundPhrasePattern, " ").trim();
+      return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(stripped);
     };
     const goldPol = polarity(goldSubstring);
     const claimPol = polarity(claimValue);
-    // An upper-bound phrase ("not exceed", "at or below") is intrinsically
-    // negated but semantically equivalent to a plain upper-bound claim.
-    // It must not mask an unrelated negation such as "are not eligible".
     if (goldPol.boundPhrase || claimPol.boundPhrase) {
-      // If only the intrinsic bound negation differs, fall through to
-      // numeric/temporal checks. An independent negation ("not eligible")
-      // still represents a true polarity flip and should reject the claim.
-      if (goldPol.negation !== claimPol.negation) {
-        return false;
-      } else {
-        // Both sides are negated. The bound-phrase negation is intrinsic
-        // and acceptable, but an additional independent negation such as
-        // "are not eligible" still represents a true polarity flip.
-        const independentNegation = (value: string, boundPhrase: boolean) => {
-          if (!boundPhrase) {
-            return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(
-              normalizeForComparison(value),
-            );
-          }
-          // Strip the intrinsic bound phrase and see whether any negation
-          // remains outside it.
-          const stripped = normalizeForComparison(value)
-            .replace(
-              /\b(?:not\s+exceed|does\s+not\s+exceed|must\s+not\s+exceed|no\s+more\s+than|up\s+to|at\s+or\s+below|at\s+most)\b/g,
-              " ",
-            )
-            .trim();
-          return /\b(?:no|not|never|without|waived|optional|exempt)\b/.test(stripped);
-        };
-        const goldIndep = independentNegation(goldSubstring, goldPol.boundPhrase);
-        const claimIndep = independentNegation(claimValue, claimPol.boundPhrase);
-        if (goldIndep !== claimIndep) return false;
-      }
-    } else if (goldPol.negation !== claimPol.negation) {
+      const goldIndep = independentNegation(goldSubstring);
+      const claimIndep = independentNegation(claimValue);
+      if (goldIndep !== claimIndep) return false;
+    } else if (goldPol.rawNegation !== claimPol.rawNegation) {
       // For cost, allow a mixed free/paid claim to match a paid gold value
       // if a numeric component matches. We still keep rejections for
       // "free" vs "not free" / "no charge" vs "charge".
@@ -196,20 +234,77 @@ export function valueMatches(
   if (field === "eligibility_description") {
     const goldBound = hasDirectionalBound(goldSubstring);
     const claimBound = hasDirectionalBound(claimValue);
-    if (goldBound && claimBound && goldBound !== claimBound) return false;
+    if (goldBound && claimBound && goldBound.direction !== claimBound.direction) return false;
     // Same-direction bounds with matching numeric markers are semantically
     // equivalent even when the surrounding prose differs (e.g., "at or below"
     // ↔ "must not exceed"). Accept without requiring token overlap, but only
     // if the underlying attribute/units are compatible (years stay years,
-    // a named poverty-line threshold stays the same threshold).
-    if (goldBound && claimBound && goldBound === claimBound) {
+    // a named poverty-line threshold stays the same threshold) AND the
+    // strictness matches ("older than 18" excludes 18-year-olds, so it must
+    // not match "18 or older" which includes them).
+    if (goldBound && claimBound && goldBound.direction === claimBound.direction) {
+      if (goldBound.strictness !== claimBound.strictness) return false;
       const goldNums = numericMarkers(goldSubstring);
       const claimNums = numericMarkers(claimValue);
-      if (
-        goldNums.length > 0 &&
-        arraysEqual(goldNums, claimNums)
-      ) {
+      if (goldNums.length > 0 && arraysEqual(goldNums, claimNums)) {
         if (eligibilityUnitsCompatible(goldSubstring, claimValue)) {
+          // A same-direction bound with the same number and compatible units
+          // is a valid paraphrase. Reject only when the claim adds a content
+          // word after the final numeric marker that does not appear in the
+          // gold value (e.g. "18 or older and unemployed"). Bound/function
+          // words are ignored, and contextual prefixes such as "Household
+          // income must..." are allowed to be omitted.
+          const boundWords = new Set([
+            "older",
+            "younger",
+            "than",
+            "above",
+            "over",
+            "below",
+            "under",
+            "at",
+            "least",
+            "or",
+            "and",
+            "up",
+            "to",
+            "most",
+            "not",
+            "exceed",
+            "does",
+            "must",
+            "no",
+            "more",
+            "be",
+            "of",
+            "the",
+            "is",
+            "age",
+            "old",
+            "years",
+            "year",
+            "months",
+            "month",
+            "percent",
+            "percentage",
+            "cent",
+          ]);
+          const lastNumberRe = /\d+(?:\.\d+)?(?!.*\d)/;
+          const goldLast = lastNumberRe.exec(normalizeForComparison(goldSubstring));
+          const claimLast = lastNumberRe.exec(normalizeForComparison(claimValue));
+          if (claimLast) {
+            const afterLast = normalizeForComparison(claimValue).slice(
+              claimLast.index + claimLast[0].length,
+            );
+            const goldTokens = new Set(normalize(goldSubstring).split(" "));
+            const extras = normalize(afterLast)
+              .split(" ")
+              .filter(
+                (t) =>
+                  /^\p{L}+$/u.test(t) && !boundWords.has(t) && t.length >= 2 && !goldTokens.has(t),
+              );
+            if (extras.length > 0) return false;
+          }
           return true;
         }
       }
@@ -245,39 +340,118 @@ export function valueMatches(
   // that quantities of free items ("4 free meals") are not mistaken for
   // prices ("$4").
   if (field === "cost" && goldNumbers.length > 0) {
-    const matchIndex = claimNumbers.findIndex((claimNumber) =>
-      goldNumbers.includes(claimNumber),
-    );
-    if (matchIndex === -1) return false;
-    // Determine polarity within the clause containing the matched amount so
-    // that a negation from a separate free-service clause does not invalidate
-    // an unambiguous paid component.
-    const marker = claimNumbers[matchIndex]!;
-    if (costNumberNegated(claimValue, marker)) return false;
-    // Require a monetary marker directly associated with the matched number
-    // rather than just anywhere in the same clause, so that quantities like
-    // "25 sessions" in "$2 for 25 sessions" or "25 sessions cost $2" are not
-    // credited as price matches for a "$25" gold value. We check the original
-    // (non-normalized) claim text to preserve "$" sigils.
-    {
-      const monetaryNumbers = new Set<string>();
-      // Numbers directly preceded by a dollar sign: "$25", "$2"
-      const dollarAmounts = [
-        ...claimValue.matchAll(/\$(\d+(?:\.\d+)?)/g),
-      ];
-      for (const m of dollarAmounts) {
-        monetaryNumbers.add(String(Number(m[1]!)));
+    // Normalize monetary amounts to a common unit (cents as integer strings)
+    // so "$25", "25 dollars", and "2500 cents" compare equal, while "25"
+    // and "25 cents" do not. Derive denomination-aware markers from both the
+    // gold and claim texts independently.
+    /**
+     * A parsed monetary component with its normalized cents key and the
+     * original clause it came from. Carrying both lets polarity checks inspect
+     * the specific clause that actually matched, rather than reconstructing a
+     * marker number after unit conversion.
+     */
+    interface CostComponent {
+      key: string;
+      clause: string;
+    }
+
+    /**
+     * Enumerate each denomination-aware monetary amount in `value` with
+     * its original clause. Every "$X.Y" / "X dollars" / "X cents" token
+     * becomes its own component so independent prices joined by ordinary
+     * prose are never summed. Only an explicit trailing "and N cents"
+     * phrase attaches to the immediately preceding dollar amount
+     * ("$25 and 50 cents"). Independent service prices separated by clause
+     * delimiters also stay separate.
+     */
+    const costAmountComponents = (value: string): CostComponent[] => {
+      const clauses = normalizeForComparison(value).split(/[;:,](?=\s|$)/);
+      const components: CostComponent[] = [];
+      for (const clause of clauses) {
+        const trimmed = clause.trim();
+        if (!trimmed) continue;
+
+        // Explicit word-boundary dollar token(s). Emit a separate
+        // component for each independent dollar amount so prices joined
+        // by ordinary prose ("$10 for intake and $15 for follow-up")
+        // are never accidentally summed. A trailing "and N cents" phrase
+        // attaches to the last dollar amount in the clause only.
+        const dollarAmounts = [...trimmed.matchAll(/\$(\d+(?:\.\d+)?)\b/g)];
+        if (dollarAmounts.length > 0) {
+          // Determine whether an "and N cents" adjuster belongs to the last amount.
+          const centsAddon = trimmed.match(/\band\s+(\d+)\s+cents?\b/);
+          dollarAmounts.forEach((m, idx) => {
+            const base = Math.round(Number(m[1]!) * 100);
+            const isLast = idx === dollarAmounts.length - 1;
+            const total = isLast && centsAddon ? base + Number(centsAddon[1]!) : base;
+            components.push({ key: String(total), clause: trimmed });
+          });
+          continue;
+        }
+
+        // Spelled-out dollars / cents. Same attached-cents handling.
+        const wordAmounts = [...trimmed.matchAll(/(\d+(?:\.\d+)?)\s*(dollars?|cents?)\b/gi)];
+        if (wordAmounts.length > 0) {
+          const first = wordAmounts[0]!;
+          const isCentsWord = first[2]!.toLowerCase().startsWith("cent");
+          let total = isCentsWord
+            ? Math.round(Number(first[1]!))
+            : Math.round(Number(first[1]!) * 100);
+          const centsAddon = trimmed.match(/\band\s+(\d+)\s+cents?\b/);
+          if (centsAddon) {
+            total += Number(centsAddon[1]!);
+          }
+          components.push({ key: String(total), clause: trimmed });
+          continue;
+        }
+
+        // Numbers followed by a unit-cost word ("sessions cost 25", "25 fee").
+        // Require a word boundary and disallow hyphenated forms so
+        // "25 cost-free sessions" is not treated as a price.
+        const unitAmounts = [
+          ...trimmed.matchAll(
+            /(\d+(?:\.\d+)?)\s*(?:charges?|costs?|fees?|pay(?:ments?)?|prices?)\b(?![-\w])/gi,
+          ),
+        ];
+        if (unitAmounts.length > 0) {
+          components.push({
+            key: String(Math.round(Number(unitAmounts[0]![1]!) * 100)),
+            clause: trimmed,
+          });
+          continue;
+        }
       }
-      // Numbers directly followed by a monetary word
-      const wordAmounts = [
-        ...claimValue.matchAll(
-          /(\d+(?:\.\d+)?)\s*(?:charge|cost|fee|pay|price|payment)/gi,
-        ),
-      ];
-      for (const m of wordAmounts) {
-        monetaryNumbers.add(String(Number(m[1]!)));
-      }
-      if (!monetaryNumbers.has(marker)) return false;
+      return components;
+    };
+    const costAmountKeys = (value: string): string[] =>
+      costAmountComponents(value).map((c) => c.key);
+    const goldComponents = costAmountComponents(goldSubstring);
+    const goldKeys = goldComponents.map((c) => c.key);
+    if (goldKeys.length === 0) {
+      // No parsable monetary amount in the gold value; fall back to previous
+      // numeric-set behaviour for non-monetary cost phrasings (e.g. "free").
+      const matchIndex = claimNumbers.findIndex((claimNumber) => goldNumbers.includes(claimNumber));
+      if (matchIndex === -1) return false;
+      const marker = claimNumbers[matchIndex]!;
+      if (costNumberNegated(claimValue, marker)) return false;
+    } else {
+      const claimComponents = costAmountComponents(claimValue);
+      const claimKeys = claimComponents.map((c) => c.key);
+      if (!goldKeys.some((goldKey) => claimKeys.includes(goldKey))) return false;
+      // If both sides express explicit recurring periods, incompatible periods
+      // ("$25 per month" vs "$25 per year") must reject even when the numeric
+      // amount matches.
+      const goldPeriod = costBillingPeriod(goldSubstring);
+      const claimPeriod = costBillingPeriod(claimValue);
+      if (goldPeriod && claimPeriod && goldPeriod !== claimPeriod) return false;
+      // Determine polarity within the clause containing the matched amount so
+      // that a negation from a separate free-service clause does not invalidate
+      // an unambiguous paid component. Because each component already carries
+      // its source clause, we can test that clause directly instead of
+      // reconstructing a bare numeric marker after unit conversion.
+      const matchedGoldKey = goldKeys.find((goldKey) => claimKeys.includes(goldKey));
+      const matchedComponent = claimComponents.find((c) => c.key === matchedGoldKey);
+      if (matchedComponent && clauseCostNegated(matchedComponent.clause)) return false;
     }
     // A numeric match is sufficient for cost; do not fall through to
     // substring/token-overlap that could equate "$25" and "$2".

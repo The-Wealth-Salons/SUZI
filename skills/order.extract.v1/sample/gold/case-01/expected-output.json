@@ -1,0 +1,226 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "seller_name",
+      "value": "Blue Mesa Leather Goods",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seller: Blue Mesa Leather Goods"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "order_date",
+      "value": "April 12, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Order date: April 12, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "customer_name",
+      "value": "Tomas Rivera",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Customer: Tomas Rivera"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "customer_contact",
+      "value": "tomas.rivera@example.com, (555) 771-9034",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Contact: tomas.rivera@example.com, (555) 771-9034"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "items",
+      "value": "1 x Leather Tote (Color: Chestnut) at $120.00 each, line total $120.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "1 x Leather Tote (Color: Chestnut) at $120.00 each, line total $120.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "items",
+      "value": "2 x Leather Card Wallet (Color: Black) at $35.00 each, line total $70.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "2 x Leather Card Wallet (Color: Black) at $35.00 each, line total $70.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "subtotal",
+      "value": "$190.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Subtotal: $190.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "shipping_amount",
+      "value": "$0.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Shipping: $0.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "total_amount",
+      "value": "$190.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Total due: $190.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "currency",
+      "value": "USD",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "All amounts in USD"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "payment_method",
+      "value": "Mastercard ending 2081",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment method: Mastercard ending 2081"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "payment_status",
+      "value": "Paid in full",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment status: Paid in full"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "fulfillment_method",
+      "value": "Ship to address on file",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Fulfillment: Ship to address on file"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "delivery_address",
+      "value": "418 Willow Lane, Santa Fe, NM 87501",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Delivery address: 418 Willow Lane, Santa Fe, NM 87501"
+        }
+      ]
+    },
+    {
+      "claim_id": "c15",
+      "field": "notes",
+      "value": "None",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Notes: None"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": [
+    {
+      "code": "possible_personal_data",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "tomas.rivera@example.com, (555) 771-9034"
+        }
+      ]
+    },
+    {
+      "code": "possible_personal_data",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "418 Willow Lane, Santa Fe, NM 87501"
+        }
+      ]
+    }
+  ]
+}
