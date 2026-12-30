@@ -2426,6 +2426,68 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("does not inherit a named assignee into a tentative-modal elided clause (SUZI#54 P1)", async () => {
+    // After a named assignment, a following elided clause whose auxiliary
+    // is a tentative modal (might/may/could/would) expresses only a
+    // possibility, not a committed assignment, so it must not satisfy
+    // named-assignee validation.
+    const cases: { text: string; quote: string; owner: string }[] = [
+      { text: "Priya Nair: Marcus Bell will order bins and might draft the schedule.", quote: "might draft the schedule", owner: "Marcus Bell" },
+      { text: "Priya Nair: Marcus Bell will order bins and may draft the schedule.", quote: "may draft the schedule", owner: "Marcus Bell" },
+      { text: "Priya Nair: Marcus Bell will order bins and could draft the schedule.", quote: "could draft the schedule", owner: "Marcus Bell" },
+      { text: "Priya Nair: Marcus Bell will order bins and would draft the schedule.", quote: "would draft the schedule", owner: "Marcus Bell" },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("still inherits a named assignee into an affirmative will/shall auxiliary-led elided clause (SUZI#54 P1 control)", async () => {
+    // Controls: will and shall remain affirmative commitments, so the
+    // prior named assignee must still be inherited as before.
+    const cases: { text: string; quote: string; auxiliary: string }[] = [
+      { text: "Priya Nair: Marcus Bell will order bins and will draft the schedule.", quote: "will draft the schedule", auxiliary: "will" },
+      { text: "Priya Nair: Marcus Bell will order bins and shall draft the schedule.", quote: "shall draft the schedule", auxiliary: "shall" },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref(c.quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({

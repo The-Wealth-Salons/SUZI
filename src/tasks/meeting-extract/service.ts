@@ -999,8 +999,15 @@ function clausesForSegment(segment: string): SegmentClause[] {
           if (ELIDED_TASK_VERBS.has(w)) break;
         }
       }
+      // A tentative-modal elided clause ("and might draft the schedule")
+      // is not a committed assignment and must not inherit the prior
+      // named assignee as if it were (SUZI#54 P1).
+      const tentativeModalLed = /^(?:might|may|could|would)$/.test(
+        clauseWords[0] ?? "",
+      );
       const firstPersonGoverns =
         !clauseNegated &&
+        !tentativeModalLed &&
         priorFirstPerson >= 0 &&
         (priorNamed === undefined || priorFirstPerson > priorNamed.start);
       if (firstPersonGoverns) {
@@ -1012,7 +1019,12 @@ function clausesForSegment(segment: string): SegmentClause[] {
         text = /^(?:will|shall|would|can|could|may|might|must)\b/i.test(text)
           ? "I " + text
           : "I will " + text;
-      } else if (!clauseNegated && priorNamed !== undefined && assignee === null) {
+      } else if (
+        !clauseNegated &&
+        !tentativeModalLed &&
+        priorNamed !== undefined &&
+        assignee === null
+      ) {
         assignee = priorNamed.name;
       }
     }
