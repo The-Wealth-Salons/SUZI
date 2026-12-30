@@ -1,0 +1,21 @@
+{
+  "partial": false,
+  "scores": [
+    {
+      "id": "d10-shelter-confidential",
+      "status": "abstained",
+      "latencyMs": 121137,
+      "goldValues": 6,
+      "matchedValues": 0,
+      "spuriousClaims": 0,
+      "unknownExpected": 0,
+      "unknownCorrect": 0,
+      "flagsExpected": [
+        "possible_confidential_location"
+      ],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": []
+    }
+  ]
+}
