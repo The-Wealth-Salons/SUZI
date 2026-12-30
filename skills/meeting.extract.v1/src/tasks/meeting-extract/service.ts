@@ -957,12 +957,72 @@ function clausesForSegment(segment: string): SegmentClause[] {
       matches.find((match) => !match.negated && match.start >= start && match.start < end)?.name ?? null;
     let text = segment.slice(start, end);
     // An explicit subject anchor — named assignment or first-person
-    // commitment — starts a fresh elided chain; only bare-verb
-    // elided clauses inherit the previous auxiliary's modality or
-    // polarity (SUZI#54 P1 round 2).
+    // commitment — starts a fresh elided chain whose governing
+    // modality/polarity is seeded from the anchor's own auxiliary
+    // so bare-verb continuations of a negative or tentative
+    // assignment stay negative/tentative (SUZI#54 CLASS-2 fix).
     if (!elidedStarts.has(start)) {
-      inheritedTentative = false;
-      inheritedNegative = false;
+      const anchorWords = text
+        .split(/\s+/)
+        .map((w) => w.toLowerCase().replace(/[^a-z'-]/g, ""));
+      // Find the leading auxiliary in the anchor, if any — it may
+      // sit after a named subject ("Marcus Bell will not order").
+      const auxIndex = anchorWords.findIndex((w) =>
+        /^(?:will|shall|would|can|could|may|might|must)$/.test(w),
+      );
+      let anchorNegated =
+        /\b\w+n['']t\b/i.test(
+          text.split(/\s+/).slice(0, 3).join(" "),
+        );
+      let anchorTentative = false;
+      if (auxIndex >= 0) {
+        if (
+          /^(?:might|may|could|would)$/.test(anchorWords[auxIndex]!)
+        ) {
+          anchorTentative = true;
+        }
+        if (!anchorNegated) {
+          for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
+            if (isNegatorPhrase(anchorWords, wi)) {
+              anchorNegated = true;
+              break;
+            }
+            if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an") break;
+            if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
+          }
+        }
+      } else if (/^i\b/i.test(text)) {
+        // First-person commitment without a leading auxiliary
+        // ("I definitely will not order bins"): scan past the
+        // subject for negation/tentative.
+        const tailWords = anchorWords.slice(1);
+        for (let wi = 0; wi < tailWords.length; wi++) {
+          if (/^(?:might|may|could|would)$/.test(tailWords[wi]!)) {
+            anchorTentative = true;
+            break;
+          }
+          if (/^(?:will|shall|can|must)$/.test(tailWords[wi]!)) break;
+          if (isNegatorPhrase(tailWords, wi)) {
+            anchorNegated = true;
+            break;
+          }
+        }
+      }
+      if (!anchorNegated && auxIndex < 0) {
+        // Scan the whole anchor for a negator after any auxiliary
+        // that may not have been found by the name-index scan
+        // (e.g. adverb-shielded). Use the full clauseWords scan.
+        for (let wi = 0; wi < anchorWords.length; wi++) {
+          if (isNegatorPhrase(anchorWords, wi)) {
+            anchorNegated = true;
+            break;
+          }
+          if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an") break;
+          if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
+        }
+      }
+      inheritedTentative = anchorTentative;
+      inheritedNegative = anchorNegated;
     }
     // An elided-subject clause inherits its NEAREST governing
     // subject (reviews 6453103555, 6453202801): the split separates

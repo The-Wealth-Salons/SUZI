@@ -2671,6 +2671,116 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("propagates negation from a negative named-subject anchor to following bare-verb continuations (SUZI#54 CLASS-2 fix)", async () => {
+    // "Marcus Bell will not order bins and send the report." —
+    // the final "send the report." is governed by the original
+    // "will not" and must not inherit Marcus Bell as owner.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will not order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will not order bins and draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("propagates negation from a negative first-person anchor to following bare-verb continuations (SUZI#54 CLASS-2 fix)", async () => {
+    // "I will not order bins and send the report." —
+    // the final "send the report." is governed by the original
+    // "will not" and must not commit the speaker.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I will not order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: I will not order bins and draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps intermediate-might chain control returning no assignee (SUZI#54 CLASS-2 control)", async () => {
+    // A negative anchor followed by a tentative-modal elided clause
+    // and then a bare-verb clause: the tentative modal ("might")
+    // cancels the negativity chain, and the bare-verb clause is
+    // governed by the tentative modal — no owner.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will not order bins and might draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({
