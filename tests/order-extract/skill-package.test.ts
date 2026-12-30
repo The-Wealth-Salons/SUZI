@@ -201,6 +201,29 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     }
   });
 
+  it("rejects a claim when an unlabeled numeric quote is contradicted by a labeled quote for a different field (cross-quote label check)", async () => {
+    const text1 = "Not $60.00.";
+    const text2 = "Subtotal: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [
+        { block_id: "b1", text: text1 },
+        { block_id: "b2", text: text2 },
+      ])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", {
+        evidence: [ref(text1, "ev1", "b1"), ref(text2, "ev1", "b2")],
+      })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
   it("rejects an items variant fabricated across separate item lines (blue mug)", async () => {
     const text = "Mug red 3 $10 $30; Tote blue 2 $5 $10";
     const input = orderInput({

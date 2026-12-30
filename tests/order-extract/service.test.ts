@@ -638,6 +638,45 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(adapter.calls).toBe(1);
   });
 
+  it("rejects a claim when an unlabeled numeric in one quote is contradicted by a different label in another evidence quote (cross-quote label check)", async () => {
+    const text1 = "Not $60.00.";
+    const text2 = "Subtotal: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [
+        { block_id: "b1", text: text1 },
+        { block_id: "b2", text: text2 },
+      ])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", {
+        evidence: [ref(text1, "ev1", "b1"), ref(text2, "ev1", "b2")],
+      })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts a claim when an unlabeled quote supports it and no other quote carries a contradicting label", async () => {
+    const text1 = "Amount due: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [
+        { block_id: "b1", text: text1 },
+      ])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", {
+        evidence: [ref(text1)],
+      })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects a truncated amount that matched before comma grouping ($1 vs $1,000.00)", async () => {
     const input = orderInput({
       requested_fields: ["total_amount"],

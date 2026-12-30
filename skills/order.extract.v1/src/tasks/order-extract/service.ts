@@ -2219,6 +2219,62 @@ function evaluateValueSupport(
               startQi = firstQi; // for-loop increment moves past it
               continue;
             }
+            // Cross-quote label check (review 645...): an unlabeled
+            // numeric match in one quote must not override a
+            // contradicting label in another evidence quote for the
+            // same claim. If any other quote carries the same numeric
+            // governed by a different monetary label, the claim is
+            // not supported — the labeled quote states a different
+            // field's fact, and the unlabeled one proves nothing
+            // about the claimed field.
+            if (
+              MONETARY_FIELDS.has(field) &&
+              labelField === undefined &&
+              matchedCount > 0
+            ) {
+              let otherLabelOk = true;
+              for (let oi = 0; oi < quoteNumericSeqs.length && otherLabelOk; oi++) {
+                if (oi === qnIdx) continue;
+                const oqn = quoteNumericSeqs[oi]!;
+                const oQuoteText = quoteTextsForSeqs[oi] ?? "";
+                // Search this other quote's numerics for the same
+                // subsequence; if found, check its label.
+                for (let oStart = 0; oStart < oqn.tokens.length && otherLabelOk; oStart++) {
+                  let om = 0;
+                  let oQi = oStart;
+                  let oLastIdx = -1;
+                  for (const n of valueNumerics) {
+                    while (oQi < oqn.tokens.length && oqn.tokens[oQi] !== n) oQi++;
+                    if (oQi >= oqn.tokens.length) break;
+                    oLastIdx = oqn.fullIndices[oQi]!;
+                    oQi++;
+                    om++;
+                  }
+                  if (om !== valueNumerics.length) break;
+                  let oSegStart = 0;
+                  let oContaining: string[] = oqn.fullSeq;
+                  for (const oSeg of abbreviationMergedSegments(oQuoteText)) {
+                    if (oLastIdx < oSegStart + oSeg.length) {
+                      oContaining = oSeg;
+                      break;
+                    }
+                    oSegStart += oSeg.length;
+                  }
+                  const oLocalIdx = oLastIdx - oSegStart;
+                  const oLabel =
+                    monetaryLabelForNumeric(oContaining, oLocalIdx) ??
+                    monetaryLabelAfterNumeric(oContaining, oLocalIdx);
+                  if (oLabel !== undefined && oLabel !== field) {
+                    otherLabelOk = false;
+                  }
+                  break;
+                }
+              }
+              if (!otherLabelOk) {
+                startQi = firstQi;
+                continue;
+              }
+            }
             // A separated minus binds its amount (review
             // 6455970015): "Total: - $60.00" states a NEGATIVE
             // amount — an unsigned value may not certify from an
