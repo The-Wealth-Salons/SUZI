@@ -12,6 +12,7 @@ import type {
   ExtractionAdapter,
   OrderExtractionOutput,
   OrderExtractionResult,
+  OrderField,
 } from "../../src/tasks/order-extract/index.js";
 import { ORDER_TEXT, governance, orderInput, orderOutput, claim, ref, source } from "./fixtures/builders.js";
 import type { Json } from "./fixtures/builders.js";
@@ -1657,7 +1658,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
   });
 
   it("enforces the concept check for word-only structured fields (review 6457221527)", async () => {
-    const cases: { text: string; field: string; value: string }[] = [
+    const cases: { text: string; field: OrderField; value: string }[] = [
       { text: "Fulfillment method: Pickup", field: "payment_method", value: "Pickup" },
       { text: "Seller address: Main Street", field: "delivery_address", value: "Main Street" },
     ];
@@ -1688,7 +1689,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
   });
 
   it("binds structured fields to their source labels (review 6457056862)", async () => {
-    const cases: { text: string; field: string; value: string }[] = [
+    const cases: { text: string; field: OrderField; value: string }[] = [
       { text: "Delivery address: 12 Main Street, Seller address: 99 Other Street", field: "delivery_address", value: "12 Main Street, Seller address: 99 Other Street" },
       { text: "Seller address: 12 Main Street", field: "delivery_address", value: "12 Main Street" },
       { text: "Delivery date: March 3, 2027", field: "order_date", value: "March 3, 2027" },
@@ -2063,7 +2064,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
   });
 
   it("requires the complete value inside the quote itself, not only its block statement (review 6453576092)", async () => {
-    const cases: { text: string; field: string; value: string; quote: string }[] = [
+    const cases: { text: string; field: OrderField; value: string; quote: string }[] = [
       { text: "Mug red 3 $10 $30", field: "items", value: "Mug red 3 $10 $30", quote: "Mug" },
       { text: "Customer: Jane Smith", field: "customer_name", value: "Jane Smith", quote: "Jane" },
     ];
@@ -2082,7 +2083,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
   });
 
   it("rejects label-only quotes and keeps labels across abbreviation periods (review 6453513581)", async () => {
-    const labelOnly: { text: string; field: string; value: string; quote: string }[] = [
+    const labelOnly: { text: string; field: OrderField; value: string; quote: string }[] = [
       { text: "Seller: Blue Market", field: "seller_name", value: "Blue Market", quote: "Seller:" },
       { text: "Total: $60.00", field: "total_amount", value: "$60.00", quote: "Total:" },
       { text: "Customer: Dr. Jane Smith", field: "seller_name", value: "Jane Smith", quote: "Jane Smith" },
@@ -2115,7 +2116,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
   });
 
   it("resolves governing context from the source block, not the shortened quote (review 6453452180)", async () => {
-    const cases: { text: string; field: string; value: string; quote: string }[] = [
+    const cases: { text: string; field: OrderField; value: string; quote: string }[] = [
       { text: "Seller: Blue Market; Customer: Mug Club", field: "seller_name", value: "Mug Club", quote: "Mug Club" },
       { text: "Subtotal: $60.00", field: "total_amount", value: "$60.00", quote: "$60.00" },
       { text: "Payment status: Not paid", field: "payment_status", value: "paid", quote: "paid" },
