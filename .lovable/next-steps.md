@@ -52,3 +52,6 @@
 - Founder review of the "Supported by E2B" footer badge on desktop and phone.
 - Confirm the E2B logotype renders in dark mode (current asset is the black variant).
 - Return to .lovable/plan.md.
+
+## 2026-12-09 — Resume Lovable Cloud backend
+- Return to .lovable/plan.md

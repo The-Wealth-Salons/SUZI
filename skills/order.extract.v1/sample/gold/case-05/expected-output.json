@@ -1,0 +1,225 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "seller_name",
+      "value": "Harborview Candle Co",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seller: Harborview Candle Co"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "order_date",
+      "value": "June 1, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Order date: June 1, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "customer_name",
+      "value": "June Park",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Customer: June Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "customer_contact",
+      "value": "june.park@example.com",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Contact: june.park@example.com"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "items",
+      "value": "4 x Soy Candle (Scent: Cedar) at $18.00 each, line total $72.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "4 x Soy Candle (Scent: Cedar) at $18.00 each, line total $72.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "subtotal",
+      "value": "$72.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Subtotal: $72.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "shipping_amount",
+      "value": "$5.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Shipping: $5.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "total_amount",
+      "value": "$77.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Total due: $77.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "total_amount",
+      "value": "$70.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Total due: $70.00 (friend discount)"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "currency",
+      "value": "USD",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "All amounts in USD"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "payment_method",
+      "value": "Venmo",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment method: Venmo"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "payment_status",
+      "value": "Awaiting payment",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment status: Awaiting payment"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "fulfillment_method",
+      "value": "Standard shipping",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Fulfillment: Standard shipping"
+        }
+      ]
+    },
+    {
+      "claim_id": "c14",
+      "field": "delivery_address",
+      "value": "22 Harbor Street, Portland, ME 04101",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Delivery address: 22 Harbor Street, Portland, ME 04101"
+        }
+      ]
+    },
+    {
+      "claim_id": "c15",
+      "field": "notes",
+      "value": "Leave at side door",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Notes: Leave at side door"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [
+    {
+      "field": "total_amount",
+      "claim_ids": [
+        "c8",
+        "c9"
+      ],
+      "description": "The sheet states a total due of $77.00 and a handwritten correction states a total due of $70.00."
+    }
+  ],
+  "review_flags": [
+    {
+      "code": "possible_personal_data",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "june.park@example.com"
+        }
+      ]
+    }
+  ]
+}

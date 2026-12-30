@@ -1,0 +1,35 @@
+{
+  "summary": {
+    "model": "qwen2.5:7b",
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "cases": 1,
+    "contractValid": "0/1",
+    "contractValidRate": 0,
+    "abstention": "0/0",
+    "fieldRecall": 0,
+    "fieldValues": "0/4",
+    "spuriousClaims": 0,
+    "unknownAccuracy": 0,
+    "meanLatencyMs": 366931,
+    "failures": {
+      "FIELD_COVERAGE_INVALID": 1
+    }
+  },
+  "scores": [
+    {
+      "id": "d05-legal-clinic-sparse",
+      "status": "failed",
+      "latencyMs": 366931,
+      "goldValues": 4,
+      "matchedValues": 0,
+      "spuriousClaims": 0,
+      "unknownExpected": 3,
+      "unknownCorrect": 0,
+      "flagsExpected": [],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": [],
+      "failureCode": "FIELD_COVERAGE_INVALID"
+    }
+  ]
+}

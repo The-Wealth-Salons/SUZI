@@ -1,0 +1,173 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "seller_name",
+      "value": "Otis and Fern Bakery",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seller: Otis and Fern Bakery"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "customer_name",
+      "value": "Sam Whitaker",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Customer: Sam Whitaker"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "customer_contact",
+      "value": "(555) 300-1187",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Contact: (555) 300-1187"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "items",
+      "value": "12 x Sourdough Loaf at $9.00 each, line total $108.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "12 x Sourdough Loaf at $9.00 each, line total $108.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "items",
+      "value": "6 x Cardamom Bun at $4.50 each, line total $27.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "6 x Cardamom Bun at $4.50 each, line total $27.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "subtotal",
+      "value": "$135.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Subtotal: $135.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "total_amount",
+      "value": "$135.00",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Total due: $135.00"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "payment_status",
+      "value": "Deposit paid",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Payment status: Deposit paid"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "fulfillment_method",
+      "value": "Saturday market pickup",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Fulfillment: Saturday market pickup"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "order_date",
+      "reason": "ambiguous"
+    },
+    {
+      "field": "shipping_amount",
+      "reason": "not_stated"
+    },
+    {
+      "field": "currency",
+      "reason": "not_stated"
+    },
+    {
+      "field": "payment_method",
+      "reason": "not_stated"
+    },
+    {
+      "field": "delivery_address",
+      "reason": "not_stated"
+    },
+    {
+      "field": "notes",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": [
+    {
+      "code": "ambiguous_temporal_context",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Order date: 3/4/27"
+        }
+      ]
+    },
+    {
+      "code": "possible_personal_data",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "(555) 300-1187"
+        }
+      ]
+    }
+  ]
+}

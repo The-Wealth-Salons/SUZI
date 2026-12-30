@@ -1,0 +1,19 @@
+{
+  "partial": false,
+  "scores": [
+    {
+      "id": "d07-spanish-clinic",
+      "status": "ok",
+      "latencyMs": 271113,
+      "goldValues": 7,
+      "matchedValues": 7,
+      "spuriousClaims": 0,
+      "unknownExpected": 0,
+      "unknownCorrect": 0,
+      "flagsExpected": [],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": []
+    }
+  ]
+}
