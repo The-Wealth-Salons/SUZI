@@ -659,6 +659,32 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(adapter.calls).toBe(1);
   });
 
+  it("rejects a claim when the candidate's own quote contains a later occurrence with a contradicting label", async () => {
+    // PRR_kwDOVcqe488AAAABhu0-3w: an unlabeled occurrence in the
+    // candidate quote should not bypass a later contradicting label
+    // in the *same* quote.  The first quote does not match; the
+    // second quote matches unlabeled at its first "$60.00" but
+    // also labels a later "$60.00" as subtotal.
+    const text1 = "Not $60.00.";
+    const text2 = "$60.00; Subtotal: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [
+        { block_id: "b1", text: text1 },
+        { block_id: "b2", text: text2 },
+      ])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", {
+        evidence: [ref(text1, "ev1", "b1"), ref(text2, "ev1", "b2")],
+      })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
   it("accepts a claim when an unlabeled quote supports it and no other quote carries a contradicting label", async () => {
     const text1 = "Amount due: $60.00.";
     const input = orderInput({

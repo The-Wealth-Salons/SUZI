@@ -2234,14 +2234,16 @@ function evaluateValueSupport(
             ) {
               let otherLabelOk = true;
               for (let oi = 0; oi < quoteNumericSeqs.length && otherLabelOk; oi++) {
-                if (oi === qnIdx) continue;
                 const oqn = quoteNumericSeqs[oi]!;
                 const oQuoteText = quoteTextsForSeqs[oi] ?? "";
                 // Enumerate every matching occurrence of the value's
-                // numeric subsequence in this other quote (review
-                // PRR_kwDOVcqe488AAAABhtVmcQ): the first occurrence
+                // numeric subsequence in every quote including the
+                // candidate's own (reviews
+                // PRR_kwDOVcqe488AAAABhtVmcQ and
+                // PRR_kwDOVcqe488AAAABhu0-3w): the first occurrence
                 // may be unlabeled and hide a later occurrence that
-                // carries a different monetary label. If ANY matching
+                // carries a different monetary label — whether in
+                // another quote or in the same quote. If ANY matching
                 // occurrence is governed by a label for a different
                 // field, the unlabeled candidate cannot prove the
                 // claimed field.
