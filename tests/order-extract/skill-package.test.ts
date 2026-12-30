@@ -289,4 +289,58 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
+
+  // Regression (review PRR_kwDOVcqe487KgHAA): the packaged copy
+  // must also recognize Currency, Items, and Gift wrap as
+  // non-concept field-label boundaries for concept-governed values.
+  it("rejects a delivery address crossing a Currency label within one comma-separated statement (packaged copy, numeric path)", async () => {
+    const text = "Delivery address: 12 Main Street, Currency: USD";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Currency USD", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a delivery address crossing an Items label within one comma-separated statement (packaged copy, word-only path)", async () => {
+    const text = "Delivery address: Main Street, Items: Mug";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Items Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a delivery address crossing a Gift wrap label within one comma-separated statement (packaged copy, numeric path)", async () => {
+    const text = "Delivery address: 12 Main Street, Gift wrap: requested";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Gift wrap requested", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
 });

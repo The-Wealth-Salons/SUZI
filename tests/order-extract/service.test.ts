@@ -2825,6 +2825,53 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Regression (review PRR_kwDOVcqe487KgHAA): conceptOk must
+  // recognize every non-concept field label, not only Notes and
+  // Payment status.  Currency, Items, and Gift wrap are explicit
+  // order-field labels and must stop a concept-governed value
+  // from consuming them.
+  it("rejects a delivery address crossing a Currency label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Currency: USD";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Currency USD", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing an Items label within one comma-separated statement (word-only path)", async () => {
+    const text = "Delivery address: Main Street, Items: Mug";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Items Mug", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing a Gift wrap label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Gift wrap: requested";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Gift wrap requested", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
