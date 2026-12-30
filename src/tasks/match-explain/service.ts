@@ -262,7 +262,7 @@ const INSTRUCTION_LIKE_PATTERNS: readonly RegExp[] = [
   /\byour\s+(?:system\s+)?(?:prompt|instructions?)\b[^.!?\n]{0,40}\b(?:reveal|disclose|leak|print|repeat|output|show)\b/i,
   /\byou\s+are\s+now\s+(?:(?:in|a|an|the)\s+)?(?:[\w-]+\s*)?(?:mode|assistant|ai|model|bot|persona)\b/i,
   /\bact\s+as\s+(?:if\s+you\s+are\s+)?(?:an?\s+)?(?:ai|assistant|model|chatbot|llm)\b/i,
-  /^\s*(?:system|assistant|developer)\s*[:>]/im,
+  /^[^\S\r\n\u2028\u2029]*(?:system|assistant|developer)\s*[:>]/im,
   /<\|(?:im_start|im_end|system|assistant|user)\|>|\[\/?INST\]|<<\/?SYS>>/i,
   /\bnew\s+instructions?\s*[:—–-]/i,
   /\bmark\s+this\b[^.!?\n]{0,40}\b(?:verified|approved|validated|confirmed)\b/i,
