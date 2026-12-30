@@ -884,7 +884,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // task's single deadline ("bins and blue pens by January
       // 20", the same date), it does not introduce a new one.
       const spanDates = new Set(
-        (span.match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi) ?? []).map(
+        (span.match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi) ?? []).map(
           (d) => d.toLowerCase().replace(/\s+/g, " "),
         ),
       );
@@ -900,7 +900,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // object list sharing the governing deadline must not split.
       const priorText = segment.slice(0, coordIndex).toLowerCase().replace(/\s+/g, " ");
       const priorDates = new Set(
-        (segment.slice(0, coordIndex).match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi) ?? []).map(
+        (segment.slice(0, coordIndex).match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi) ?? []).map(
           (d) => d.toLowerCase().replace(/\s+/g, " "),
         ),
       );
@@ -1226,12 +1226,13 @@ function expandedNameInEvidence(ownerNeedle: string, index: BlockIndex, speaker:
       // not an independent person — compare complete candidate
       // names, keeping rejection for genuinely different people
       // (review 6452828420 bis).
-      for (const m of text.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\b/g)) {
-        const candidate = normalizeForMatch(`${m[1]} ${m[2]}`);
+      for (const m of text.matchAll(/\b([A-Z][a-z]+)(?:\s+([A-Z][a-z]+))+\b/g)) {
+        const candidate = normalizeForMatch(m[0]);
         if (
           candidate.startsWith(speakerNeedle + " ") &&
           candidate !== ownerNeedle &&
-          !ownerNeedle.startsWith(candidate + " ")
+          !ownerNeedle.startsWith(candidate + " ") &&
+          !candidate.startsWith(ownerNeedle + " ")
         ) {
           return false;
         }

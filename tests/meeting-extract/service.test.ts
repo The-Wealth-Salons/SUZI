@@ -1905,6 +1905,90 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("accepts a speaker-prefix expansion when the full name is the only matching attendee (review 6454929517 bis)", async () => {
+    const text = "Attendees: Ben Carter Jones. Ben: I will draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("I will draft the schedule")],
+          owner: "Ben Carter Jones",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("rejects a speaker-prefix expansion when two attendees share the prefix (review 6454929517 bis)", async () => {
+    const text = "Attendees: Ben Carter Jones and Ben Carter Smith. Ben: I will draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("I will draft the schedule")],
+          owner: "Ben Carter Jones",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("binds clauses by ISO dates and day-first dates so deadlines do not cross clauses", async () => {
+    const cases = [
+      {
+        text: "Marcus Bell will order bins by 2027-01-19 and procure supplies by January 20, 2027.",
+        quote: "Marcus Bell will order bins by 2027-01-19",
+        accepted: "2027-01-19",
+        rejected: "January 20, 2027",
+      },
+      {
+        text: "Marcus Bell will order bins by 19 January 2027 and procure supplies by January 20, 2027.",
+        quote: "Marcus Bell will order bins by 19 January 2027",
+        accepted: "19 January 2027",
+        rejected: "January 20, 2027",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const outputFor = (due_date: string) =>
+        meetingOutput({
+          claims: [
+            claim("c1", "action_items", "Order bins", {
+              evidence: [ref(c.quote)],
+              owner: "Marcus Bell",
+              due_date,
+              owner_unknown_reason: null,
+              due_date_unknown_reason: null,
+            }),
+          ],
+          unknown_fields: [],
+        });
+      const accepted = await run(input, outputFor(c.accepted));
+      expect(accepted.result.status).toBe("ok");
+      const rejected = await run(input, outputFor(c.rejected));
+      expect(code(rejected.result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("keeps a negated assignment as a clause boundary without ownership (review 6455152220)", async () => {
     const text =
       "Priya Nair: Marcus Bell will order bins by January 20, 2027 and Sofia Reyes will definitely not draft the schedule by February 10, 2027.";
