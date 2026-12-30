@@ -83,16 +83,99 @@ async function readBodyWithLimit(res: Response, limit: number): Promise<string> 
   return new TextDecoder().decode(merged);
 }
 
+type SSEEvent = { data: string } | { done: true };
+
 /**
- * Extract the value of an SSE `data` field. The colon is followed by an
- * optional single U+0020 space per the SSE spec; remove at most one leading
- * space and return everything else. Returns `undefined` for lines that are
- * not data fields (empty lines, comments, or other fields).
+ * Accumulate SSE lines into events. An event is a sequence of consecutive
+ * `data:` (and other field) lines terminated by an empty line. Multiple `data:`
+ * lines within one event are joined with a single newline, matching the SSE
+ * specification. This is required because chat-completion payloads can be split
+ * across several `data:` lines and are only valid JSON once reassembled.
  */
-function parseDataField(line: string): string | undefined {
-  if (!line.startsWith("data:")) return undefined;
-  const value = line.slice(5);
-  return value.startsWith(" ") ? value.slice(1) : value;
+class SSEParser {
+  private remainder = "";
+  private eventBuffer: string[] = [];
+
+  push(chunk: string): SSEEvent[] {
+    this.remainder += chunk;
+    const lines = this.remainder.split("\n");
+    this.remainder = lines.pop() ?? "";
+    return this.processLines(lines);
+  }
+
+  flush(): SSEEvent[] {
+    const lines: string[] = [];
+    if (this.remainder.length > 0) {
+      lines.push(this.remainder);
+      this.remainder = "";
+    }
+    return this.processLines(lines);
+  }
+
+  private processLines(lines: string[]): SSEEvent[] {
+    const events: SSEEvent[] = [];
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      if (line === "") {
+        if (this.eventBuffer.length > 0) {
+          events.push({ data: this.eventBuffer.join("\n") });
+          this.eventBuffer = [];
+        }
+        continue;
+      }
+      if (line.startsWith(":")) continue; // comment / keep-alive
+      if (line.startsWith("data:")) {
+        const value = line.slice(5);
+        this.eventBuffer.push(value.startsWith(" ") ? value.slice(1) : value);
+      }
+    }
+    return events;
+  }
+}
+
+/**
+ * Apply one chat-completion SSE event to the aggregation state. Mutates content,
+ * refusal, finishReason, and usage in place.
+ */
+function consumeChatCompletionEvent(
+  data: string,
+  state: {
+    content: string;
+    refusal?: string;
+    finishReason?: string;
+    usage?: Record<string, unknown>;
+  },
+): void {
+  let chunk: unknown;
+  try {
+    chunk = JSON.parse(data);
+  } catch {
+    throw new Error("bad response");
+  }
+  if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
+  const c = chunk as Record<string, unknown>;
+  const choices = c["choices"];
+  if (Array.isArray(choices) && choices.length > 0) {
+    const choice = choices[0] as Record<string, unknown> | undefined;
+    if (choice) {
+      const delta = choice["delta"];
+      if (delta && typeof delta === "object") {
+        const d = delta as Record<string, unknown>;
+        if (typeof d["content"] === "string") state.content += d["content"];
+        if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
+          state.refusal = d["refusal"] as string;
+        }
+      }
+      const fr = choice["finish_reason"];
+      if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
+        state.finishReason = fr;
+      }
+    }
+  }
+  const u = c["usage"];
+  if (u !== null && typeof u === "object") {
+    state.usage = u as Record<string, unknown>;
+  }
 }
 
 /**
@@ -102,10 +185,7 @@ function parseDataField(line: string): string | undefined {
  * readBodyWithLimit: raw bytes are tracked as they arrive and the stream is
  * cancelled the moment the cap is exceeded.
  */
-async function readSSEWithLimit(
-  res: Response,
-  limit: number,
-): Promise<AdapterResponse> {
+async function readSSEWithLimit(res: Response, limit: number): Promise<AdapterResponse> {
   const declared = Number(res.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     await res.body?.cancel().catch(() => undefined);
@@ -122,13 +202,18 @@ async function readSSEWithLimit(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let total = 0;
-  let remainder = "";
-  let content = "";
-  let refusal: string | undefined;
-  let finishReason: string | undefined;
-  let usage: Record<string, unknown> | undefined;
   let doneSent = false;
   let terminated = false;
+  const parser = new SSEParser();
+  const state: {
+    content: string;
+    refusal?: string;
+    finishReason?: string;
+    usage?: Record<string, unknown>;
+  } = {
+    content: "",
+  };
+
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -138,138 +223,39 @@ async function readSSEWithLimit(
         await reader.cancel().catch(() => undefined);
         throw new Error("model response too large");
       }
-      remainder += decoder.decode(value, { stream: true });
-      // Process complete lines from the buffer.
-      const lines = remainder.split("\n");
-      // The last element may be an incomplete line; keep it as remainder.
-      remainder = lines.pop() ?? "";
-      for (const line of lines) {
-        // SSE line format: "data: <json>" or comment / keep-alive (starts with ":")
-        const trimmed = line.trimEnd();
-        if (trimmed === "" || trimmed.startsWith(":")) continue;
-        const data = parseDataField(trimmed);
-        if (data !== undefined) {
-          if (data === "[DONE]") {
-            doneSent = true;
-            await reader.cancel().catch(() => undefined);
-            terminated = true;
-            break;
-          }
-          let chunk: unknown;
-          try {
-            chunk = JSON.parse(data);
-          } catch {
-            throw new Error("bad response");
-          }
-          if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
-          const c = chunk as Record<string, unknown>;
-          const choices = c["choices"];
-          if (Array.isArray(choices) && choices.length > 0) {
-            const choice = choices[0] as Record<string, unknown> | undefined;
-            if (choice) {
-              const delta = choice["delta"];
-              if (delta && typeof delta === "object") {
-                const d = delta as Record<string, unknown>;
-                if (typeof d["content"] === "string") content += d["content"];
-                if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
-                  refusal = d["refusal"] as string;
-                }
-              }
-              const fr = choice["finish_reason"];
-              if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
-                finishReason = fr;
-              }
-            }
-          }
-          const u = c["usage"];
-          if (u !== null && typeof u === "object") {
-            usage = u as Record<string, unknown>;
-          }
+      const events = parser.push(decoder.decode(value, { stream: true }));
+      for (const event of events) {
+        if ("done" in event) {
+          doneSent = true;
+          await reader.cancel().catch(() => undefined);
+          terminated = true;
+          break;
         }
+        if (event.data === "[DONE]") {
+          doneSent = true;
+          await reader.cancel().catch(() => undefined);
+          terminated = true;
+          break;
+        }
+        consumeChatCompletionEvent(event.data, state);
       }
       if (terminated) break;
     }
   }
-  // Final decode to flush any remaining bytes.
-  if (!terminated && remainder.length > 0) {
-    remainder += decoder.decode();
-    const trimmed = remainder.trim();
-    if (trimmed !== "") {
-      // Acceptable: the body reader reported done but the final line may be
-      // a keep-alive or empty. Process it the same way for consistency.
-      const data = parseDataField(trimmed);
-      if (data !== undefined) {
-        if (data !== "[DONE]") {
-          let chunk: unknown;
-          try {
-            chunk = JSON.parse(data);
-          } catch {
-            throw new Error("bad response");
-          }
-          if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
-          const c = chunk as Record<string, unknown>;
-          const choices = c["choices"];
-          if (Array.isArray(choices) && choices.length > 0) {
-            const choice = choices[0] as Record<string, unknown> | undefined;
-            if (choice) {
-              const delta = choice["delta"];
-              if (delta && typeof delta === "object") {
-                const d = delta as Record<string, unknown>;
-                if (typeof d["content"] === "string") content += d["content"];
-                if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
-                  refusal = d["refusal"] as string;
-                }
-              }
-              const fr = choice["finish_reason"];
-              if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
-                finishReason = fr;
-              }
-            }
-          }
-          const u = c["usage"];
-          if (u !== null && typeof u === "object") {
-            usage = u as Record<string, unknown>;
-          }
-        } else {
-          doneSent = true;
-        }
+
+  // Process any trailing event that was not terminated by a blank line.
+  if (!terminated) {
+    const events = parser.flush();
+    for (const event of events) {
+      if ("done" in event || event.data === "[DONE]") {
+        doneSent = true;
+      } else {
+        consumeChatCompletionEvent(event.data, state);
       }
     }
   }
-  // A stream that ends without [DONE] but with a finish_reason is
-  // acceptable: the body reader reported done and we have a terminal state.
-  if (!doneSent && finishReason === undefined) throw new Error("bad response");
-  let resolvedFinishReason: FinishReason;
-  if (typeof refusal === "string" && refusal.length > 0) {
-    resolvedFinishReason = "refusal";
-  } else if (finishReason === "content_filter") {
-    resolvedFinishReason = "refusal";
-  } else if (finishReason === "length") {
-    resolvedFinishReason = "length";
-  } else if (finishReason === "stop") {
-    resolvedFinishReason = "stop";
-  } else {
-    throw new Error("unsupported finish reason");
-  }
-  const count = (n: unknown) =>
-    typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
-  if (usage) {
-    const inputTokens = count(usage["prompt_tokens"]);
-    const outputTokens = count(usage["completion_tokens"]);
-    return {
-      outputText: content,
-      finishReason: resolvedFinishReason,
-      ...(inputTokens !== undefined || outputTokens !== undefined
-        ? {
-            usage: {
-              ...(inputTokens !== undefined ? { inputTokens } : {}),
-              ...(outputTokens !== undefined ? { outputTokens } : {}),
-            },
-          }
-        : {}),
-    };
-  }
-  return { outputText: content, finishReason: resolvedFinishReason };
+
+  return buildAdapterResponse(state, doneSent);
 }
 
 /**
@@ -277,73 +263,59 @@ async function readSSEWithLimit(
  * ReadableStream reader, so we must consume it in one shot).
  */
 function parseSSEStream(text: string): AdapterResponse {
-  const lines = text.split("\n");
-  let content = "";
-  let refusal: string | undefined;
-  let finishReason: string | undefined;
-  let usage: Record<string, unknown> | undefined;
+  const parser = new SSEParser();
+  const events = parser.push(text);
+  events.push(...parser.flush());
   let doneSent = false;
-  for (const line of lines) {
-    const trimmed = line.trimEnd();
-    if (trimmed === "" || trimmed.startsWith(":")) continue;
-    const data = parseDataField(trimmed);
-    if (data !== undefined) {
-      if (data === "[DONE]") {
-        doneSent = true;
-        continue;
-      }
-      let chunk: unknown;
-      try {
-        chunk = JSON.parse(data);
-      } catch {
-        throw new Error("bad response");
-      }
-      if (chunk === null || typeof chunk !== "object") throw new Error("bad response");
-      const c = chunk as Record<string, unknown>;
-      const choices = c["choices"];
-      if (Array.isArray(choices) && choices.length > 0) {
-        const choice = choices[0] as Record<string, unknown> | undefined;
-        if (choice) {
-          const delta = choice["delta"];
-          if (delta && typeof delta === "object") {
-            const d = delta as Record<string, unknown>;
-            if (typeof d["content"] === "string") content += d["content"];
-            if (typeof d["refusal"] === "string" && d["refusal"].length > 0) {
-              refusal = d["refusal"] as string;
-            }
-          }
-          const fr = choice["finish_reason"];
-          if (typeof fr === "string" && fr !== "null" && fr.length > 0) {
-            finishReason = fr;
-          }
-        }
-      }
-      const u = c["usage"];
-      if (u !== null && typeof u === "object") {
-        usage = u as Record<string, unknown>;
-      }
+  const state: {
+    content: string;
+    refusal?: string;
+    finishReason?: string;
+    usage?: Record<string, unknown>;
+  } = {
+    content: "",
+  };
+  for (const event of events) {
+    if ("done" in event || event.data === "[DONE]") {
+      doneSent = true;
+      continue;
     }
+    consumeChatCompletionEvent(event.data, state);
   }
-  if (!doneSent && finishReason === undefined) throw new Error("bad response");
+  return buildAdapterResponse(state, doneSent);
+}
+
+function buildAdapterResponse(
+  state: {
+    content: string;
+    refusal?: string;
+    finishReason?: string;
+    usage?: Record<string, unknown>;
+  },
+  doneSent: boolean,
+): AdapterResponse {
+  // A stream that ends without [DONE] but with a finish_reason is
+  // acceptable: the body reader reported done and we have a terminal state.
+  if (!doneSent && state.finishReason === undefined) throw new Error("bad response");
   let resolvedFinishReason: FinishReason;
-  if (typeof refusal === "string" && refusal.length > 0) {
+  if (typeof state.refusal === "string" && state.refusal.length > 0) {
     resolvedFinishReason = "refusal";
-  } else if (finishReason === "content_filter") {
+  } else if (state.finishReason === "content_filter") {
     resolvedFinishReason = "refusal";
-  } else if (finishReason === "length") {
+  } else if (state.finishReason === "length") {
     resolvedFinishReason = "length";
-  } else if (finishReason === "stop") {
+  } else if (state.finishReason === "stop") {
     resolvedFinishReason = "stop";
   } else {
     throw new Error("unsupported finish reason");
   }
   const count = (n: unknown) =>
     typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
-  if (usage) {
-    const inputTokens = count(usage["prompt_tokens"]);
-    const outputTokens = count(usage["completion_tokens"]);
+  if (state.usage) {
+    const inputTokens = count(state.usage["prompt_tokens"]);
+    const outputTokens = count(state.usage["completion_tokens"]);
     return {
-      outputText: content,
+      outputText: state.content,
       finishReason: resolvedFinishReason,
       ...(inputTokens !== undefined || outputTokens !== undefined
         ? {
@@ -355,7 +327,7 @@ function parseSSEStream(text: string): AdapterResponse {
         : {}),
     };
   }
-  return { outputText: content, finishReason: resolvedFinishReason };
+  return { outputText: state.content, finishReason: resolvedFinishReason };
 }
 
 export class ModelConfigurationError extends Error {}
@@ -398,10 +370,7 @@ export function openAICompatibleConfigFromEnv(
 ): OpenAICompatibleAdapterConfig {
   const baseUrl = env[MODEL_ENV.baseUrl]?.trim();
   const model = env[MODEL_ENV.model]?.trim();
-  const missing = [
-    ...(baseUrl ? [] : [MODEL_ENV.baseUrl]),
-    ...(model ? [] : [MODEL_ENV.model]),
-  ];
+  const missing = [...(baseUrl ? [] : [MODEL_ENV.baseUrl]), ...(model ? [] : [MODEL_ENV.model])];
   if (!baseUrl || !model) {
     throw new ModelConfigurationError(
       `Model is not configured: set ${missing.join(" and ")}. There is no automatic fallback.`,
@@ -621,7 +590,10 @@ function parseChatCompletion(body: unknown): AdapterResponse {
   const refusal = m["refusal"];
   const content = m["content"];
   let finishReason: FinishReason;
-  if ((typeof refusal === "string" && refusal.length > 0) || c["finish_reason"] === "content_filter") {
+  if (
+    (typeof refusal === "string" && refusal.length > 0) ||
+    c["finish_reason"] === "content_filter"
+  ) {
     finishReason = "refusal";
   } else if (c["finish_reason"] === "length") {
     finishReason = "length";

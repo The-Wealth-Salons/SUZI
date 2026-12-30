@@ -331,6 +331,311 @@ describe("OpenAI-compatible small-model adapter (no network: fetch is injected)"
   });
 });
 
+describe("SSE streaming transport", () => {
+  const sseResponse = (lines: string) =>
+    new Response(lines, { status: 200, headers: { "content-type": "text/event-stream" } });
+
+  function sseFetch(lines: string): typeof fetch {
+    return (async () => sseResponse(lines)) as unknown as typeof fetch;
+  }
+
+  function sseDeltaChunk(content: string) {
+    return `data: ${JSON.stringify({ choices: [{ delta: { content }, index: 0 }] })}\n\n`;
+  }
+
+  function sseFinishChunk(
+    finish_reason: string,
+    usage?: { prompt_tokens: number; completion_tokens: number },
+  ) {
+    const obj: Record<string, unknown> = {
+      choices: [{ delta: {}, finish_reason, index: 0 }],
+    };
+    if (usage) obj["usage"] = usage;
+    return `data: ${JSON.stringify(obj)}\n\n`;
+  }
+
+  function sseDone() {
+    return "data: [DONE]\n\n";
+  }
+
+  function sseDeltaChunkNoSpace(content: string) {
+    return `data:${JSON.stringify({ choices: [{ delta: { content }, index: 0 }] })}\n\n`;
+  }
+
+  function sseFinishChunkNoSpace(
+    finish_reason: string,
+    usage?: { prompt_tokens: number; completion_tokens: number },
+  ) {
+    const obj: Record<string, unknown> = {
+      choices: [{ delta: {}, finish_reason, index: 0 }],
+    };
+    if (usage) obj["usage"] = usage;
+    return `data:${JSON.stringify(obj)}\n\n`;
+  }
+
+  function sseDoneNoSpace() {
+    return "data:[DONE]\n\n";
+  }
+
+  it("assembles content from multiple delta chunks", async () => {
+    const lines =
+      sseDeltaChunk("Hello") +
+      sseDeltaChunk(" world") +
+      sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }) +
+      sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("reassembles a chat-completion event split across multiple data: lines", async () => {
+    const lines =
+      'data: {"choices":\n' +
+      'data: [{"delta":{"content":"{\\"ok\\":true}"},"finish_reason":"stop"}]}\n' +
+      "\n" +
+      sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe('{"ok":true}');
+    expect(response.finishReason).toBe("stop");
+  });
+
+  it("reassembles events when boundaries are split across streamed reads", async () => {
+    const payload = sseDeltaChunk("Hello") + sseFinishChunk("stop") + sseDone();
+    const encoder = new TextEncoder();
+    const allBytes = encoder.encode(payload);
+    let offset = 0;
+    const chunkSize = 7;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= allBytes.length) {
+          controller.close();
+          return;
+        }
+        const end = Math.min(offset + chunkSize, allBytes.length);
+        controller.enqueue(allBytes.slice(offset, end));
+        offset = end;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+  });
+
+  it("maps refusal via delta.refusal in a chunk", async () => {
+    const lines =
+      sseDeltaChunk("ok") +
+      `data: ${JSON.stringify({ choices: [{ delta: { refusal: "I cannot help with that" }, index: 0 }] })}\n\n` +
+      sseFinishChunk("stop") +
+      sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_REFUSAL" } });
+  });
+
+  it("maps finish_reason content_filter to refusal", async () => {
+    const lines = sseDeltaChunk("x") + sseFinishChunk("content_filter") + sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_REFUSAL" } });
+  });
+
+  it("aborts mid-stream when the byte cap is exceeded", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode(sseDeltaChunk("A".repeat(256))));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+      maxResponseBytes: 512,
+    });
+    await expect(
+      adapter.generate({
+        messages: [{ role: "user", content: "x" }],
+        response_format: { name: "out", schema: {} },
+        generation: { temperature: 0, max_output_tokens: 16 },
+      }),
+    ).rejects.toThrow("model response too large");
+    expect(cancelled).toBe(true);
+  });
+
+  it("fails with bad response on a malformed SSE data event", async () => {
+    const lines = sseDeltaChunk("ok") + "data: not-json\n\n" + sseDone();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
+  });
+
+  it("fails with bad response when the stream ends without [DONE] and without a finish_reason", async () => {
+    const lines = sseDeltaChunk("hello") + sseDeltaChunk(" world");
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result).toEqual({ status: "failed", error: { code: "MODEL_UNAVAILABLE" } });
+  });
+
+  it("terminates at [DONE] and resolves even when the stream never closes", async () => {
+    let cancelled = false;
+    const chunks = [sseDeltaChunk("Hello"), sseFinishChunk("stop"), sseDone()];
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (index < chunks.length) {
+          controller.enqueue(new TextEncoder().encode(chunks[index]));
+          index += 1;
+        }
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+    expect(cancelled).toBe(true);
+  });
+
+  it("accepts SSE data fields without the optional leading space", async () => {
+    const lines =
+      sseDeltaChunkNoSpace("Hello") +
+      sseDeltaChunkNoSpace(" world") +
+      sseFinishChunkNoSpace("stop", { prompt_tokens: 10, completion_tokens: 2 }) +
+      sseDoneNoSpace();
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("terminates at no-space [DONE] and resolves even when the stream never closes", async () => {
+    let cancelled = false;
+    const chunks = [sseDeltaChunkNoSpace("Hello"), sseFinishChunkNoSpace("stop"), sseDoneNoSpace()];
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (index < chunks.length) {
+          controller.enqueue(new TextEncoder().encode(chunks[index]));
+          index += 1;
+        }
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+    expect(cancelled).toBe(true);
+  });
+
+  it("fallback: non-stream JSON response still works when server ignores stream:true", async () => {
+    const { impl } = fakeFetch(completion(JSON.stringify(loiOutput())));
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result.status).toBe("ok");
+  });
+});
+
 describe("adapter factory transport policy (direct callers get the env path's rule)", () => {
   it("rejects cleartext http for a non-loopback host at construction, before any request", () => {
     const { impl, calls } = fakeFetch(completion("{}"));
