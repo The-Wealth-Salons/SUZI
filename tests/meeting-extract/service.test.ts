@@ -2221,14 +2221,15 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("covers long elided adverb stacks and 'no longer' polarity (review 6457637154)", async () => {
-    const cases: { text: string; quote: string; owner: string }[] = [
+    const cases: { text: string; quote: string; owner: string; action: string }[] = [
       {
         text: "Priya Nair: Marcus Bell will order bins and will almost certainly quite definitely still not draft the schedule.",
         quote: "draft the schedule",
         owner: "Marcus Bell",
+        action: "Draft the schedule",
       },
-      { text: "Priya Nair: Marcus Bell will no longer order bins.", quote: "order bins", owner: "Marcus Bell" },
-      { text: "Marcus Bell: I will no longer order bins.", quote: "order bins", owner: "Marcus Bell" },
+      { text: "Priya Nair: Marcus Bell will no longer order bins.", quote: "order bins", owner: "Marcus Bell", action: "Order bins" },
+      { text: "Marcus Bell: I will no longer order bins.", quote: "order bins", owner: "Marcus Bell", action: "Order bins" },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -2237,7 +2238,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
       });
       const output = meetingOutput({
         claims: [
-          claim("c1", "action_items", "Order bins", {
+          claim("c1", "action_items", c.action, {
             evidence: [ref(c.quote)],
             owner: c.owner,
             due_date: null,
@@ -2250,6 +2251,29 @@ describe("meeting.extract.v1 service: model output failures", () => {
       const { result } = await run(input, output);
       expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
     }
+  });
+
+  it("accepts an affirmative auxiliary-led elided task (review 6457637154 bis)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins and will almost certainly quite definitely still draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("draft the schedule")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
   });
 
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
@@ -2336,24 +2360,27 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("accepts affirmative commitments with 'at' or 'in' prepositions that are not negative adverbial phrases (review 6468794)", async () => {
-    const cases: { text: string; quote: string; owner: string }[] = [
+    const cases: { text: string; quote: string; owner: string; action: string }[] = [
       {
         // "at noon" is a temporal phrase, not "at no point"
         text: "Priya Nair: Marcus Bell will order bins at noon.",
         quote: "order bins",
         owner: "Marcus Bell",
+        action: "Order bins",
       },
       {
         // "in good time" is not "in no way"
         text: "Priya Nair: Marcus Bell will in good time draft the schedule.",
         quote: "draft the schedule",
         owner: "Marcus Bell",
+        action: "Draft the schedule",
       },
       {
         // "at the meeting" is a location, not a negator
         text: "Priya Nair: Marcus Bell will at the meeting order bins.",
         quote: "order bins",
         owner: "Marcus Bell",
+        action: "Order bins",
       },
     ];
     for (const c of cases) {
@@ -2363,7 +2390,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
       });
       const output = meetingOutput({
         claims: [
-          claim("c1", "action_items", "Order bins", {
+          claim("c1", "action_items", c.action, {
             evidence: [ref(c.quote)],
             owner: c.owner,
             due_date: null,

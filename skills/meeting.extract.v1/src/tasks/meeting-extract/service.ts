@@ -799,6 +799,21 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const rest = segment.slice(verbStart);
       const spanEnd = rest.search(/\b(?:and|but|as well as)\s+/i);
       const span = spanEnd >= 0 ? rest.slice(0, spanEnd) : rest;
+      // An auxiliary-led coordinated task (review 6452828420 bis):
+      // "and will almost certainly quite definitely still not draft
+      // the schedule" opens with an auxiliary, not a verb; it must
+      // split BEFORE the verbLike/ownDeadline gate, then apply
+      // polarity — the negated form rejects the assignment.
+      const spanWords = span.split(/\s+/).filter(Boolean);
+      const firstWord = (spanWords[0] ?? "").toLowerCase();
+      const auxiliaryLed =
+        /^(?:will|shall|would|can|could|may|might|must)$/.test(firstWord);
+      if (auxiliaryLed) {
+        if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
+        splitStarts.push(verbStart);
+        elidedStarts.add(verbStart);
+        continue;
+      }
       // The coordinated span must read as a TASK, with or without
       // its own deadline (review 6453718289): "and draft the
       // schedule" is a second task even when only the first task
@@ -808,8 +823,6 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // opening (a common action verb, or an -ing/-ed form) marks
       // the task; a bare noun span ("and pens by January 20") is
       // an object list under the first task and does not split.
-      const spanWords = span.split(/\s+/).filter(Boolean);
-      const firstWord = (spanWords[0] ?? "").toLowerCase();
       // A verb-phrase SHAPE also marks a task (review 6454286408):
       // "<word> the/a/an <word>" ("negotiate the contract") is a
       // verb with its object — an object list never opens that way
@@ -875,11 +888,25 @@ function clausesForSegment(segment: string): SegmentClause[] {
           (d) => d.toLowerCase().replace(/\s+/g, " "),
         ),
       );
-      const priorText = segment.slice(0, coordIndex).toLowerCase().replace(/\s+/g, " ");
-      // Novelty compares the FULL date, year included (review
+      // Novelty checks the FULL date, year included (review
       // 6454143095): January 20, 2028 is a different deadline from
-      // January 20, 2027.
-      const introducesNewDate = [...spanDates].some((d) => !priorText.includes(d));
+      // January 20, 2027. A date the span introduces is genuinely
+      // NEW only when the prior text already states a DIFFERENT
+      // date — for "order bins by January 20 and negotiate the
+      // contract by February 10", February is a new deadline. But
+      // when the prior text carries NO date at all ("order bins
+      // and pens by January 20, 2027"), the span's date is merely
+      // the single governing deadline, not an additional one. An
+      // object list sharing the governing deadline must not split.
+      const priorText = segment.slice(0, coordIndex).toLowerCase().replace(/\s+/g, " ");
+      const priorDates = new Set(
+        (segment.slice(0, coordIndex).match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/gi) ?? []).map(
+          (d) => d.toLowerCase().replace(/\s+/g, " "),
+        ),
+      );
+      const introducesNewDate =
+        priorDates.size > 0 &&
+        [...spanDates].some((d) => !priorText.includes(d));
       const ownDeadline =
         deadlineMatch !== null &&
         preWords.length >= 2 &&
@@ -910,8 +937,13 @@ function clausesForSegment(segment: string): SegmentClause[] {
     // more recent "I will" handed the speaker's later tasks to an
     // earlier named subject.
     if (elidedStarts.has(start)) {
+      // A negated assignment ("Sofia Reyes will not draft the
+      // schedule") still supplies the subject for a following
+      // elided clause ("but send the report") — the negated
+      // clause itself is disowned, but its subject must anchor
+      // the next clause (review 6452828420 bis).
       const priorNamed = matches
-        .filter((match) => !match.negated && match.start < start)
+        .filter((match) => match.start < start)
         .sort((a, b) => b.start - a.start)[0];
       let priorFirstPerson = -1;
       const fpPattern = new RegExp(FIRST_PERSON_COMMITMENT.source, "gi");
@@ -1000,7 +1032,12 @@ function speakerLabelForQuote(text: string, quoteStart: number): string | null {
   let speaker: string | null = null;
   for (const match of text.matchAll(labelPattern)) {
     const colon = (match.index ?? 0) + match[0].length - 1;
-    if (colon > quoteStart) break;
+    // A label that starts at or after the quote does not govern it
+    // (review 6452828420 bis): when the quote includes the speaker
+    // label ("Sofia Reyes: I will draft the schedule"), the label's
+    // colon sits inside the quoted span — the match starts before
+    // the quote and is still the governing speaker.
+    if ((match.index ?? 0) > quoteStart) break;
     if (match[1] !== undefined) speaker = match[1];
   }
   return speaker;
@@ -1183,12 +1220,18 @@ function expandedNameInEvidence(ownerNeedle: string, index: BlockIndex, speaker:
       // Ambiguity (review 6454929517): another person in the
       // evidence sharing the speaker's first name makes the
       // expansion a guess — "Ben" the speaker could be Ben Carter
-      // or Ben Lewis, and occurrence alone cannot say which.
+      // or Ben Lewis, and occurrence alone cannot say which. When
+      // the owner name IS a longer form of the candidate ("Ben
+      // Carter Jones" contains "Ben Carter"), the shorter name is
+      // not an independent person — compare complete candidate
+      // names, keeping rejection for genuinely different people
+      // (review 6452828420 bis).
       for (const m of text.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\b/g)) {
         const candidate = normalizeForMatch(`${m[1]} ${m[2]}`);
         if (
           candidate.startsWith(speakerNeedle + " ") &&
-          candidate !== ownerNeedle
+          candidate !== ownerNeedle &&
+          !ownerNeedle.startsWith(candidate + " ")
         ) {
           return false;
         }
