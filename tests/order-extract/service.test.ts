@@ -2906,6 +2906,52 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
+
+  // P2 — Monetary labels with modifiers (Shipping amount:, Total due:)
+  // must enter the cross-field boundary guard.  Without this, a
+  // delivery-address claim can consume "Shipping amount: Free" inside
+  // its run because CONCEPT_LABEL_RE did not record the label position.
+  it("rejects a delivery address crossing a Shipping amount label within one comma-separated statement (numeric-bearing path)", async () => {
+    const text = "Delivery address: 12 Main Street, Shipping amount: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Shipping amount Free", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery address crossing a Total due label within one comma-separated statement (word-only path)", async () => {
+    const text = "Delivery address: Main Street, Total due: $60.00";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street Total due $60.00", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a faithful delivery address when Shipping amount is a separate field (positive control)", async () => {
+    const text = "Delivery address: 12 Main Street, Shipping amount: Free";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

@@ -1092,7 +1092,7 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // must not treat "Payment Method" (no colon) as a label — it is
 // part of the address value. Mirrors partyLabelIndicesForQuote.
 const CONCEPT_LABEL_RE =
-  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:|\b(?:shipping|subtotal|sub-total|sub_total|tax|handling|discount|deposit|balance|adjustment|credit|total)\s*:/gi;
+  /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:|\b(?:shipping|subtotal|sub-total|sub_total|tax|handling|discount|deposit|balance|adjustment|credit|total)(?:\s+(?:amount|due|is|the|of))*\s*:/gi;
 
 function conceptLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();
