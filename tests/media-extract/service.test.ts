@@ -939,6 +939,70 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     });
   }
 
+  // Leading bare "after"/"when" clauses are prerequisites too (P1,
+  // review 6565758197): the leading-qualification guard previously
+  // recognized "only after"/"only when" but not ordinary
+  // clause-initial "after"/"when", so an unresolved prerequisite
+  // placed before the disposition was certified as an actual grant.
+  // Every instance in the leading text is checked independently;
+  // a genuinely completed clause passes through.
+
+  for (const text of [
+    "After the coordinator approves the release, Elena Ruiz granted consent for photos.",
+    "When the coordinator notarizes the release, Elena Ruiz granted consent for photos.",
+  ]) {
+    it(`SUZI#52 P1 leading after/when (prose): rejects unresolved: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  for (const text of [
+    "After the coordinator approves the release, Elena Ruiz — photo — granted.",
+    "When the coordinator notarizes the release, Elena Ruiz — photo — granted.",
+  ]) {
+    it(`SUZI#52 P1 leading after/when (dash): rejects unresolved: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", text, { value: "granted" })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  // Affirmative control: a genuinely completed leading after/when
+  // prerequisite preserves the entry (P1, review 6565758197).
+  for (const text of [
+    "After she signed the release, Elena Ruiz granted consent for photos.",
+    "When she signed the release, Elena Ruiz granted consent for photos.",
+  ]) {
+    it(`SUZI#52 P1 leading after/when: accepts completed: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [claim("c1", "consent_status", "granted", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    });
+  }
+
   // Leading conditional constructions void entries too (review
   // 6452867096): "Only after approval is obtained, Elena Ruiz
   // granted consent for photos." states a prerequisite.

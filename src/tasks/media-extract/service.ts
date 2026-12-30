@@ -784,6 +784,37 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
   return !clauseHasCompletedEvent(clause);
 }
 
+// Leading "after"/"when" clauses (P1, review 6565758197): bare
+// clause-initial "after"/"when" before the disposition are
+// prerequisites just like their trailing counterparts. The check
+// mirrors trailingAfterIsUnfulfilled/trailingWhenIsUnfulfilled: every
+// instance in the leading text is evaluated independently, and a
+// genuinely completed clause ("After she signed the release, …")
+// passes through.
+function leadingAfterIsUnfulfilled(leading: string): boolean {
+  const starts: number[] = [];
+  for (const m of leading.matchAll(/\bafter\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : leading.length;
+    return afterClauseIsUnfulfilled(leading.slice(start, end));
+  });
+}
+
+function leadingWhenIsUnfulfilled(leading: string): boolean {
+  const starts: number[] = [];
+  for (const m of leading.matchAll(/\bwhen\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : leading.length;
+    return whenClauseIsUnfulfilled(leading.slice(start, end));
+  });
+}
+
 function extractDashConsentEntries(text: string): ConsentEntry[] {
   const entries: ConsentEntry[] = [];
   const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
@@ -825,7 +856,11 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // A clause-initial subordinator (review 6453039050): the
       // segment OPENS with the prerequisite clause ("Once her
       // supervisor signs the form, Elena Ruiz - photo - granted.").
-      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(dashLeading)
+      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(dashLeading) ||
+      // Bare clause-initial "after"/"when" (P1, review 6565758197):
+      // same protection as the prose leading guard.
+      leadingAfterIsUnfulfilled(dashLeading) ||
+      leadingWhenIsUnfulfilled(dashLeading)
     ) {
       continue;
     }
@@ -1381,7 +1416,17 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // segment OPENS with the prerequisite clause ("Once the event
       // coordinator approves the release, consent for photos was
       // granted by Elena Ruiz.").
-      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(proseLeading)
+      /^\s*(once|as soon as|as long as|provided|unless)\b/i.test(proseLeading) ||
+      // Bare clause-initial "after"/"when" (P1, review 6565758197):
+      // "After the coordinator approves the release, Elena Ruiz
+      // granted consent." and "When the coordinator notarizes the
+      // release, Elena Ruiz granted consent." state unresolved
+      // prerequisites, matching the trailing-side evaluation. The
+      // same clause-completion test applies: a genuinely completed
+      // leading prerequisite ("After she signed the release, …")
+      // passes through.
+      leadingAfterIsUnfulfilled(proseLeading) ||
+      leadingWhenIsUnfulfilled(proseLeading)
     ) {
       continue;
     }
