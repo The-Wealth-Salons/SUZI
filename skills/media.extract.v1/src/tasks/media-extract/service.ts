@@ -815,6 +815,39 @@ function leadingWhenIsUnfulfilled(leading: string): boolean {
   });
 }
 
+// "Upon" prerequisite clauses (P1, review 6566770651): an entry is
+// conditional when it is qualified by a trailing or leading "upon"
+// clause, not only the previously enumerated "upon approval" and
+// "upon receipt of" noun phrases. The clause is satisfied only when
+// it records a completed event via the same completion test used for
+// after/when prerequisites.
+function uponPrerequisiteIsUnfulfilled(text: string): boolean {
+  const starts: number[] = [];
+  for (const m of text.matchAll(/\bupon\b/gi)) {
+    starts.push(m.index ?? 0);
+  }
+  if (starts.length === 0) return false;
+  return starts.some((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1]! : text.length;
+    return uponClauseIsUnfulfilled(text.slice(start, end));
+  });
+}
+
+function uponClauseIsUnfulfilled(uponClause: string): boolean {
+  const m = /\bupon\b([^.;,]*)/i.exec(uponClause);
+  if (m === null) return false;
+  const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
+  // Coordinated "upon" clauses are evaluated independently: every
+  // part must record a completed event.
+  const parts = clause.split(/\b(?:and|but|or)\b/i);
+  if (parts.length > 1) {
+    return !parts.every(
+      (part) => part.trim() === "" || clauseHasCompletedEvent(part),
+    );
+  }
+  return !clauseHasCompletedEvent(clause);
+}
+
 function extractDashConsentEntries(text: string): ConsentEntry[] {
   const entries: ConsentEntry[] = [];
   const re = new RegExp(CONSENT_ENTRY_RE.source, "gis");
@@ -860,7 +893,10 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // Bare clause-initial "after"/"when" (P1, review 6565758197):
       // same protection as the prose leading guard.
       leadingAfterIsUnfulfilled(dashLeading) ||
-      leadingWhenIsUnfulfilled(dashLeading)
+      leadingWhenIsUnfulfilled(dashLeading) ||
+      // Ordinary "upon" prerequisite clauses (P1, review 6566770651):
+      // "Upon her supervisor's signature, Elena Ruiz — photo — granted."
+      uponPrerequisiteIsUnfulfilled(dashLeading)
     ) {
       continue;
     }
@@ -881,7 +917,10 @@ function extractDashConsentEntries(text: string): ConsentEntry[] {
       // provenance phrase, not a condition, and is excluded.
       /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|unless)\b/i.test(trailing) ||
       trailingAfterIsUnfulfilled(trailing) ||
-      trailingWhenIsUnfulfilled(trailing)
+      trailingWhenIsUnfulfilled(trailing) ||
+      // Ordinary "upon" prerequisite clauses (P1, review 6566770651):
+      // "Elena Ruiz — photo — granted upon her supervisor's signature."
+      uponPrerequisiteIsUnfulfilled(trailing)
     ) {
       continue;
     }
@@ -1393,7 +1432,10 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // by …" provenance is excluded.
       /\b(provided\s+(?!by\b)|only upon|only after|only when|only with\s+(?:\w+\s+){0,4}?(?:approval|consent|permission|release)\b|upon approval|upon receipt of|on condition (?:that|of)|(?:once\b|as long as)|contingent (?:on|upon)|as soon as|unless)\b/i.test(proseTrailing) ||
       trailingAfterIsUnfulfilled(proseTrailing) ||
-      trailingWhenIsUnfulfilled(proseTrailing)
+      trailingWhenIsUnfulfilled(proseTrailing) ||
+      // Ordinary "upon" prerequisite clauses (P1, review 6566770651):
+      // "Elena Ruiz granted consent for photos upon her supervisor's signature."
+      uponPrerequisiteIsUnfulfilled(proseTrailing)
     ) {
       continue;
     }
@@ -1426,7 +1468,10 @@ function extractProseConsentEntries(text: string): ConsentEntry[] {
       // leading prerequisite ("After she signed the release, …")
       // passes through.
       leadingAfterIsUnfulfilled(proseLeading) ||
-      leadingWhenIsUnfulfilled(proseLeading)
+      leadingWhenIsUnfulfilled(proseLeading) ||
+      // Ordinary "upon" prerequisite clauses (P1, review 6566770651):
+      // "Upon her supervisor's signature, Elena Ruiz granted consent for photos."
+      uponPrerequisiteIsUnfulfilled(proseLeading)
     ) {
       continue;
     }

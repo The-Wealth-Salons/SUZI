@@ -1091,6 +1091,53 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
       ]);
     }
   });
+
+  // SUZI#52 P1 (review 6566770651): ordinary "upon" prerequisite clauses
+  // must be evaluated for completion on both sides of a disposition.
+  for (const text of [
+    "Elena Ruiz — photo — granted upon her supervisor's signature.",
+    "Elena Ruiz granted consent for photos upon her supervisor's signature.",
+  ]) {
+    it(`rejects an unfulfilled upon prerequisite with a full claim set: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  // Positive control: the prerequisite is explicitly recorded as completed.
+  for (const text of [
+    "Elena Ruiz — photo — granted upon her supervisor having signed the release.",
+    "Elena Ruiz granted consent for photos upon her supervisor having signed the release.",
+  ]) {
+    it(`accepts an explicitly satisfied upon prerequisite with a full claim set: ${text.slice(0, 44)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    });
+  }
 });
 
 describe("media.extract.v1 service: prose consent statements (P2 regression, review 6450727410)", () => {
