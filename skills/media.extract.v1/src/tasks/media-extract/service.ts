@@ -660,13 +660,18 @@ function clauseHasCompletedEvent(clause: string): boolean {
     // adjectival, not a completed event (SUZI#52): "the
     // coordinator gets signed forms" — "gets" is the clause's
     // present-tense main verb, and "signed" describes "forms".
+    // First-person and plural present-tense forms ("receive",
+    // "get", "collect") carry the same present-tense force as
+    // their third-person counterparts; the governor's role is
+    // determined by exclusion: it is a present-tense main verb
+    // (making the participle adjectival) unless it is an
+    // auxiliary or a subject pronoun (which can govern a
+    // genuinely completed predicative participle: "she signed").
     if (
       /^(?:is|are|was|were|be|been|being|am|have|has|had|having|do|does|did|doing|will|shall|would|should|could|might|may|must|can|cannot)$/i.test(
         prevWord,
       ) === false &&
-      /(?:[^s]s|[^u]es|ing)$/.test(prevWord) &&
-      !/ss$/.test(prevWord) &&
-      prevWord.length > 2
+      /^(?:i|we|you|he|she|it|they)$/i.test(prevWord) === false
     ) {
       const after = clause.slice(pm.index! + pm[0].length);
       const nm = after.match(/^\s*(\w+)/);

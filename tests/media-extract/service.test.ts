@@ -865,7 +865,7 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
   }
 
   // Media-extract completion safeguards — SUZI#52 P1 regressions
-  // (reviews 6454916865, 6455393151, 6455766013).
+  // (reviews 6454916865, 6455393151, 6455766013, 6565313177).
   //
   // (1) Every after-prerequisite is checked independently (review
   //     6454916865): a completed first prerequisite must not
@@ -874,6 +874,11 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
   //     ordinary intervening modifiers (review 6455393151).
   // (3) Plural event nouns that end in -s still read as their
   //     singulars in the exclusion list (review 6455766013).
+  // (4) First-person / plural present-tense governors are
+  //     recognised as present-tense main verbs, not as completed
+  //     predicative participle governors (review 6565313177):
+  //     "after we receive signed forms" — "receive" is the
+  //     clause's present-tense verb; "signed" is adjectival.
 
   for (const text of [
     // Review 6454916865 — every after-prerequisite independently
@@ -884,6 +889,20 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
     "Consent records: Elena Ruiz — photo — granted after the release is then signed.",
     // Review 6455766013 — plural event nouns in the exclusion list
     "Elena Ruiz granted consent for photos after she receives approvals granted by the coordinator.",
+    // Review 6565313177 — first-person/plural present-tense
+    // governors in after and when clauses, prose and dash entries
+    "Elena Ruiz granted consent for photos after we receive signed forms.",
+    "Elena Ruiz granted consent for photos when we receive signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after we receive signed forms.",
+    "Consent records: Elena Ruiz — photo — granted when we receive signed forms.",
+    "Elena Ruiz granted consent for photos after we get signed forms.",
+    "Elena Ruiz granted consent for photos when we get signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after we get signed forms.",
+    "Consent records: Elena Ruiz — photo — granted when we get signed forms.",
+    "Elena Ruiz granted consent for photos after we collect signed forms.",
+    "Elena Ruiz granted consent for photos when we collect signed forms.",
+    "Consent records: Elena Ruiz — photo — granted after we collect signed forms.",
+    "Consent records: Elena Ruiz — photo — granted when we collect signed forms.",
   ]) {
     it(`SUZI#52 P1 completion safeguard: rejects ${text.slice(0, 52)}…`, async () => {
       const input = mediaInput({
