@@ -91,6 +91,11 @@ type SSEEvent = { data: string } | { done: true };
  * lines within one event are joined with a single newline, matching the SSE
  * specification. This is required because chat-completion payloads can be split
  * across several `data:` lines and are only valid JSON once reassembled.
+ *
+ * SSE permits CR, LF, and CRLF line endings. Chunk-boundary handling: when a
+ * chunk ends with a bare CR, it is held in the remainder so a following LF can
+ * complete the pair as one line ending rather than producing a trailing empty
+ * line from the CR alone.
  */
 class SSEParser {
   private remainder = "";
@@ -98,18 +103,29 @@ class SSEParser {
 
   push(chunk: string): SSEEvent[] {
     this.remainder += chunk;
-    const lines = this.remainder.split("\n");
-    this.remainder = lines.pop() ?? "";
+    const lines: string[] = [];
+    for (;;) {
+      const cr = this.remainder.indexOf("\r");
+      const lf = this.remainder.indexOf("\n");
+      if (cr < 0 && lf < 0) break;
+      const idx = lf < 0 ? cr : cr < 0 ? lf : Math.min(cr, lf);
+      let end = idx + 1;
+      if (this.remainder[idx] === "\r" && end < this.remainder.length && this.remainder[end] === "\n") {
+        end = idx + 2;
+      }
+      lines.push(this.remainder.slice(0, idx));
+      this.remainder = this.remainder.slice(end);
+    }
+    // If the last character is a bare CR, keep it in remainder in case
+    // the next chunk starts with LF (completing a CRLF pair).
+    if (this.remainder === "\r") return this.processLines(lines);
     return this.processLines(lines);
   }
 
   flush(): SSEEvent[] {
-    const lines: string[] = [];
-    if (this.remainder.length > 0) {
-      lines.push(this.remainder);
-      this.remainder = "";
-    }
-    return this.processLines(lines);
+    const remainder = this.remainder;
+    this.remainder = "";
+    return this.processLines(remainder.length > 0 ? [remainder] : []);
   }
 
   private processLines(lines: string[]): SSEEvent[] {

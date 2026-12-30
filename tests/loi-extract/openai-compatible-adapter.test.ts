@@ -377,6 +377,14 @@ describe("SSE streaming transport", () => {
     return "data:[DONE]\n\n";
   }
 
+  function crSep(text: string) {
+    return text.replace(/\n/g, "\r");
+  }
+
+  function crlfSep(text: string) {
+    return text.replace(/\n/g, "\r\n");
+  }
+
   it("assembles content from multiple delta chunks", async () => {
     const lines =
       sseDeltaChunk("Hello") +
@@ -622,6 +630,130 @@ describe("SSE streaming transport", () => {
     expect(response.outputText).toBe("Hello");
     expect(response.finishReason).toBe("stop");
     expect(cancelled).toBe(true);
+  });
+
+  it("accepts SSE events delimited by bare CR line endings", async () => {
+    const lines = crSep(
+      sseDeltaChunk("Hello") +
+        sseDeltaChunk(" world") +
+        sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }) +
+        sseDone(),
+    );
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("accepts SSE events delimited by CRLF line endings", async () => {
+    const lines = crlfSep(
+      sseDeltaChunk("Hello") +
+        sseDeltaChunk(" world") +
+        sseFinishChunk("stop", { prompt_tokens: 10, completion_tokens: 2 }) +
+        sseDone(),
+    );
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: sseFetch(lines),
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello world");
+    expect(response.finishReason).toBe("stop");
+    expect(response.usage).toEqual({ inputTokens: 10, outputTokens: 2 });
+  });
+
+  it("reassembles events when CRLF boundary is split across streamed reads", async () => {
+    const payload = crlfSep(
+      sseDeltaChunk("Hello") +
+        sseFinishChunk("stop") +
+        sseDone(),
+    );
+    const encoder = new TextEncoder();
+    const allBytes = encoder.encode(payload);
+    let offset = 0;
+    const chunkSize = 7;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= allBytes.length) {
+          controller.close();
+          return;
+        }
+        const end = Math.min(offset + chunkSize, allBytes.length);
+        controller.enqueue(allBytes.slice(offset, end));
+        offset = end;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
+  });
+
+  it("reassembles events when CR boundary is split across streamed reads", async () => {
+    const payload = crSep(
+      sseDeltaChunk("Hello") +
+        sseFinishChunk("stop") +
+        sseDone(),
+    );
+    const encoder = new TextEncoder();
+    const allBytes = encoder.encode(payload);
+    let offset = 0;
+    const chunkSize = 7;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= allBytes.length) {
+          controller.close();
+          return;
+        }
+        const end = Math.min(offset + chunkSize, allBytes.length);
+        controller.enqueue(allBytes.slice(offset, end));
+        offset = end;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe("Hello");
+    expect(response.finishReason).toBe("stop");
   });
 
   it("fallback: non-stream JSON response still works when server ignores stream:true", async () => {
