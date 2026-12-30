@@ -110,6 +110,105 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     }
   });
 
+  it("propagates governing modality/polarity through elided clause chains (SUZI#54 P1 round 2)", async () => {
+    // Packaged path regression: bare-verb elided clauses must inherit
+    // the nearest auxiliary-led clause's modality/polarity, not the
+    // original named assignment's affirmative owner.
+    const runPackaged = async (
+      text: string,
+      quote: string,
+      owner: string,
+      action: string,
+    ) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", action, {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+
+    // Named-subject tentative chain: rejected.
+    const namedTentative = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and might draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(namedTentative.status).toBe("failed");
+    if (namedTentative.status === "failed") {
+      expect(namedTentative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Named-subject negative chain: rejected.
+    const namedNegative = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and will not draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(namedNegative.status).toBe("failed");
+    if (namedNegative.status === "failed") {
+      expect(namedNegative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // First-person tentative chain: rejected.
+    const fpTentative = await runPackaged(
+      "Priya Nair: I will order bins and might draft the schedule and send the report.",
+      "send the report",
+      "Priya Nair",
+      "Send the report",
+    );
+    expect(fpTentative.status).toBe("failed");
+    if (fpTentative.status === "failed") {
+      expect(fpTentative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // First-person negative chain: rejected.
+    const fpNegative = await runPackaged(
+      "Priya Nair: I will order bins and will not draft the schedule and send the report.",
+      "send the report",
+      "Priya Nair",
+      "Send the report",
+    );
+    expect(fpNegative.status).toBe("failed");
+    if (fpNegative.status === "failed") {
+      expect(fpNegative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Affirmative named-subject chain: accepted.
+    const namedAffirmative = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(namedAffirmative.status).toBe("ok");
+
+    // Affirmative first-person chain: accepted.
+    const fpAffirmative = await runPackaged(
+      "Priya Nair: I will order bins and draft the schedule and send the report.",
+      "send the report",
+      "Priya Nair",
+      "Send the report",
+    );
+    expect(fpAffirmative.status).toBe("ok");
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");

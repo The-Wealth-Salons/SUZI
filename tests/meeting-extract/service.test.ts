@@ -2488,6 +2488,189 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("propagates tentative modality across bare-verb elided clauses in a named-subject chain (SUZI#54 P1 round 2)", async () => {
+    // "might" governs both coordinated verbs; the bare-verb "send the
+    // report" must not inherit Marcus Bell as owner just because the
+    // auxiliary got elided.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and might draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and may draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("propagates negation across bare-verb elided clauses in a named-subject chain (SUZI#54 P1 round 2)", async () => {
+    // "will not" governs both coordinated verbs; the bare-verb
+    // "send the report" must not inherit Marcus Bell as owner.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and will not draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps affirmative ownership across bare-verb elided clauses in a named-subject chain (SUZI#54 P1 control)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will order bins and draft the schedule and send the report.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Send the report", {
+          evidence: [ref("send the report")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("propagates tentative modality across bare-verb elided clauses in a first-person chain (SUZI#54 P1 round 2)", async () => {
+    // The speaker "might" governs both verbs; the bare-verb second
+    // task must not be treated as the speaker's commitment.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I will order bins and might draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: I will order bins and may draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("propagates negation across bare-verb elided clauses in a first-person chain (SUZI#54 P1 round 2)", async () => {
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I will order bins and will not draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps first-person commitment across bare-verb elided clauses in a first-person chain (SUZI#54 P1 control)", async () => {
+    const text =
+      "Priya Nair: I will order bins and draft the schedule and send the report.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Send the report", {
+          evidence: [ref("send the report")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({

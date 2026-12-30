@@ -943,11 +943,27 @@ function clausesForSegment(segment: string): SegmentClause[] {
     }
   }
   const starts = [...new Set(splitStarts)].sort((a, b) => a - b);
+  // Governing modality/polarity propagates through a chain of
+  // elided coordinated clauses (SUZI#54 P1). When an auxiliary-led
+  // elided clause is tentative (might/may/could/would) or negated,
+  // the following bare-verb clause inherits that judgement instead
+  // of falling back to the original named assignment. A fresh
+  // explicit assignment resets the chain.
+  let inheritedTentative = false;
+  let inheritedNegative = false;
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
     let assignee =
       matches.find((match) => !match.negated && match.start >= start && match.start < end)?.name ?? null;
     let text = segment.slice(start, end);
+    // An explicit subject anchor — named assignment or first-person
+    // commitment — starts a fresh elided chain; only bare-verb
+    // elided clauses inherit the previous auxiliary's modality or
+    // polarity (SUZI#54 P1 round 2).
+    if (!elidedStarts.has(start)) {
+      inheritedTentative = false;
+      inheritedNegative = false;
+    }
     // An elided-subject clause inherits its NEAREST governing
     // subject (reviews 6453103555, 6453202801): the split separates
     // the DATES, but the task still belongs to the subject the
@@ -1005,9 +1021,30 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const tentativeModalLed = /^(?:might|may|could|would)$/.test(
         clauseWords[0] ?? "",
       );
+      // Update the chain state for this clause and any following
+      // bare-verb elided clauses (SUZI#54 P1 round 2). Its own
+      // auxiliary wins; otherwise the inherited state from a previous
+      // auxiliary-led elided clause remains in force.
+      if (tentativeModalLed) {
+        inheritedTentative = true;
+        inheritedNegative = false;
+      } else if (clauseNegated) {
+        inheritedNegative = true;
+        inheritedTentative = false;
+      } else if (
+        /^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")
+      ) {
+        // An affirmative auxiliary-led clause (will/shall/can/must)
+        // explicitly commits again, cancelling a previous tentative or
+        // negative chain.
+        inheritedTentative = false;
+        inheritedNegative = false;
+      }
+      const clauseIsTentative = tentativeModalLed || inheritedTentative;
+      const clauseIsNegative = clauseNegated || inheritedNegative;
       const firstPersonGoverns =
-        !clauseNegated &&
-        !tentativeModalLed &&
+        !clauseIsNegative &&
+        !clauseIsTentative &&
         priorFirstPerson >= 0 &&
         (priorNamed === undefined || priorFirstPerson > priorNamed.start);
       if (firstPersonGoverns) {
@@ -1020,8 +1057,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
           ? "I " + text
           : "I will " + text;
       } else if (
-        !clauseNegated &&
-        !tentativeModalLed &&
+        !clauseIsNegative &&
+        !clauseIsTentative &&
         priorNamed !== undefined &&
         assignee === null
       ) {
