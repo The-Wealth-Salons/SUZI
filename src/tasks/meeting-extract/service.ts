@@ -612,6 +612,44 @@ interface SegmentClause {
   assignee: string | null;
 }
 
+/**
+ * Checks whether `words[wi]` starts a negator phrase at position `wi`.
+ * Recognises single-word negators (`not`, `never`) and multi-word
+ * negators (`no longer`, `in no way`, `at no point`) in a single
+ * canonical location shared by the assignment scan, the elided-clause
+ * inheritance scan, and the first-person commitment scan (reviews
+ * 6468794, 6457637154, and the present P1 finding).
+ *
+ * When `skipInFact` is true `in` followed by `fact` is NOT treated as
+ * a negator — the caller must consume "in fact" as a two-token
+ * adverbial phrase separately.
+ */
+function isNegatorPhrase(
+  words: string[],
+  wi: number,
+  opts?: { skipInFact?: boolean },
+): boolean {
+  const w = words[wi]!;
+  // Single-word negators (reviews 6454216541, 6455095854).
+  if (/^(?:not|never)$/.test(w)) return true;
+  // Multi-word negator "no longer" (review 6457637154).
+  if (w === "no" && words[wi + 1] === "longer") return true;
+  // Multi-word negators from negative adverbial phrases whose first
+  // token is a preposition, not an adverb — "in no way", "at no point"
+  // (review 6468794, and the present P1 finding).
+  if (
+    (w === "in" || w === "at") &&
+    words[wi + 1] === "no" &&
+    (words[wi + 2] === "way" || words[wi + 2] === "point")
+  ) return true;
+  // "in fact" is an adverbial phrase, not a negator, but when
+  // skipInFact is true the caller must handle it separately so we
+  // return false to avoid consuming "in" as a false match (review
+  // 6457181862).
+  if (opts?.skipInFact && w === "in" && words[wi + 1] === "fact") return false;
+  return false;
+}
+
 function assignmentMatches(
   segment: string,
 ): { name: string; start: number; negated: boolean }[] {
@@ -647,30 +685,13 @@ function assignmentMatches(
       ]);
       for (let wi = 0; wi < tailWords.length; wi++) {
         const w = tailWords[wi]!;
-        if (/^(?:not|never)$/.test(w)) {
-          negated = true;
-          break;
-        }
-        if (w === "no" && tailWords[wi + 1] === "longer") {
+        if (isNegatorPhrase(tailWords, wi, { skipInFact: true })) {
           negated = true;
           break;
         }
         // The scan runs over the adverb prefix only (review
         // 6456463517): the first non-adverb word is the main verb
-        // or its object — polarity is decided by then. The phrase
-        // "in fact" is consumed as BOTH tokens (review 6457181862).
-        // Negative adverbial phrases "in no way" and "at no point"
-        // are ordinary negators whose first token is a preposition,
-        // not an adverb — consume the whole phrase as a negator
-        // (review 6468794).
-        if (
-          (w === "in" || w === "at") &&
-          tailWords[wi + 1] === "no" &&
-          (tailWords[wi + 2] === "way" || tailWords[wi + 2] === "point")
-        ) {
-          negated = true;
-          break;
-        }
+        // or its object — polarity is decided by then.
         if (w === "in" && tailWords[wi + 1] === "fact") {
           wi++;
           continue;
@@ -970,12 +991,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       ) {
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
-          if (w === "not" || w === "never") {
-            clauseNegated = true;
-            break;
-          }
-          // "no longer" is a negator phrase (review 6457637154).
-          if (w === "no" && clauseWords[wi + 1] === "longer") {
+          if (isNegatorPhrase(clauseWords, wi)) {
             clauseNegated = true;
             break;
           }
@@ -1090,17 +1106,7 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
   ]);
   for (let ti = 0; ti < nextTokens.length; ti++) {
     const t = nextTokens[ti]!;
-    if (/^(?:not|never)$/.test(t)) return false;
-    if (t === "no" && nextTokens[ti + 1] === "longer") return false;
-    // Negative adverbial phrases "in no way" and "at no point"
-    // are ordinary negators whose first token is a preposition,
-    // not an adverb — consume the whole phrase as a negator
-    // (review 6468794).
-    if (
-      (t === "in" || t === "at") &&
-      nextTokens[ti + 1] === "no" &&
-      (nextTokens[ti + 2] === "way" || nextTokens[ti + 2] === "point")
-    ) return false;
+    if (isNegatorPhrase(nextTokens, ti, { skipInFact: true })) return false;
     // "in fact" is one adverbial phrase — consume BOTH tokens
     // (review 6457181862).
     if (t === "in" && nextTokens[ti + 1] === "fact") {
