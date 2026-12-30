@@ -121,6 +121,11 @@ function monetaryLabelAfterNumeric(
     }
     const label = MONETARY_LABEL_WORDS[token];
     if (label !== undefined) return label;
+    // Ordinary qualifiers inside parenthetical annotations
+    // (review PRRT_kwDOVcqe487HcAJX): "$60.00 (estimated
+    // subtotal)" — "estimated" is neither a label, currency, nor
+    // numeric; skip it so the scan reaches "subtotal".
+    if (/^[a-z]+$/.test(token)) continue;
     return undefined;
   }
   return undefined;
@@ -717,7 +722,10 @@ function abbreviationMergedSegments(quote: string): string[][] {
       prev.length > 0 &&
       seg.boundaryBefore === "period" &&
       (WORD_ONLY_ABBREVIATION_TOKENS.has(prev[prev.length - 1]!) ||
-        prev[prev.length - 1]!.length === 1)
+        /^\p{L}$/u.test(prev[prev.length - 1]!)) &&
+      // Period is a statement boundary when the next statement opens
+      // with a field label (review PRRT_kwDOVcqe487HWQ13).
+      !segmentStartsWithFieldLabel(seg.tokens)
     ) {
       prev.push(...seg.tokens);
     } else {
@@ -746,7 +754,12 @@ function abbreviationMergedSegmentsWithBoundary(
       prev.tokens.length > 0 &&
       seg.boundaryBefore === "period" &&
       (WORD_ONLY_ABBREVIATION_TOKENS.has(prev.tokens[prev.tokens.length - 1]!) ||
-        prev.tokens[prev.tokens.length - 1]!.length === 1)
+        /^\p{L}$/u.test(prev.tokens[prev.tokens.length - 1]!)) &&
+      // Period is a statement boundary when the next statement opens
+      // with a field label (review PRRT_kwDOVcqe487HWQ13):
+      // "Seller: Acme Co. Customer: Mug" — "Co." is an abbreviation but
+      // "Customer:" is a field label; merging would splice separate fields.
+      !segmentStartsWithFieldLabel(seg.tokens)
     ) {
       prev.tokens.push(...seg.tokens);
     } else {
@@ -765,7 +778,21 @@ function abbreviationMergedSegmentsWithBoundary(
 function isNegatedAt(tokens: string[], index: number): boolean {
   for (let i = index - 1; i >= 0; i--) {
     const token = tokens[i]!;
-    if (NEGATORS.has(token)) return true;
+    if (NEGATORS.has(token)) {
+      // "not only … but also …" is an emphatically affirmative
+      // construction (review PRRT_kwDOVcqe487HcAJm):
+      // "not only paid but also shipped" affirms "paid";
+      // the negation runs through "only", not the negated word.
+      if (token === "not" && tokens[i + 1] === "only") {
+        // Check for "but also" after the negated word (index).
+        for (let j = index + 1; j + 1 < tokens.length; j++) {
+          if (tokens[j] === "but" && tokens[j + 1] === "also") {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
     // Adverbs intervene freely (review 6453002828): "not completely
     // paid", "not entirely paid" — enumerating adverbs one review at
     // a time never converges, so the -ly adverb class itself is an
@@ -969,6 +996,12 @@ function conceptOk(
   if (governing !== undefined && governing !== field) return false;
   // A contiguous quote can still span two differently labeled
   // fields when a concept label appears inside the run.
+  // Every concept-label position in the run is checked
+  // (review PRRT_kwDOVcqe487KRAB6): a same-field label does not
+  // end the scan — a later label for a different field must still
+  // be caught. "Delivery address: Main Street, Delivery address:
+  // Annex, Payment method: Cash" must reject the delivery_address
+  // claim because it crosses into "Payment method:".
   for (let i = runStart; i < runStart + runLength && i < tokens.length; i++) {
     if (!conceptLabelIndices.has(i)) continue;
     for (const len of [2, 3]) {
@@ -978,7 +1011,6 @@ function conceptOk(
         if (pattern.test(head) && concept !== field) return false;
       }
     }
-    break;
   }
   return true;
 }
@@ -1015,7 +1047,10 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
   // the raw text for ASCII ":" alone made such labels invisible to
   // the guard while the name still matched.
   const normalized = quote.normalize("NFKC");
-  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)(?:\s+(?:name|contact))?\s*:/gi)) {
+  // Also recognize contact-purpose labels (review PRRT_kwDOVcqe487HcAJg):
+  // "Seller email:", "Customer phone:" — these label the contact
+  // just as "Seller contact:" does and must bind to the same party.
+  for (const match of normalized.matchAll(/\b(seller|vendor|customer|buyer|client)(?:\s+(?:name|contact|email|phone))?\s*:/gi)) {
     // Count with the SAME tokenizer the segments use
     // (normalizeForValueSupport, review 6453327707): the match
     // tokenizer splits decimals, grouped amounts, and hyphenated
@@ -1488,7 +1523,17 @@ function evaluateValueSupport(
         if (at < 0) return false;
         const before = at > 0 ? text[at - 1]! : "";
         const after = at + needle.length < text.length ? text[at + needle.length]! : "";
-        if (!/[a-z0-9._%+-]/.test(before) && !/[a-z0-9.-]/.test(after)) {
+        // Sentence-ending period after a complete contact
+        // (review PRRT_kwDOVcqe487HcAJv): "ann@example.com."
+        // — the period is punctuation, not a domain extension.
+        // Still reject partial contacts followed by a domain
+        // extension: "ann@example.com.evil".
+        const afterPeriod =
+          after === "." &&
+          (at + needle.length + 1 >= text.length ||
+            !/[a-z0-9]/.test(text[at + needle.length + 1]!));
+        if (!/[a-z0-9._%+-]/.test(before) &&
+            (afterPeriod || !/[a-z0-9.-]/.test(after))) {
           // Occurrence-local checks in the occurrence's own
           // statement segment: governing party label (above) and
           // NEGATION (review 6455044479) — "Customer contact: not
