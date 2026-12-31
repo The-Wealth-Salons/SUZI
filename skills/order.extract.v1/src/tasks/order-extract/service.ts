@@ -695,6 +695,12 @@ const NEGATION_INTERVENING_MODIFIERS = new Set([
   "officially", "formally", "simply", "merely", "even",
   // Non--ly degree modifiers (review 6453057363): "not quite paid".
   "quite", "somewhat", "nearly", "almost", "rather",
+  // Ordinary status-construction words (review PRRT_kwDOVcqe487KtVev):
+  // "not marked paid", "not regarded as paid" — these predicate words
+  // sit between the negator and the status value without changing that
+  // the value is negated.
+  "marked", "regard", "regarded", "consider", "considered",
+  "deem", "deemed", "as",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
@@ -811,8 +817,15 @@ function isNegatedAt(tokens: string[], index: number): boolean {
     ) {
       return true;
     }
-    // Keep the negation in "do not consider it paid" scoped to the status.
-    if (token === "it" && tokens[i - 1] === "consider") {
+    // Keep the negation scoped across verb+it status constructions
+    // (review PRRT_kwDOVcqe487KtVev): "don't regard it as paid",
+    // "do not consider it paid", "don't deem it paid" — the verb+it
+    // pair is ordinary predicate wording that does not break negation.
+    if (
+      token === "it" &&
+      i > 0 &&
+      ["consider", "regard", "deem"].includes(tokens[i - 1]!)
+    ) {
       i--;
       continue;
     }

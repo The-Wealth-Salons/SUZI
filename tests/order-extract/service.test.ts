@@ -1261,6 +1261,58 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(neg.result.status).toBe("ok");
   });
 
+  it("rejects an affirmative payment status negated through ordinary wording (review PRRT_kwDOVcqe487KtVev)", async () => {
+    for (const text of [
+      "Payment status: not marked paid.",
+      "Payment status: don't regard it as paid.",
+      "Payment status: not regarded as paid.",
+      "Payment status: do not consider it paid.",
+      "Payment status: not deemed paid.",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // The faithfully negated transcription still passes in each case.
+    for (const [text, value] of [
+      ["Payment status: not marked paid.", "not marked paid"],
+      ["Payment status: don't regard it as paid.", "don't regard it as paid"],
+      ["Payment status: not regarded as paid.", "not regarded as paid"],
+      ["Payment status: do not consider it paid.", "do not consider it paid"],
+      ["Payment status: not deemed paid.", "not deemed paid"],
+    ] as const) {
+      const negInput = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const negOutput = orderOutput({
+        claims: [claim("c1", "payment_status", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const neg = await run(negInput, negOutput);
+      expect(neg.result.status).toBe("ok");
+    }
+    // Affirmative controls: source that genuinely states paid passes.
+    const affText = "Payment status: paid.";
+    const affInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: affText }])],
+    });
+    const affOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref(affText)] })],
+      unknown_fields: [],
+    });
+    const aff = await run(affInput, affOutput);
+    expect(aff.result.status).toBe("ok");
+  });
+
   it("scopes existence negation to the matched amount's own statement (review 6454693415)", async () => {
     for (const text of [
       "Subtotal is not provided; Corrected subtotal: $60.00",
