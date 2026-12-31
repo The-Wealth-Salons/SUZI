@@ -463,4 +463,36 @@ describe("brokeredPreviewStorage", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(changed).resolves.toBe(SESSION_C);
   });
+
+  it("a SET ack does not invalidate a later GET whose tombstone reply arrives after the ack", async () => {
+    // Regression: the SET ack's retain advanced `applied` beyond the GET's
+    // readOrder, so the GET's tombstone guard discarded the logout and left
+    // the stale session in local storage.
+    storage.setItem(KEY, SESSION_A); // local storage starts with session A
+    editor.holdReplies = true;
+    const adapter = makeAdapter();
+
+    // setItem('auth', B): hold its broker reply
+    const setPromise = adapter.setItem(KEY, SESSION_B);
+    // getItem('auth'): hold its broker reply too
+    const getPromise = adapter.getItem(KEY);
+
+    const heldSet = editor.held.find((m) => m.type === "lovable-preview-auth:set" && m.value === SESSION_B);
+    const heldGet = editor.held.find((m) => m.type === "lovable-preview-auth:get");
+    if (!heldSet || !heldGet) throw new Error("expected both requests to be held");
+
+    // The SET ack arrives first (editor confirms B).
+    editor.store.set(KEY, SESSION_B);
+    editor.answer(heldSet);
+    await setPromise;
+
+    // Then the GET reply arrives with a logout tombstone (editor revoked the session).
+    editor.store.set(KEY, "");
+    editor.answer(heldGet);
+    const result = await getPromise;
+
+    // The GET must return null (the tombstone) and local storage must be cleared.
+    expect(result).toBeNull();
+    expect(storage.getItem(KEY)).toBeNull();
+  });
 });

@@ -131,6 +131,12 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
     // retained state is the newest known state exactly while local still
     // holds what the retain left behind.
     writtenLocal: string | null | undefined;
+    // Sequence order at which this state was first retained (the originating
+    // mutation's order). A SET acknowledgement that merely confirms the value
+    // already written must not advance `applied` beyond a GET that started
+    // after that write — it reuses this order so the guard at the GET's
+    // reply site does not discard a newer logout tombstone.
+    order: number;
   }
   const latest = new Map<string, LatestState>();
   // Order GETs by request time, and mutations by the time they take effect.
@@ -201,7 +207,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
           if (value === null && current !== undefined) localStorage.removeItem(key);
           else if (value !== null && current === null) localStorage.setItem(key, value);
         } catch { /* blocked or full storage: retain the broker's answer in memory */ }
-        retain(key, { value, supersededLocal: current, writtenLocal: readLocal(key) }, readOrder);
+        retain(key, { value, supersededLocal: current, writtenLocal: readLocal(key), order: readOrder }, readOrder);
         return value;
       }
       return fallback(key);
@@ -216,8 +222,9 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         localStorage.setItem(key, value);
         writtenLocal = value;
       } catch { /* blocked storage: the editor still gets the session */ }
-      const entry: LatestState = { value, supersededLocal, writtenLocal };
-      retain(key, entry);
+      const order = sequence + 1;
+      const entry: LatestState = { value, supersededLocal, writtenLocal, order };
+      retain(key, entry, order);
       return request('lovable-preview-auth:set', key, value).then((res) => {
         if (!res?.ok || res.value === null) return;
         // Ack guard, two prongs. (1) This write must still be the latest state
@@ -251,7 +258,12 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
             after = res.value;
           }
         } catch { /* storage full: the editor still holds the session */ }
-        retain(key, { value: res.value === '' ? null : res.value, supersededLocal: before, writtenLocal: after });
+        // Preserve the originating SET's order: the ack only confirms
+        // the value already written (or canonicalized by the editor), so
+        // it must not advance `applied` beyond a GET that started after
+        // the original write — otherwise the GET's tombstone guard
+        // (applied > readOrder) would discard a newer logout.
+        retain(key, { value: res.value === '' ? null : res.value, supersededLocal: before, writtenLocal: after, order: entry.order }, entry.order);
       });
     },
     removeItem: (key) => {
@@ -266,7 +278,8 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         localStorage.removeItem(key);
         writtenLocal = null;
       } catch { /* blocked storage: the editor still revokes the session */ }
-      retain(key, { value: null, supersededLocal: local, writtenLocal });
+      const order = sequence + 1;
+      retain(key, { value: null, supersededLocal: local, writtenLocal, order }, order);
       return request('lovable-preview-auth:remove', key, effective ?? undefined).then(() => {});
     },
   };
