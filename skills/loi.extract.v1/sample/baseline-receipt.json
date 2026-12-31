@@ -1,21 +1,21 @@
 {
   "skill": "loi.extract.v1",
-  "model": "MOCK (no model, no inference)",
-  "baseUrl": "N/A (mock adapter)",
-  "route": "local mock runner / bun",
-  "timestamp": "2026-12-30T05:49:14Z",
-  "revision": "c7a66ff1130125f8ae2bdaa333b82cbf28d19f63",
-  "program": "bun run skills/loi.extract.v1/run.ts",
-  "runtimeMs": null,
-  "mock": true,
+  "model": "gpt-4.1-mini",
+  "baseUrl": "https://bpagelsminor-6836-resource.services.ai.azure.com/openai/v1",
+  "route": "Azure OpenAI / gpt-4.1-mini",
+  "timestamp": "2026-12-31T03:03:27.565Z",
+  "revision": null,
+  "program": "bun run skills/loi.extract.v1/run.ts --adapter live",
+  "runtimeMs": 6224,
+  "mock": false,
   "status": "ok",
   "failureCode": null,
   "exitCode": 0,
   "testSuite": {
-    "command": "bun vitest run tests/loi-extract/",
+    "command": "bun test tests/loi-extract/",
     "testFilesPassed": 5,
     "testFilesFailed": 0,
-    "testsPassed": 154,
+    "testsPassed": 170,
     "testsFailed": 0,
     "failingTests": []
   },
@@ -29,26 +29,16 @@
     ]
   },
   "liveQualification": {
-    "gatedBy": "#62 step 6",
-    "historicalRun": {
-      "model": "qwen2.5:7b",
-      "baseUrl": "http://127.0.0.1:11434/v1",
-      "route": "E2B swarm sandbox / local Ollama",
-      "ollamaContextLength": 16384,
-      "timestamp": "2026-12-21T14:56:08Z",
-      "latencyMs": 303695,
-      "status": "failed",
-      "failureCode": "MODEL_UNAVAILABLE",
-      "exitCode": 1,
-      "testsPassed": 371,
-      "testsFailed": 0,
-      "testFilesPassed": 22,
-      "typecheckPassed": false,
-      "typecheckErrors": [
-        "src/routes/sitemap[.]xml.ts(17,38): error TS2345"
-      ]
-    },
-    "note": "The mock run below validates code correctness; live model extraction awaits the streaming-transport remedy tracked in #62."
+    "model": "gpt-4.1-mini",
+    "baseUrl": "https://bpagelsminor-6836-resource.services.ai.azure.com/openai/v1",
+    "route": "Azure OpenAI / bpm-goose-writer swarm sandbox",
+    "timestamp": "2026-12-31T03:03:27.565Z",
+    "latencyMs": 6224,
+    "status": "ok",
+    "failureCode": null,
+    "transports": "SSE streaming (chat/completions with stream:true)",
+    "schemaTransport": "providerStrictSchema (allOf stripped, null-enum properties removed, required synced)",
+    "postProcess": "abstention_reason defaulted to null when absent and outcome=extracted"
   },
   "result": {
     "status": "ok",
@@ -68,10 +58,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b1",
-              "quote": "Harborlight Youth Alliance",
+              "quote": "Harborlight Youth Alliance submits this letter of intent for the Weekend Makers Studio project.",
               "span": {
                 "start": 0,
-                "end": 26,
+                "end": 95,
                 "unit": "utf16_code_unit"
               }
             }
@@ -86,10 +76,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b1",
-              "quote": "Weekend Makers Studio",
+              "quote": "Harborlight Youth Alliance submits this letter of intent for the Weekend Makers Studio project.",
               "span": {
-                "start": 65,
-                "end": 86,
+                "start": 0,
+                "end": 95,
                 "unit": "utf16_code_unit"
               }
             }
@@ -104,10 +94,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b1",
-              "quote": "We request $48,500",
+              "quote": "We request $48,500 to run the project from March 2027 through February 2028.",
               "span": {
                 "start": 96,
-                "end": 114,
+                "end": 172,
                 "unit": "utf16_code_unit"
               }
             }
@@ -122,10 +112,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b1",
-              "quote": "from March 2027 through February 2028",
+              "quote": "We request $48,500 to run the project from March 2027 through February 2028.",
               "span": {
-                "start": 134,
-                "end": 171,
+                "start": 96,
+                "end": 172,
                 "unit": "utf16_code_unit"
               }
             }
@@ -134,16 +124,16 @@
         {
           "claim_id": "c5",
           "field": "need_statement",
-          "value": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home",
+          "value": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home, and the nearest public makerspace is two bus rides away.",
           "assertion_kind": "source_statement",
           "evidence": [
             {
               "evidence_id": "ev-0001",
               "block_id": "b2",
-              "quote": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home",
+              "quote": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home, and the nearest public makerspace is two bus rides away.",
               "span": {
                 "start": 0,
-                "end": 136,
+                "end": 194,
                 "unit": "utf16_code_unit"
               }
             }
@@ -152,16 +142,16 @@
         {
           "claim_id": "c6",
           "field": "project_description",
-          "value": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8",
+          "value": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8, led by trained volunteer mentors at the Portside Community Center.",
           "assertion_kind": "source_statement",
           "evidence": [
             {
               "evidence_id": "ev-0001",
               "block_id": "b3",
-              "quote": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8",
+              "quote": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8, led by trained volunteer mentors at the Portside Community Center.",
               "span": {
                 "start": 0,
-                "end": 126,
+                "end": 194,
                 "unit": "utf16_code_unit"
               }
             }
@@ -170,16 +160,16 @@
         {
           "claim_id": "c7",
           "field": "expected_outcomes",
-          "value": "at least 240 students will complete a portfolio of three maker projects",
+          "value": "By the end of the project period, at least 240 students will complete a portfolio of three maker projects, and 90 percent of participants will report increased confidence in science classes.",
           "assertion_kind": "source_statement",
           "evidence": [
             {
               "evidence_id": "ev-0001",
               "block_id": "b4",
-              "quote": "at least 240 students will complete a portfolio of three maker projects",
+              "quote": "By the end of the project period, at least 240 students will complete a portfolio of three maker projects, and 90 percent of participants will report increased confidence in science classes.",
               "span": {
-                "start": 126,
-                "end": 197,
+                "start": 92,
+                "end": 282,
                 "unit": "utf16_code_unit"
               }
             }
@@ -194,10 +184,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b4",
-              "quote": "middle-school students living in the Bayview and Portside neighborhoods",
+              "quote": "The program serves middle-school students living in the Bayview and Portside neighborhoods.",
               "span": {
-                "start": 19,
-                "end": 90,
+                "start": 0,
+                "end": 91,
                 "unit": "utf16_code_unit"
               }
             }
@@ -212,10 +202,10 @@
             {
               "evidence_id": "ev-0001",
               "block_id": "b4",
-              "quote": "the Bayview and Portside neighborhoods",
+              "quote": "The program serves middle-school students living in the Bayview and Portside neighborhoods.",
               "span": {
-                "start": 52,
-                "end": 90,
+                "start": 0,
+                "end": 91,
                 "unit": "utf16_code_unit"
               }
             }
@@ -224,16 +214,16 @@
         {
           "claim_id": "c10",
           "field": "contact",
-          "value": "Dana Whitfield, Program Director, at programs@harborlightyouth.example",
+          "value": "Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470",
           "assertion_kind": "source_statement",
           "evidence": [
             {
               "evidence_id": "ev-0001",
               "block_id": "b5",
-              "quote": "Dana Whitfield, Program Director, at programs@harborlightyouth.example",
+              "quote": "Questions may be directed to Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470.",
               "span": {
-                "start": 29,
-                "end": 99,
+                "start": 0,
+                "end": 118,
                 "unit": "utf16_code_unit"
               }
             }
@@ -242,7 +232,23 @@
       ],
       "unknown_fields": [],
       "conflicts": [],
-      "review_flags": [],
+      "review_flags": [
+        {
+          "code": "possible_personal_data",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b5",
+              "quote": "Questions may be directed to Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470.",
+              "span": {
+                "start": 0,
+                "end": 118,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        }
+      ],
       "receipt": {
         "prompt_package": "loi.extract.v1@1.0.0",
         "prompt_digest": "f5f0d9ba3b2ce7862835ff1d53dcc8d2f90f902b755cf3bdf380725e0a5b7c24",
@@ -250,15 +256,15 @@
         "output_schema_digest": "93bff291ed9a8b9c9c3b16479cc0f6a245a07d611df912c067338cf0a3d39eba",
         "input_digest": "9e5413594c3b633678d8b898ce9d1194a158d03a6a0c60abc269c82592cab607",
         "adapter": {
-          "adapter_id": "mock-canned@1",
-          "model_ref": "MOCK canned response (no model, no inference)",
-          "mock": true
+          "adapter_id": "openai-compatible-chat@1",
+          "model_ref": "gpt-4.1-mini",
+          "mock": false
         },
         "finish_reason": "stop",
         "attempts": 1,
         "usage": {
-          "input_tokens": "unknown",
-          "output_tokens": "unknown"
+          "input_tokens": 1450,
+          "output_tokens": 956
         },
         "validation": {
           "input_schema": "passed",

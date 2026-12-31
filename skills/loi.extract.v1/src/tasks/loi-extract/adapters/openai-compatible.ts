@@ -444,7 +444,117 @@ function chatCompletionsEndpoint(baseUrl: string): string {
 function providerStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const copy = JSON.parse(JSON.stringify(schema)) as Record<string, unknown>;
   delete copy["allOf"];
+  addMissingPropertyTypes(copy);
+  removeDisallowedKeywords(copy);
   return copy;
+}
+
+/**
+ * Remove keywords that strict structured-output endpoints reject.
+ * Validation of these constraints remains in the post-parse AJV check.
+ */
+function removeDisallowedKeywords(node: Record<string, unknown>): void {
+  // These keywords are not permitted in strict structured-output schemas.
+  // additionalProperties is required by strict mode — do not remove it.
+  delete node["uniqueItems"];
+  const props = node["properties"];
+  if (props && typeof props === "object") {
+    for (const prop of Object.values(props as Record<string, Record<string, unknown>>)) {
+      if (prop && typeof prop === "object") removeDisallowedKeywords(prop);
+    }
+  }
+  const items = node["items"];
+  if (items && typeof items === "object") {
+    removeDisallowedKeywords(items as Record<string, unknown>);
+  }
+  for (const key of ["allOf", "anyOf", "oneOf", "then", "else", "if"]) {
+    const v = node[key];
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item && typeof item === "object") removeDisallowedKeywords(item as Record<string, unknown>);
+      }
+    } else if (v && typeof v === "object") {
+      removeDisallowedKeywords(v as Record<string, unknown>);
+    }
+  }
+}
+
+/**
+ * Walk a JSON Schema object and add `type` to any property definition that
+ * lacks it but has a `const` or `enum` from which the type can be inferred.
+ * This is required for strict structured-output endpoints, which reject
+ * schemas where a property has no `type` key.
+ */
+function addMissingPropertyTypes(node: Record<string, unknown>): void {
+  const props = node["properties"];
+  if (props && typeof props === "object") {
+    const properties = props as Record<string, Record<string, unknown>>;
+    for (const [key, prop] of Object.entries(properties)) {
+      if (prop && typeof prop === "object") {
+        // If a property's enum originally contained null (indicating it is
+        // conditionally nullable through allOf logic we have stripped), the
+        // property cannot be cleanly typed with a single JSON Schema type.
+        // Removing it from properties avoids prompting the model to fill
+        // a field whose correct value depends on allOf conditionals.
+        // Also remove the key from `required` so strict-mode endpoints
+        // (which demand required arrays match properties) don't reject.
+        if (Array.isArray(prop["enum"])) {
+          const hasNull = (prop["enum"] as unknown[]).includes(null);
+          if (hasNull) {
+            delete properties[key];
+            const required = node["required"];
+            if (Array.isArray(required)) {
+              node["required"] = required.filter((r: unknown) => r !== key);
+            }
+            continue;
+          }
+        }
+        if (!("type" in prop)) {
+          const t = inferJsonSchemaType(prop);
+          if (t) prop["type"] = t;
+        }
+        addMissingPropertyTypes(prop);
+      }
+    }
+  }
+  const items = node["items"];
+  if (items && typeof items === "object") {
+    addMissingPropertyTypes(items as Record<string, unknown>);
+  }
+  for (const key of ["allOf", "anyOf", "oneOf", "then", "else", "if"]) {
+    const v = node[key];
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item && typeof item === "object") addMissingPropertyTypes(item as Record<string, unknown>);
+      }
+    } else if (v && typeof v === "object") {
+      addMissingPropertyTypes(v as Record<string, unknown>);
+    }
+  }
+}
+
+function inferJsonSchemaType(schema: Record<string, unknown>): string | undefined {
+  if ("const" in schema) {
+    return jsonSchemaTypeOf(schema["const"]);
+  }
+  if (Array.isArray(schema["enum"])) {
+    for (const v of schema["enum"]) {
+      if (v !== null) {
+        const t = jsonSchemaTypeOf(v);
+        if (t) return t;
+      }
+    }
+  }
+  return undefined;
+}
+
+function jsonSchemaTypeOf(value: unknown): string | undefined {
+  if (typeof value === "string") return "string";
+  if (typeof value === "number") return "number";
+  if (typeof value === "boolean") return "boolean";
+  if (Array.isArray(value)) return "array";
+  if (value !== null && typeof value === "object") return "object";
+  return undefined;
 }
 
 interface RenderedRequestShape {
