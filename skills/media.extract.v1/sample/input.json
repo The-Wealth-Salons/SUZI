@@ -1,0 +1,75 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-media-0001",
+  "target": {
+    "mode": "new_submission",
+    "name_hint": "Spring Lantern Festival"
+  },
+  "requested_fields": [
+    "event_name",
+    "event_date",
+    "venue",
+    "record_keeper",
+    "creator_name",
+    "creator_role",
+    "creator_works",
+    "consent_subject_name",
+    "consent_media_type",
+    "consent_status",
+    "consent_restrictions",
+    "usage_rights",
+    "credit_line"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "ev-0001",
+      "source_ref": "suzi-synthetic:source/spring-lantern-media-record",
+      "source_kind": "provider_material",
+      "retrieved_at": "2026-12-21T12:00:00Z",
+      "language_hint": "en",
+      "content_sha256": "3a3a6ec606a08e13901c14d417299c7c4b9306b8789b62aabff728835ec480a1",
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Spring Lantern Festival media record. Event date: April 18, 2026. Venue: Rosewood Community Hall. Record kept by Maya Chen."
+        },
+        {
+          "block_id": "b2",
+          "text": "Photographer: Jordan Ellis photographed the opening ceremony and the lantern parade. Videographer: Priya Nair filmed the opening ceremony and the closing remarks. Other: Sam Ortiz recorded audio interviews in the lobby."
+        },
+        {
+          "block_id": "b3",
+          "text": "Consent records: Elena Ruiz \u2014 photo \u2014 granted, no restrictions. Elena Ruiz \u2014 video \u2014 denied. Marcus Lee \u2014 photo \u2014 granted, restriction: do not use in paid advertising. Sofia Park appears in the photo list; no consent entry was recorded for Sofia Park."
+        },
+        {
+          "block_id": "b4",
+          "text": "Usage rights: The event team may publish the photos and video on the festival website and social channels. Credit line: Photos by Jordan Ellis; video by Priya Nair."
+        }
+      ],
+      "provenance": {
+        "record_ref": "suzi-synthetic:record/media-0001",
+        "origin_kind": "provider_publication",
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "verification_state": "unreviewed",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "preparation": []
+      }
+    }
+  ],
+  "governance": {
+    "provider_ref": "suzi-synthetic:org/spring-lantern-festival-team",
+    "subject_refs": [
+      "suzi-synthetic:community/festival-attendees"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/spring-lantern-festival-team",
+      "suzi-synthetic:team/media-reviewers"
+    ],
+    "consent": {
+      "basis": "provider_consent",
+      "disclosed_use": "Extract the media record's stated credits, usage rights, and consent records for event media handling."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "task": "media.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "c7fcf41a4d7ac05e8eb77e900dec4f35565ded07d7b94e6f85cbfaa09eddb7cc",
+  "output_schema": "contracts/tasks/media.extract.v1/output.schema.json",
+  "renderer": "media.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

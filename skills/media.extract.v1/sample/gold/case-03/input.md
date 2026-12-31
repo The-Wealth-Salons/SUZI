@@ -1,0 +1,1 @@
+Hillcrest Fair media record. Event date: May 2, 2026. Venue: Hillcrest Grounds. Record kept by Pat Singh. Photographer: Kim Lee photographed the stage. Nina Flores appears in the photo list; no consent entry was recorded for Nina Flores.

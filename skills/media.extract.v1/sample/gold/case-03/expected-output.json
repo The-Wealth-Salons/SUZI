@@ -1,0 +1,144 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "event_name",
+      "value": "Hillcrest Fair",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Hillcrest Fair"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "event_date",
+      "value": "May 2, 2026",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "May 2, 2026"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "venue",
+      "value": "Hillcrest Grounds",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Hillcrest Grounds"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "record_keeper",
+      "value": "Pat Singh",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Pat Singh"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "creator_name",
+      "value": "Kim Lee",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Kim Lee"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "creator_role",
+      "value": "photographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Photographer: Kim Lee"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "creator_works",
+      "value": "photographed the stage",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "photographed the stage"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "consent_subject_name",
+      "value": "Nina Flores",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "no consent entry was recorded for Nina Flores"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "consent_status",
+      "value": "not_recorded",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "no consent entry was recorded for Nina Flores"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "consent_media_type",
+      "reason": "not_stated"
+    },
+    {
+      "field": "consent_restrictions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "usage_rights",
+      "reason": "not_stated"
+    },
+    {
+      "field": "credit_line",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

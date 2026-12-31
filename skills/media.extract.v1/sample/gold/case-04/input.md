@@ -1,0 +1,1 @@
+Orchard Day media record. Event date: September 12, 2026. Record kept by Robin Fox. Photographer: Dale Kim photographed the orchard tour. Consent records: Sam Hill — photo — granted, restriction: internal use only.

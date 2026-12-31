@@ -1,0 +1,179 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "event_name",
+      "value": "Harborview Night Market",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Harborview Night Market"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "event_date",
+      "value": "June 6, 2026",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "June 6, 2026"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "venue",
+      "value": "Pier 9 Hall",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Pier 9 Hall"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "record_keeper",
+      "value": "Lena Ortiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Lena Ortiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "creator_name",
+      "value": "Ana Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Photographer: Ana Ruiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "creator_role",
+      "value": "photographer",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Photographer: Ana Ruiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "creator_works",
+      "value": "photographed the food stalls",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "photographed the food stalls"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "consent_subject_name",
+      "value": "Tom Becker",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Tom Becker \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "consent_media_type",
+      "value": "photo",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Tom Becker \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "consent_status",
+      "value": "granted",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Tom Becker \u2014 photo \u2014 granted"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "consent_restrictions",
+      "value": "no restrictions",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "granted, no restrictions"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "usage_rights",
+      "value": "publish photos on the market website",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "publish photos on the market website"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "credit_line",
+      "value": "Photos by Ana Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Photos by Ana Ruiz"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}
