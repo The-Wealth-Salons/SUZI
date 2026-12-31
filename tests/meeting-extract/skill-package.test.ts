@@ -114,12 +114,7 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     // Packaged path regression: bare-verb elided clauses must inherit
     // the nearest auxiliary-led clause's modality/polarity, not the
     // original named assignment's affirmative owner.
-    const runPackaged = async (
-      text: string,
-      quote: string,
-      owner: string,
-      action: string,
-    ) => {
+    const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
       const input = meetingInput({
         requested_fields: ["action_items"],
         evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -210,12 +205,7 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
   });
 
   it("recognizes a named tentative subject boundary in the packaged copy (SUZI#54 CLASS-2)", async () => {
-    const runPackaged = async (
-      text: string,
-      quote: string,
-      owner: string,
-      action: string,
-    ) => {
+    const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
       const input = meetingInput({
         requested_fields: ["action_items"],
         evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -288,12 +278,7 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
   });
 
   it("treats 'should' and contracted negatives as non-owning boundaries in the packaged copy (review 6576642484)", async () => {
-    const runPackaged = async (
-      text: string,
-      quote: string,
-      owner: string,
-      action: string,
-    ) => {
+    const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
       const input = meetingInput({
         requested_fields: ["action_items"],
         evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -336,6 +321,42 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     expect(wontReject.status).toBe("failed");
     if (wontReject.status === "failed") {
       expect(wontReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Curly apostrophe normalized like the canonical copy.
+    const curlyReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes won’t draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(curlyReject.status).toBe("failed");
+    if (curlyReject.status === "failed") {
+      expect(curlyReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Multi-word-name negative subject does not leak an owner.
+    const longNameReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and Sofia Maria Reyes won't draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(longNameReject.status).toBe("failed");
+    if (longNameReject.status === "failed") {
+      expect(longNameReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Advisory "should" splits after an affirmative anchor.
+    const advisoryReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and should draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(advisoryReject.status).toBe("failed");
+    if (advisoryReject.status === "failed") {
+      expect(advisoryReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
     }
   });
 

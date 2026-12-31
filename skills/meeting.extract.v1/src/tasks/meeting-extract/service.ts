@@ -624,11 +624,7 @@ interface SegmentClause {
  * a negator — the caller must consume "in fact" as a two-token
  * adverbial phrase separately.
  */
-function isNegatorPhrase(
-  words: string[],
-  wi: number,
-  opts?: { skipInFact?: boolean },
-): boolean {
+function isNegatorPhrase(words: string[], wi: number, opts?: { skipInFact?: boolean }): boolean {
   const w = words[wi]!;
   // Single-word negators (reviews 6454216541, 6455095854).
   if (/^(?:not|never)$/.test(w)) return true;
@@ -641,7 +637,8 @@ function isNegatorPhrase(
     (w === "in" || w === "at") &&
     words[wi + 1] === "no" &&
     (words[wi + 2] === "way" || words[wi + 2] === "point")
-  ) return true;
+  )
+    return true;
   // "in fact" is an adverbial phrase, not a negator, but when
   // skipInFact is true the caller must handle it separately so we
   // return false to avoid consuming "in" as a false match (review
@@ -683,7 +680,12 @@ function assignmentMatches(
   const matches: { name: string; start: number; negated: boolean; tentative: boolean }[] = [];
   for (const match of segment.matchAll(pattern)) {
     if (match[1] !== undefined && match[1] !== "I" && match[2] !== undefined) {
-      const aux = match[2].toLowerCase().replace(/\s+/g, " ");
+      // Normalize curly apostrophes to ASCII before classifying
+      // contracted negatives (review 6577231518 finding 1).
+      const aux = match[2]
+        .toLowerCase()
+        .replace(/[\u2019’]/g, "'")
+        .replace(/\s+/g, " ");
       // Contracted negatives are immediately negative (review
       // 6576642484): "Marcus Bell won't order bins" is a boundary
       // and denies the commitment.
@@ -700,7 +702,12 @@ function assignmentMatches(
       const tailWords = segment
         .slice(tailStart)
         .split(/\s+/)
-        .map((w) => w.toLowerCase().replace(/[^a-z']/g, ""));
+        .map((w) =>
+          w
+            .toLowerCase()
+            .replace(/[\u2019’]/g, "'")
+            .replace(/[^a-z']/g, ""),
+        );
       let negated = false;
       // Clause-aware polarity (reviews 6455766108, 6456269855):
       // scan the adverb stack until the main verb — a fixed word
@@ -709,9 +716,27 @@ function assignmentMatches(
       // class; the scan stops at the verb (a known action verb or
       // a determiner object) without finding a negator.
       const NON_LY_ADVERBS = new Set([
-        "then", "now", "already", "just", "fully", "still", "yet",
-        "almost", "quite", "rather", "even", "also", "too", "very",
-        "most", "more", "less", "least", "much", "far", "so",
+        "then",
+        "now",
+        "already",
+        "just",
+        "fully",
+        "still",
+        "yet",
+        "almost",
+        "quite",
+        "rather",
+        "even",
+        "also",
+        "too",
+        "very",
+        "most",
+        "more",
+        "less",
+        "least",
+        "much",
+        "far",
+        "so",
         "indeed",
       ]);
       for (let wi = 0; wi < tailWords.length; wi++) {
@@ -745,23 +770,113 @@ function assignmentMatches(
 // task ("… and draft the schedule") — see the elided split in
 // clausesForSegment (review 6453718289).
 const ELIDED_TASK_VERBS = new Set([
-  "draft", "send", "order", "book", "call", "email", "write", "prepare",
-  "review", "create", "submit", "deliver", "arrange", "schedule",
-  "confirm", "finalize", "update", "check", "present", "share", "post",
-  "upload", "print", "sign", "collect", "gather", "bring", "take",
-  "make", "set", "plan", "coordinate", "assemble", "distribute",
-  "notify", "invite", "research", "compile", "circulate", "forward",
-  "attach", "record", "file", "pay", "purchase", "reserve", "hire",
-  "train", "launch", "publish", "announce", "follow", "meet", "visit",
-  "ship", "pack", "label", "clean", "fix", "build", "test", "deploy",
-  "negotiate", "discuss", "handle", "manage", "organize", "monitor",
-  "track", "escalate", "resolve", "address", "complete", "finish",
-  "close", "open", "process", "approve", "countersign", "notarize",
-  "witness", "photograph", "film", "interview", "survey", "inspect",
-  "audit", "evaluate", "assess", "screen", "recruit", "mentor",
-  "coach", "teach", "brief", "debrief", "summarize", "document",
-  "archive", "migrate", "integrate", "configure", "install",
-  "maintain", "repair", "replace", "upgrade",
+  "draft",
+  "send",
+  "order",
+  "book",
+  "call",
+  "email",
+  "write",
+  "prepare",
+  "review",
+  "create",
+  "submit",
+  "deliver",
+  "arrange",
+  "schedule",
+  "confirm",
+  "finalize",
+  "update",
+  "check",
+  "present",
+  "share",
+  "post",
+  "upload",
+  "print",
+  "sign",
+  "collect",
+  "gather",
+  "bring",
+  "take",
+  "make",
+  "set",
+  "plan",
+  "coordinate",
+  "assemble",
+  "distribute",
+  "notify",
+  "invite",
+  "research",
+  "compile",
+  "circulate",
+  "forward",
+  "attach",
+  "record",
+  "file",
+  "pay",
+  "purchase",
+  "reserve",
+  "hire",
+  "train",
+  "launch",
+  "publish",
+  "announce",
+  "follow",
+  "meet",
+  "visit",
+  "ship",
+  "pack",
+  "label",
+  "clean",
+  "fix",
+  "build",
+  "test",
+  "deploy",
+  "negotiate",
+  "discuss",
+  "handle",
+  "manage",
+  "organize",
+  "monitor",
+  "track",
+  "escalate",
+  "resolve",
+  "address",
+  "complete",
+  "finish",
+  "close",
+  "open",
+  "process",
+  "approve",
+  "countersign",
+  "notarize",
+  "witness",
+  "photograph",
+  "film",
+  "interview",
+  "survey",
+  "inspect",
+  "audit",
+  "evaluate",
+  "assess",
+  "screen",
+  "recruit",
+  "mentor",
+  "coach",
+  "teach",
+  "brief",
+  "debrief",
+  "summarize",
+  "document",
+  "archive",
+  "migrate",
+  "integrate",
+  "configure",
+  "install",
+  "maintain",
+  "repair",
+  "replace",
+  "upgrade",
 ]);
 
 // Inflected forms of the elided-task verbs (review 6454574512):
@@ -787,7 +902,10 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // Coordinated by "and" or contrastively by "but" (review
       // 6452555660): "I will order bins … but Marcus Bell will draft
       // the schedule …" is two clauses, exactly as with "and".
-      if (FIRST_PERSON_COMMITMENT.test(prefix) && /\b(?:and|but|while|whereas|as well as)\b/i.test(prefix)) {
+      if (
+        FIRST_PERSON_COMMITMENT.test(prefix) &&
+        /\b(?:and|but|while|whereas|as well as)\b/i.test(prefix)
+      ) {
         splitStarts.push(match.start);
       }
     } else {
@@ -828,7 +946,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
     // 6452517252, 6452602556). Contrastive coordination splits the
     // same way: "… by January 20, 2027 but I will draft the schedule
     // by February 10, 2027" is two tasks, not one.
-    if (!/\b(?:and|but|while|whereas|as well as)(?:\s+(?:then|also|now|next|finally|additionally|subsequently|afterwards|later))*$/i.test(segment.slice(previousAnchor, commitmentStart).trimEnd())) {
+    if (
+      !/\b(?:and|but|while|whereas|as well as)(?:\s+(?:then|also|now|next|finally|additionally|subsequently|afterwards|later))*$/i.test(
+        segment.slice(previousAnchor, commitmentStart).trimEnd(),
+      )
+    ) {
       continue;
     }
     splitStarts.push(commitmentStart);
@@ -860,8 +982,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // polarity — the negated form rejects the assignment.
       const spanWords = span.split(/\s+/).filter(Boolean);
       const firstWord = (spanWords[0] ?? "").toLowerCase();
+      // Include advisory auxiliaries in the elided split gate.
+      // "Should", "might/may/could/would" and contracted negatives
+      // all start non-committal elided clauses (review 6577231518
+      // finding 3).
       const auxiliaryLed =
-        /^(?:will|shall|would|can|could|may|might|must)$/.test(firstWord);
+        /^(?:will|shall|would|can|could|may|might|must|should|won't|wouldn't|couldn't|mightn't|shouldn't|shan't|can't)$/.test(
+          firstWord,
+        );
       if (auxiliaryLed) {
         if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
         splitStarts.push(verbStart);
@@ -914,7 +1042,9 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // span needs at least two words before its deadline marker
       // to read as a task rather than a listed object.
       const deadlineMatch =
-        /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.exec(span);
+        /\b(?:by|before|until|due|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d)/i.exec(
+          span,
+        );
       // …and the pre-deadline words must contain a VERB FORM
       // (reviews 6453887383, 6453991766): a determiner alone is
       // just a noun phrase ("the blue pens by January 20" is one
@@ -938,9 +1068,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // task's single deadline ("bins and blue pens by January
       // 20", the same date), it does not introduce a new one.
       const spanDates = new Set(
-        (span.match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi) ?? []).map(
-          (d) => d.toLowerCase().replace(/\s+/g, " "),
-        ),
+        (
+          span.match(
+            /\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi,
+          ) ?? []
+        ).map((d) => d.toLowerCase().replace(/\s+/g, " ")),
       );
       // Novelty checks the FULL date, year included (review
       // 6454143095): January 20, 2028 is a different deadline from
@@ -954,21 +1086,24 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // object list sharing the governing deadline must not split.
       const priorText = segment.slice(0, coordIndex).toLowerCase().replace(/\s+/g, " ");
       const priorDates = new Set(
-        (segment.slice(0, coordIndex).match(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi) ?? []).map(
-          (d) => d.toLowerCase().replace(/\s+/g, " "),
-        ),
+        (
+          segment
+            .slice(0, coordIndex)
+            .match(
+              /\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,\s*\d{4})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}\b/gi,
+            ) ?? []
+        ).map((d) => d.toLowerCase().replace(/\s+/g, " ")),
       );
       const introducesNewDate =
-        priorDates.size > 0 &&
-        [...spanDates].some((d) => !priorText.includes(d));
+        priorDates.size > 0 && [...spanDates].some((d) => !priorText.includes(d));
       const ownDeadline =
         deadlineMatch !== null &&
         preWords.length >= 2 &&
         (preWords.some(
           (w, wi) =>
-            ELIDED_TASK_VERBS.has(w) ||
-            (/(?:ing|ed)$/.test(w) && wi + 1 < preWords.length),
-        ) || introducesNewDate);
+            ELIDED_TASK_VERBS.has(w) || (/(?:ing|ed)$/.test(w) && wi + 1 < preWords.length),
+        ) ||
+          introducesNewDate);
       if (!verbLike && !ownDeadline) continue;
       if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
       splitStarts.push(verbStart);
@@ -987,7 +1122,9 @@ function clausesForSegment(segment: string): SegmentClause[] {
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
     let assignee =
-      matches.find((match) => !match.negated && !match.tentative && match.start >= start && match.start < end)?.name ?? null;
+      matches.find(
+        (match) => !match.negated && !match.tentative && match.start >= start && match.start < end,
+      )?.name ?? null;
     let text = segment.slice(start, end);
     // An explicit subject anchor — named assignment or first-person
     // commitment — starts a fresh elided chain whose governing
@@ -995,23 +1132,24 @@ function clausesForSegment(segment: string): SegmentClause[] {
     // so bare-verb continuations of a negative or tentative
     // assignment stay negative/tentative (SUZI#54 CLASS-2 fix).
     if (!elidedStarts.has(start)) {
-      const anchorWords = text
-        .split(/\s+/)
-        .map((w) => w.toLowerCase().replace(/[^a-z'-]/g, ""));
+      const anchorWords = text.split(/\s+/).map((w) =>
+        w
+          .toLowerCase()
+          .replace(/[\u2019’]/g, "'")
+          .replace(/[^a-z'-]/g, ""),
+      );
       // Find the leading auxiliary in the anchor, if any — it may
       // sit after a named subject ("Marcus Bell will not order").
       const auxIndex = anchorWords.findIndex((w) =>
         /^(?:will|shall|would|can|could|may|might|must|should)$/.test(w),
       );
-      let anchorNegated =
-        /\b\w+n['']t\b/i.test(
-          text.split(/\s+/).slice(0, 3).join(" "),
-        );
+      // Seed negative inheritance from the actual subject match,
+      // not just the first three words, so multi-word names are not
+      // cut off before the contraction (review 6577231518 finding 2).
+      let anchorNegated = /\b\w+n['\u2019’t]t\b/i.test(text);
       let anchorTentative = false;
       if (auxIndex >= 0) {
-        if (
-          /^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)
-        ) {
+        if (/^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)) {
           anchorTentative = true;
         }
         if (!anchorNegated) {
@@ -1020,7 +1158,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
               anchorNegated = true;
               break;
             }
-            if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an") break;
+            if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an")
+              break;
             if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
           }
         }
@@ -1050,7 +1189,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
             anchorNegated = true;
             break;
           }
-          if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an") break;
+          if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an")
+            break;
           if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
         }
       }
@@ -1089,15 +1229,17 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // negator. Scan the first few whitespace-delimited words
       // after the auxiliary for an exact not/never token,
       // stopping at the verb's object (a determiner).
-      const clauseWords = text
-        .split(/\s+/)
-        .map((w) => w.toLowerCase().replace(/[^a-z'-]/g, ""));
-      let clauseNegated = /\b\w+n['’]t\b/i.test(
-        text.split(/\s+/).slice(0, 3).join(" "),
+      const clauseWords = text.split(/\s+/).map((w) =>
+        w
+          .toLowerCase()
+          .replace(/[\u2019’]/g, "'")
+          .replace(/[^a-z'-]/g, ""),
       );
-      if (
-        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "")
-      ) {
+      // Normalize apostrophes and scan the whole clause for a
+      // contracted negative, not just the first three words, so
+      // multi-word names do not escape detection.
+      let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(text);
+      if (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "")) {
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
           if (isNegatorPhrase(clauseWords, wi)) {
@@ -1112,9 +1254,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // is not a committed assignment and must not inherit the prior
       // named assignee as if it were (SUZI#54 P1). "should" is also
       // advisory/non-committal.
-      const tentativeModalLed = /^(?:might|may|could|would|should)$/.test(
-        clauseWords[0] ?? "",
-      );
+      const tentativeModalLed = /^(?:might|may|could|would|should)$/.test(clauseWords[0] ?? "");
       // Update the chain state for this clause and any following
       // bare-verb elided clauses (SUZI#54 P1 round 2). Its own
       // auxiliary wins; otherwise the inherited state from a previous
@@ -1125,9 +1265,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       } else if (clauseNegated) {
         inheritedNegative = true;
         inheritedTentative = false;
-      } else if (
-        /^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")
-      ) {
+      } else if (/^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")) {
         // An affirmative auxiliary-led clause (will/shall/can/must)
         // explicitly commits again, cancelling a previous tentative or
         // negative chain. "should" does not count as affirmative.
@@ -1170,9 +1308,7 @@ function clausesSupportingQuote(
   quoteEnd: number,
 ): SegmentClause[] {
   const clauses = clausesForSegment(segment);
-  const supporting = clauses.filter(
-    (clause) => clause.start < quoteEnd && quoteStart < clause.end,
-  );
+  const supporting = clauses.filter((clause) => clause.start < quoteEnd && quoteStart < clause.end);
   return supporting.length > 0 ? supporting : clauses;
 }
 
@@ -1242,9 +1378,27 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
     .split(/\s+/)
     .map((t) => t.toLowerCase().replace(/[^a-z']/g, ""));
   const NON_LY_ADVERBS_FP = new Set([
-    "then", "now", "already", "just", "fully", "still", "yet",
-    "almost", "quite", "rather", "even", "also", "too", "very",
-    "most", "more", "less", "least", "much", "far", "so",
+    "then",
+    "now",
+    "already",
+    "just",
+    "fully",
+    "still",
+    "yet",
+    "almost",
+    "quite",
+    "rather",
+    "even",
+    "also",
+    "too",
+    "very",
+    "most",
+    "more",
+    "less",
+    "least",
+    "much",
+    "far",
+    "so",
     "indeed",
   ]);
   for (let ti = 0; ti < nextTokens.length; ti++) {
@@ -1508,8 +1662,7 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
           // claimed action's own clause (review 6452663323).
           const supporting = supportingClausesFor(segment);
           return supporting.some(
-            (clause) =>
-              clause.assignee !== null && normalizeForMatch(clause.assignee) === needle,
+            (clause) => clause.assignee !== null && normalizeForMatch(clause.assignee) === needle,
           );
         });
       // Or the owner is the speaker and the segment states that
@@ -1531,8 +1684,7 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         }
         if (
           supporting.some(
-            (clause) =>
-              clause.assignee !== null && !speakerIdentifiesOwner(clause.assignee, owner),
+            (clause) => clause.assignee !== null && !speakerIdentifiesOwner(clause.assignee, owner),
           )
         ) {
           return false;

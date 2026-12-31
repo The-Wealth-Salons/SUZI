@@ -1268,8 +1268,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("binds the owner to the assignment clause, not the sentence: Sofia's clause in a coordinated sentence (review 6451500887)", async () => {
-    const text =
-      "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
+    const text = "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -1294,8 +1293,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("binds the owner to the assignment clause, not the sentence: Marcus's clause in a coordinated sentence (review 6451500887)", async () => {
-    const text =
-      "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
+    const text = "Priya Nair: Marcus Bell will order bins and Sofia Reyes will draft the schedule.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -1560,9 +1558,13 @@ describe("meeting.extract.v1 service: model output failures", () => {
         unknown_fields: [],
       });
     expect((await run(input, binsFor("January 20, 2027"))).result.status).toBe("ok");
-    expect(code((await run(input, binsFor("February 10, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(code((await run(input, binsFor("February 10, 2027"))).result)).toBe(
+      "CLAIM_INTEGRITY_INVALID",
+    );
     expect((await run(input, scheduleFor("February 10, 2027"))).result.status).toBe("ok");
-    expect(code((await run(input, scheduleFor("January 20, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(code((await run(input, scheduleFor("January 20, 2027"))).result)).toBe(
+      "CLAIM_INTEGRITY_INVALID",
+    );
   });
 
   it("splits a first-person task from a following named assignment coordinated by 'but' (review 6452555660)", async () => {
@@ -1599,10 +1601,16 @@ describe("meeting.extract.v1 service: model output failures", () => {
         unknown_fields: [],
       });
     expect((await run(input, binsFor("Priya Nair", "January 20, 2027"))).result.status).toBe("ok");
-    expect(code((await run(input, binsFor("Marcus Bell", "February 10, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
-    expect(code((await run(input, binsFor("Priya Nair", "February 10, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(code((await run(input, binsFor("Marcus Bell", "February 10, 2027"))).result)).toBe(
+      "CLAIM_INTEGRITY_INVALID",
+    );
+    expect(code((await run(input, binsFor("Priya Nair", "February 10, 2027"))).result)).toBe(
+      "CLAIM_INTEGRITY_INVALID",
+    );
     expect((await run(input, scheduleFor("February 10, 2027"))).result.status).toBe("ok");
-    expect(code((await run(input, scheduleFor("January 20, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(code((await run(input, scheduleFor("January 20, 2027"))).result)).toBe(
+      "CLAIM_INTEGRITY_INVALID",
+    );
   });
 
   it("splits first-person tasks coordinated with intervening adverbs ('and also', 'but now') (review 6452602556)", async () => {
@@ -1628,7 +1636,9 @@ describe("meeting.extract.v1 service: model output failures", () => {
           unknown_fields: [],
         });
       expect((await run(input, binsFor("January 20, 2027"))).result.status).toBe("ok");
-      expect(code((await run(input, binsFor("February 10, 2027"))).result)).toBe("CLAIM_INTEGRITY_INVALID");
+      expect(code((await run(input, binsFor("February 10, 2027"))).result)).toBe(
+        "CLAIM_INTEGRITY_INVALID",
+      );
     }
   });
 
@@ -1848,7 +1858,11 @@ describe("meeting.extract.v1 service: model output failures", () => {
     const output = meetingOutput({
       claims: [
         claim("c1", "action_items", "Negotiating contracts", {
-          evidence: [ref("Marcus Bell is responsible for ordering bins by January 20, 2027 and negotiating contracts")],
+          evidence: [
+            ref(
+              "Marcus Bell is responsible for ordering bins by January 20, 2027 and negotiating contracts",
+            ),
+          ],
           owner: "Marcus Bell",
           due_date: "January 20, 2027",
           owner_unknown_reason: null,
@@ -1862,7 +1876,8 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("keeps a gerund-noun object phrase under its single task (review 6454574512)", async () => {
-    const text = "Priya Nair: Marcus Bell will order bins by January 20, 2027 and bedding supplies.";
+    const text =
+      "Priya Nair: Marcus Bell will order bins by January 20, 2027 and bedding supplies.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -1928,7 +1943,8 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("rejects a speaker-prefix expansion when two attendees share the prefix (review 6454929517 bis)", async () => {
-    const text = "Attendees: Ben Carter Jones and Ben Carter Smith. Ben: I will draft the schedule.";
+    const text =
+      "Attendees: Ben Carter Jones and Ben Carter Smith. Ben: I will draft the schedule.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -2153,7 +2169,8 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("does not treat an adverb-stacked negated assignment as ownership (review 6455766108)", async () => {
-    const text = "Priya Nair: Marcus Bell will almost certainly not order bins by January 20, 2027.";
+    const text =
+      "Priya Nair: Marcus Bell will almost certainly not order bins by January 20, 2027.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -2255,9 +2272,21 @@ describe("meeting.extract.v1 service: model output failures", () => {
 
   it("sees through 'indeed' and 'in fact' to a negated commitment (review 6456980847)", async () => {
     const cases: { text: string; quote: string; owner: string }[] = [
-      { text: "Priya Nair: Marcus Bell will indeed not order bins.", quote: "order bins", owner: "Marcus Bell" },
-      { text: "Marcus Bell: I will indeed not order bins.", quote: "order bins", owner: "Marcus Bell" },
-      { text: "Priya Nair: Marcus Bell will in fact not order bins.", quote: "order bins", owner: "Marcus Bell" },
+      {
+        text: "Priya Nair: Marcus Bell will indeed not order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Marcus Bell: I will indeed not order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will in fact not order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+      },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -2291,7 +2320,11 @@ describe("meeting.extract.v1 service: model output failures", () => {
     const output = meetingOutput({
       claims: [
         claim("c1", "action_items", "Order the storage bins", {
-          evidence: [ref("Marcus Bell will almost certainly very likely still quite rather probably definitely not order the storage bins")],
+          evidence: [
+            ref(
+              "Marcus Bell will almost certainly very likely still quite rather probably definitely not order the storage bins",
+            ),
+          ],
           owner: "Marcus Bell",
           due_date: null,
           owner_unknown_reason: null,
@@ -2312,8 +2345,18 @@ describe("meeting.extract.v1 service: model output failures", () => {
         owner: "Marcus Bell",
         action: "Draft the schedule",
       },
-      { text: "Priya Nair: Marcus Bell will no longer order bins.", quote: "order bins", owner: "Marcus Bell", action: "Order bins" },
-      { text: "Marcus Bell: I will no longer order bins.", quote: "order bins", owner: "Marcus Bell", action: "Order bins" },
+      {
+        text: "Priya Nair: Marcus Bell will no longer order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+        action: "Order bins",
+      },
+      {
+        text: "Marcus Bell: I will no longer order bins.",
+        quote: "order bins",
+        owner: "Marcus Bell",
+        action: "Order bins",
+      },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -2432,10 +2475,26 @@ describe("meeting.extract.v1 service: model output failures", () => {
     // possibility, not a committed assignment, so it must not satisfy
     // named-assignee validation.
     const cases: { text: string; quote: string; owner: string }[] = [
-      { text: "Priya Nair: Marcus Bell will order bins and might draft the schedule.", quote: "might draft the schedule", owner: "Marcus Bell" },
-      { text: "Priya Nair: Marcus Bell will order bins and may draft the schedule.", quote: "may draft the schedule", owner: "Marcus Bell" },
-      { text: "Priya Nair: Marcus Bell will order bins and could draft the schedule.", quote: "could draft the schedule", owner: "Marcus Bell" },
-      { text: "Priya Nair: Marcus Bell will order bins and would draft the schedule.", quote: "would draft the schedule", owner: "Marcus Bell" },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and might draft the schedule.",
+        quote: "might draft the schedule",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and may draft the schedule.",
+        quote: "may draft the schedule",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and could draft the schedule.",
+        quote: "could draft the schedule",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and would draft the schedule.",
+        quote: "would draft the schedule",
+        owner: "Marcus Bell",
+      },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -2463,8 +2522,16 @@ describe("meeting.extract.v1 service: model output failures", () => {
     // Controls: will and shall remain affirmative commitments, so the
     // prior named assignee must still be inherited as before.
     const cases: { text: string; quote: string; auxiliary: string }[] = [
-      { text: "Priya Nair: Marcus Bell will order bins and will draft the schedule.", quote: "will draft the schedule", auxiliary: "will" },
-      { text: "Priya Nair: Marcus Bell will order bins and shall draft the schedule.", quote: "shall draft the schedule", auxiliary: "shall" },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and will draft the schedule.",
+        quote: "will draft the schedule",
+        auxiliary: "will",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and shall draft the schedule.",
+        quote: "shall draft the schedule",
+        auxiliary: "shall",
+      },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -2649,8 +2716,7 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("keeps first-person commitment across bare-verb elided clauses in a first-person chain (SUZI#54 P1 control)", async () => {
-    const text =
-      "Priya Nair: I will order bins and draft the schedule and send the report.";
+    const text = "Priya Nair: I will order bins and draft the schedule and send the report.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
@@ -2911,6 +2977,52 @@ describe("meeting.extract.v1 service: model output failures", () => {
         action: "Draft the schedule",
         owner: "Sofia Reyes",
       },
+      {
+        // Curly apostrophe must be normalized before classifying
+        // the contracted negative (review 6577231518 finding 1).
+        text: "Priya Nair: Marcus Bell will order bins and Sofia Reyes won’t draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Marcus Bell",
+      },
+      {
+        // Curly-apostrophe negative task itself must also be non-owning.
+        text: "Priya Nair: Marcus Bell will order bins and Sofia Reyes won’t draft the schedule and send the report.",
+        quote: "won’t draft the schedule",
+        action: "Draft the schedule",
+        owner: "Sofia Reyes",
+      },
+      {
+        // Negative inheritance must come from the subject match, not
+        // a fixed three-word window (review 6577231518 finding 2).
+        text: "Priya Nair: Marcus Bell will order bins and Sofia Maria Reyes won't draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Marcus Bell",
+      },
+      {
+        // Three-word-name negative task itself must also be non-owning.
+        text: "Priya Nair: Marcus Bell will order bins and Sofia Maria Reyes won't draft the schedule and send the report.",
+        quote: "won't draft the schedule",
+        action: "Draft the schedule",
+        owner: "Sofia Maria Reyes",
+      },
+      {
+        // Advisory "should" must split after the auxiliary in a bare
+        // elided clause, not remain inside the affirmative clause
+        // (review 6577231518 finding 3).
+        text: "Priya Nair: Marcus Bell will order bins and should draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Marcus Bell",
+      },
+      {
+        // Advisory task itself must not establish ownership.
+        text: "Priya Nair: Marcus Bell will order bins and should draft the schedule and send the report.",
+        quote: "should draft the schedule",
+        action: "Draft the schedule",
+        owner: "Marcus Bell",
+      },
     ];
     for (const c of cases) {
       const input = meetingInput({
@@ -3094,13 +3206,17 @@ describe("meeting.extract.v1 service: model output failures", () => {
   });
 
   it("does not lend the first task's deadline to a dateless elided second task (review 6453718289)", async () => {
-    const text =
-      "Priya Nair: I will order bins by January 20, 2027 and draft the schedule.";
+    const text = "Priya Nair: I will order bins by January 20, 2027 and draft the schedule.";
     const input = meetingInput({
       requested_fields: ["action_items"],
       evidence: [source("ev1", [{ block_id: "b1", text }])],
     });
-    const outputFor = (value: string, quote: string, due_date: string | null, reason: string | null) =>
+    const outputFor = (
+      value: string,
+      quote: string,
+      due_date: string | null,
+      reason: "not_stated" | "ambiguous" | "unreadable" | "target_unclear" | null,
+    ) =>
       meetingOutput({
         claims: [
           claim("c1", "action_items", value, {
@@ -3113,11 +3229,20 @@ describe("meeting.extract.v1 service: model output failures", () => {
         ],
         unknown_fields: [],
       });
-    const borrowed = await run(input, outputFor("Draft the schedule", "draft the schedule", "January 20, 2027", null));
+    const borrowed = await run(
+      input,
+      outputFor("Draft the schedule", "draft the schedule", "January 20, 2027", null),
+    );
     expect(code(borrowed.result)).toBe("CLAIM_INTEGRITY_INVALID");
-    const dateless = await run(input, outputFor("Draft the schedule", "draft the schedule", null, "not_stated"));
+    const dateless = await run(
+      input,
+      outputFor("Draft the schedule", "draft the schedule", null, "not_stated"),
+    );
     expect(dateless.result.status).toBe("ok");
-    const binsOk = await run(input, outputFor("Order bins", "I will order bins", "January 20, 2027", null));
+    const binsOk = await run(
+      input,
+      outputFor("Order bins", "I will order bins", "January 20, 2027", null),
+    );
     expect(binsOk.result.status).toBe("ok");
   });
 
@@ -3141,13 +3266,25 @@ describe("meeting.extract.v1 service: model output failures", () => {
         ],
         unknown_fields: [],
       });
-    const binsOk = await run(input, outputFor("Order bins", "I will order bins", "January 20, 2027"));
+    const binsOk = await run(
+      input,
+      outputFor("Order bins", "I will order bins", "January 20, 2027"),
+    );
     expect(binsOk.result.status).toBe("ok");
-    const binsBad = await run(input, outputFor("Order bins", "I will order bins", "February 10, 2027"));
+    const binsBad = await run(
+      input,
+      outputFor("Order bins", "I will order bins", "February 10, 2027"),
+    );
     expect(code(binsBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
-    const schedOk = await run(input, outputFor("Draft the schedule", "I will draft the schedule", "February 10, 2027"));
+    const schedOk = await run(
+      input,
+      outputFor("Draft the schedule", "I will draft the schedule", "February 10, 2027"),
+    );
     expect(schedOk.result.status).toBe("ok");
-    const schedBad = await run(input, outputFor("Draft the schedule", "I will draft the schedule", "January 20, 2027"));
+    const schedBad = await run(
+      input,
+      outputFor("Draft the schedule", "I will draft the schedule", "January 20, 2027"),
+    );
     expect(code(schedBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
@@ -3171,13 +3308,25 @@ describe("meeting.extract.v1 service: model output failures", () => {
         ],
         unknown_fields: [],
       });
-    const binsOk = await run(input, outputFor("Order bins", "I will order bins", "January 20, 2027"));
+    const binsOk = await run(
+      input,
+      outputFor("Order bins", "I will order bins", "January 20, 2027"),
+    );
     expect(binsOk.result.status).toBe("ok");
-    const binsBad = await run(input, outputFor("Order bins", "I will order bins", "February 10, 2027"));
+    const binsBad = await run(
+      input,
+      outputFor("Order bins", "I will order bins", "February 10, 2027"),
+    );
     expect(code(binsBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
-    const schedOk = await run(input, outputFor("Draft the schedule", "draft the schedule", "February 10, 2027"));
+    const schedOk = await run(
+      input,
+      outputFor("Draft the schedule", "draft the schedule", "February 10, 2027"),
+    );
     expect(schedOk.result.status).toBe("ok");
-    const schedBad = await run(input, outputFor("Draft the schedule", "draft the schedule", "January 20, 2027"));
+    const schedBad = await run(
+      input,
+      outputFor("Draft the schedule", "draft the schedule", "January 20, 2027"),
+    );
     expect(code(schedBad.result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
