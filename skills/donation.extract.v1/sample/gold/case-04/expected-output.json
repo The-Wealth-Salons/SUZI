@@ -1,0 +1,184 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "sender_organization",
+      "value": "Harbor Animal Shelter",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Harbor Animal Shelter"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "sender_name",
+      "value": "Jon Park",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Jon Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "sender_role",
+      "value": "Volunteer Lead",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Volunteer Lead"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "recipient_name",
+      "value": "Grace Lin",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Ms. Grace Lin"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "recipient_organization",
+      "value": "Seaside Volunteers Association",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Seaside Volunteers Association"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "request_type",
+      "value": "volunteer_time",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "volunteer time covering weekend dog-walking shifts"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "items_requested",
+      "value": "weekend dog-walking shifts",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "weekend dog-walking shifts"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "purpose",
+      "value": "support the Weekend Walks Program",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "support the Weekend Walks Program"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "program_or_event_name",
+      "value": "Weekend Walks Program",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Weekend Walks Program"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "event_date",
+      "value": "May 8, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "May 8, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "response_deadline",
+      "value": "April 20, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "confirm by April 20, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "contact_name",
+      "value": "Miguel Santos",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Miguel Santos"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "contact_detail",
+      "value": "msantos@harboranimals.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "msantos@harboranimals.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "amount_requested",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

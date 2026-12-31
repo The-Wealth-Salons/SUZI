@@ -1,0 +1,75 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-meeting-0001",
+  "target": {
+    "mode": "new_meeting",
+    "name_hint": "Volunteer Planning Meeting"
+  },
+  "requested_fields": [
+    "meeting_title",
+    "meeting_date",
+    "facilitator",
+    "attendees",
+    "decisions",
+    "action_items",
+    "open_questions",
+    "next_meeting_date"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "ev-0001",
+      "source_ref": "suzi-synthetic:source/northside-meeting",
+      "source_kind": "community_submission",
+      "retrieved_at": "2026-12-21T12:00:00Z",
+      "language_hint": "en",
+      "content_sha256": "3f0fa5cbc9efea1c01dd64f60c9819582a36f92b0596e6a3cda13d08567b95a1",
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Volunteer Planning Meeting, Northside Community Kitchen, January 12, 2027. Facilitated by Priya Nair."
+        },
+        {
+          "block_id": "b2",
+          "text": "Attendees: Priya Nair, Marcus Bell, Sofia Reyes, and Tom Okafor."
+        },
+        {
+          "block_id": "b3",
+          "text": "Priya Nair: We agreed to move the pantry opening to Saturdays. Marcus Bell: The group decided to cap each shift at six volunteers."
+        },
+        {
+          "block_id": "b4",
+          "text": "Sofia Reyes: I will draft the volunteer schedule by January 20, 2027. Priya Nair: Marcus Bell will order the storage bins. Tom Okafor: I will contact the bakery about donations."
+        },
+        {
+          "block_id": "b5",
+          "text": "Sofia Reyes: Do we have funding for a second refrigerator? Priya Nair: Our next meeting will be on February 9, 2027."
+        }
+      ],
+      "provenance": {
+        "record_ref": "suzi-synthetic:record/meeting-0001",
+        "origin_kind": "community_contribution",
+        "contribution_ref": "suzi-synthetic:contribution/meeting-0001",
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "verification_state": "unreviewed",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "preparation": []
+      }
+    }
+  ],
+  "governance": {
+    "provider_ref": "suzi-synthetic:org/northside-community-kitchen",
+    "subject_refs": [
+      "suzi-synthetic:community/northside-meeting-attendees"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/northside-community-kitchen",
+      "suzi-synthetic:team/meeting-reviewers"
+    ],
+    "consent": {
+      "basis": "provider_consent",
+      "disclosed_use": "Extract the meeting's stated decisions and action items for meeting records and follow-up."
+    }
+  }
+}

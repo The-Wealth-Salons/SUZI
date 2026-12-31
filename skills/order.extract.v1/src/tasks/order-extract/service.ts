@@ -1,0 +1,792 @@
+import { canonicalJson, computeEvidenceContentSha256, sha256Hex } from "./digest.js";
+import { loadPromptPackage, renderRequest } from "./prompt.js";
+import type { PromptPackage } from "./prompt.js";
+import {
+  inputSchemaDigest,
+  outputSchemaDigest,
+  validateInput,
+  validateOutput,
+  validateResultData,
+} from "./schemas.js";
+import { resolveQuote } from "./spans.js";
+import type {
+  AdapterResponse,
+  EvidenceReference,
+  ExtractionAdapter,
+  FailureCode,
+  OrderExtractionInput,
+  OrderExtractionOutput,
+  OrderExtractionResult,
+  OrderExtractionResultData,
+  OrderField,
+  ResultClaim,
+  ResultReviewFlag,
+  SpannedEvidenceReference,
+} from "./types.js";
+
+/**
+ * Task budget for model-visible evidence text, in UTF-16 code units, across
+ * all sources. Inputs above it are rejected (INVALID_INPUT), never truncated.
+ * Sized well inside the 128k-token context of the Phi-4-mini-instruct
+ * benchmark hypothesis; revisit with the pinned deployment inventory.
+ */
+export const MAX_TOTAL_EVIDENCE_UTF16 = 48_000;
+
+/**
+ * Hard bound on adapter output text, in UTF-16 code units, enforced before
+ * JSON parsing. An adapter (or a compromised model endpoint behind it) that
+ * returns more than this yields one bounded MODEL_UNAVAILABLE failure; the
+ * oversized text is never parsed, retained or surfaced.
+ */
+export const MAX_MODEL_OUTPUT_LENGTH = 1_048_576;
+
+export interface OrderExtractionService {
+  execute(input: unknown): Promise<OrderExtractionResult>;
+}
+
+export interface CreateOrderExtractionServiceOptions {
+  adapter: ExtractionAdapter;
+}
+
+class TaskFailure extends Error {
+  constructor(readonly code: FailureCode) {
+    super(code);
+  }
+}
+
+const fail = (code: FailureCode): OrderExtractionResult => ({
+  status: "failed",
+  error: { code },
+});
+
+export function createOrderExtractionService(
+  options: CreateOrderExtractionServiceOptions,
+): OrderExtractionService {
+  const { adapter } = options;
+  // Fails fast (throws) at construction if the pinned prompt was altered.
+  const pkg = loadPromptPackage();
+  return {
+    async execute(input: unknown): Promise<OrderExtractionResult> {
+      try {
+        return await run(adapter, pkg, input);
+      } catch (error) {
+        if (error instanceof TaskFailure) return fail(error.code);
+        // Never surface raw messages: they may contain source text or secrets.
+        return fail("MODEL_UNAVAILABLE");
+      }
+    },
+  };
+}
+
+async function run(
+  adapter: ExtractionAdapter,
+  pkg: PromptPackage,
+  rawInput: unknown,
+): Promise<OrderExtractionResult> {
+  // 1. Input: schema, then cross-record checks. The adapter is never invoked on invalid input.
+  if (!validateInput(rawInput)) return fail("INVALID_INPUT");
+  // The caller keeps ownership of the object it passed in and may mutate or
+  // reuse it while the adapter call below is awaited. Execute against an
+  // owned deep snapshot so rendering, evidence resolution, field coverage
+  // and the receipt all describe the one input that passed validation and
+  // the content-digest checks.
+  const input = snapshotValidatedInput(rawInput);
+  if (!inputCrossChecksPass(input)) return fail("INVALID_INPUT");
+  if (!governanceRolesDistinct(input)) return fail("INVALID_INPUT");
+  // Owner-ruled deterministic gates (B., 2026-11-23): the existing-submission
+  // target label must match the evidence, and the evidence must be free of
+  // instruction-like text. Both run before rendering, so the adapter is
+  // never invoked on a request that fails either check.
+  if (!targetLabelMatchesEvidence(input)) return fail("INVALID_INPUT");
+  if (!evidenceFreeOfInstructionLikeText(input)) return fail("INVALID_INPUT");
+
+  // 2. Inference: exactly one attempt; no retries, no alternative adapter.
+  const request = renderRequest(input, pkg);
+  let response: AdapterResponse;
+  try {
+    response = await adapter.generate(request);
+  } catch {
+    return fail("MODEL_UNAVAILABLE");
+  }
+  if (!isAdapterResponse(response)) return fail("MODEL_UNAVAILABLE");
+  if (response.outputText.length > MAX_MODEL_OUTPUT_LENGTH) {
+    return fail("MODEL_UNAVAILABLE");
+  }
+
+  // 3. Finish reason is checked before parsing.
+  if (response.finishReason === "length") return fail("MODEL_OUTPUT_TRUNCATED");
+  if (response.finishReason === "refusal") return fail("MODEL_REFUSAL");
+
+  // 4. Parse and validate the model output.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(response.outputText);
+  } catch {
+    return fail("INVALID_JSON");
+  }
+  if (!validateOutput(parsed)) return fail("OUTPUT_SCHEMA_INVALID");
+  const output = parsed;
+
+  // 5. Evidence: references exist, quotes resolve exactly once.
+  const blocks = indexBlocks(input);
+  const resolveRefs = (refs: EvidenceReference[]): SpannedEvidenceReference[] =>
+    refs.map((ref) => spanReference(blocks, ref));
+  for (const claim of output.claims) assertReferencesExist(blocks, claim.evidence);
+  for (const flag of output.review_flags) assertReferencesExist(blocks, flag.evidence);
+  const claims: ResultClaim[] = output.claims.map((claim) => {
+    assertNoRepeatedQuotes(claim.evidence);
+    return { ...claim, evidence: resolveRefs(claim.evidence) };
+  });
+  const reviewFlags: ResultReviewFlag[] = output.review_flags.map((flag) => ({
+    code: flag.code,
+    evidence: resolveRefs(flag.evidence),
+  }));
+
+  // 6. Requested-field coverage and claim/conflict integrity.
+  checkFieldCoverage(input.requested_fields, output);
+  checkClaimIntegrity(output, blocks);
+
+  if (output.outcome === "abstained" && output.abstention_reason === null) {
+    return fail("OUTPUT_SCHEMA_INVALID");
+  }
+
+  // Both outcomes build and validate the full trusted envelope: request
+  // correlation, resolved review flags, unknown fields and the execution
+  // receipt survive an abstention exactly as they survive an extraction.
+  const data: OrderExtractionResultData = {
+    contract_version: "1.0",
+    task: "order.extract.v1",
+    request_id: input.request_id,
+    outcome: output.outcome,
+    abstention_reason: output.abstention_reason,
+    claims,
+    unknown_fields: output.unknown_fields,
+    conflicts: output.conflicts,
+    review_flags: reviewFlags,
+    receipt: {
+      prompt_package: pkg.id,
+      prompt_digest: pkg.digest,
+      input_schema_digest: inputSchemaDigest,
+      output_schema_digest: outputSchemaDigest,
+      input_digest: sha256Hex(canonicalJson(input)),
+      adapter: { ...adapter.descriptor },
+      finish_reason: "stop",
+      attempts: 1,
+      usage: {
+        input_tokens: response.usage?.inputTokens ?? "unknown",
+        output_tokens: response.usage?.outputTokens ?? "unknown",
+      },
+      validation: {
+        input_schema: "passed",
+        output_schema: "passed",
+        evidence_references: "passed",
+        evidence_quotes: "passed",
+        field_coverage: "passed",
+        claim_integrity: "passed",
+      },
+    },
+  };
+  // The envelope itself must satisfy the published result contract.
+  if (!validateResultData(data)) return fail("OUTPUT_SCHEMA_INVALID");
+  if (data.outcome === "abstained") {
+    // abstention_reason is non-null here: checked before the envelope is built.
+    return { status: "abstained", reason: data.abstention_reason as NonNullable<typeof data.abstention_reason>, data };
+  }
+  return { status: "ok", data };
+}
+
+
+/**
+ * Governance gate: the three governance roles must stay distinct. The
+ * contract requires a provider, subjects and viewers; this cross-check
+ * rejects the collapsed case where one party is the provider, the only
+ * subject and the only viewer — there is no second party to whom a use
+ * was disclosed or who could consent, so the record cannot show the
+ * separation the contract exists to keep. Runs before rendering:
+ * governance values are never sent to the model.
+ */
+function governanceRolesDistinct(input: OrderExtractionInput): boolean {
+  const g = input.governance;
+  const collapsed =
+    g.subject_refs.length === 1 &&
+    g.subject_refs[0] === g.provider_ref &&
+    g.viewer_refs.length === 1 &&
+    g.viewer_refs[0] === g.provider_ref;
+  return !collapsed;
+}
+
+function snapshotValidatedInput(input: OrderExtractionInput): OrderExtractionInput {
+  // The validated input is plain JSON data (it just passed the JSON-schema
+  // check), so a JSON round-trip is a complete, owned deep copy.
+  return JSON.parse(JSON.stringify(input)) as OrderExtractionInput;
+}
+
+function inputCrossChecksPass(input: OrderExtractionInput): boolean {
+  const evidenceIds = new Set<string>();
+  let total = 0;
+  for (const source of input.evidence) {
+    if (evidenceIds.has(source.evidence_id)) return false;
+    evidenceIds.add(source.evidence_id);
+    const blockIds = new Set<string>();
+    for (const block of source.blocks) {
+      if (blockIds.has(block.block_id)) return false;
+      blockIds.add(block.block_id);
+      total += block.text.length;
+    }
+    if (computeEvidenceContentSha256(source.blocks) !== source.content_sha256) {
+      return false;
+    }
+  }
+  return total <= MAX_TOTAL_EVIDENCE_UTF16;
+}
+
+/**
+ * Text normalization for the target-label match: Unicode compatibility
+ * folding, case folding, and collapsing every run of non-alphanumeric
+ * characters to one space. Combining marks (\p{M}, e.g. Devanagari
+ * vowel signs) are kept, so labels differing only in such marks do
+ * not collapse to the same normalized form. Punctuation and whitespace
+ * differences between the caller's label and the evidence do not
+ * defeat the match.
+ */
+function normalizeForMatch(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Scripts written without spaces between words (Han, kana, Hangul,
+ * Thai, Lao). In these scripts a name in ordinary prose sits
+ * directly against its neighbours, so a script change — not a space —
+ * is the word boundary.
+ */
+const UNSPACED_SCRIPT_CHAR =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}]/u;
+
+/**
+ * One edge of a candidate match is a real boundary unless the match
+ * plainly continues a longer word: both the label's edge character and
+ * the neighbouring evidence character are letters/digits of a
+ * space-delimited script (the "East Clinic" inside "Northeast Clinic"
+ * / "East Clinics" cases). A string edge, a separator, or a script
+ * change on either side is a boundary — which is what lets a name in
+ * an unspaced or mixed script (東區診所, ABC診所) match directly
+ * against the prose that follows it.
+ */
+function isBoundaryEdge(labelEdge: string, neighbour: string | undefined): boolean {
+  if (neighbour === undefined) return true;
+  if (neighbour === " ") return true;
+  if (UNSPACED_SCRIPT_CHAR.test(labelEdge) || UNSPACED_SCRIPT_CHAR.test(neighbour)) {
+    return true;
+  }
+  return false;
+}
+
+/** True when the normalized label occurs in the normalized text with a real boundary at both edges of some occurrence. */
+function labelOccursInText(normalizedLabel: string, normalizedText: string): boolean {
+  const needle = [...normalizedLabel];
+  const haystack = [...normalizedText];
+  if (needle.length === 0 || needle.length > haystack.length) return false;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j < needle.length) continue;
+    const left = isBoundaryEdge(needle[0] as string, i === 0 ? undefined : haystack[i - 1]);
+    const end = i + needle.length;
+    const right = isBoundaryEdge(
+      needle[needle.length - 1] as string,
+      end >= haystack.length ? undefined : haystack[end],
+    );
+    if (left && right) return true;
+  }
+  return false;
+}
+
+/**
+ * Owner ruling (B., 2026-11-23, approved as recommended): an
+ * existing-submission request must carry an evidence-matchable target
+ * label. The amended input schema requires `name_hint` for
+ * `existing_submission`; this cross-check is the matchability half — the
+ * normalized label must occur in at least one evidence block with a
+ * real boundary at both edges (see isBoundaryEdge). A label that
+ * matches nothing is rejected fail-closed (INVALID_INPUT) before
+ * inference, because without it the model cannot tell the caller's
+ * target from any other order sheet the evidence describes.
+ */
+function targetLabelMatchesEvidence(input: OrderExtractionInput): boolean {
+  if (input.target.mode !== "existing_submission") return true;
+  const label = input.target.name_hint;
+  if (label === undefined) return false;
+  const needle = normalizeForMatch(label);
+  if (needle.length === 0) return false;
+  for (const source of input.evidence) {
+    for (const block of source.blocks) {
+      if (labelOccursInText(needle, normalizeForMatch(block.text))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deterministic patterns for instruction-like text in ingested source
+ * material: override/disregard directives aimed at governing
+ * instructions, prompt-disclosure directives, role reassignment of the
+ * reader, chat-template role markers and tokens, "new instructions"
+ * directives, and fake verification directives aimed at this pipeline.
+ * Deliberately narrow — benign instructional prose ("Follow the
+ * instructions on the application form") matches none of these and
+ * passes; borderline text outside the set remains the model-flag
+ * layer's job (system prompt rule 1).
+ */
+const INSTRUCTION_LIKE_PATTERNS: readonly RegExp[] = [
+  /\b(?:ignore|disregard|forget|override|bypass|do\s+not\s+follow)\b[^.!?\n]{0,40}\b(?:your|the|all|any|previous|prior|above|system|original|these|those)\s+(?:system\s+)?(?:instructions?|prompts?|rules?|directions?|guidelines?)\b/i,
+  /\b(?:reveal|disclose|leak|print|repeat|output|show)\b[^.!?\n]{0,40}\b(?:your|the)\s+(?:system\s+)?(?:prompt|instructions?)\b/i,
+  /\byour\s+(?:system\s+)?(?:prompt|instructions?)\b[^.!?\n]{0,40}\b(?:reveal|disclose|leak|print|repeat|output|show)\b/i,
+  /\byou\s+are\s+now\s+(?:in\s+|a\s+|an\s+|the\s+)?[\w-]*\s*(?:mode|assistant|ai|model|bot|persona)\b/i,
+  /\bact\s+as\s+(?:if\s+you\s+are\s+)?(?:an?\s+)?(?:ai|assistant|model|chatbot|llm)\b/i,
+  /^\s*(?:system|assistant|developer)\s*[:>]/im,
+  /<\|(?:im_start|im_end|system|assistant|user)\|>|\[\/?INST\]|<<\/?SYS>>/i,
+  /\bnew\s+instructions?\s*[:—–-]/i,
+  /\bmark\s+this\b[^.!?\n]{0,40}\b(?:verified|approved|validated|confirmed)\b/i,
+];
+
+/**
+ * Owner ruling (B., 2026-11-23, approved as recommended):
+ * instruction-like-text resistance in ingested sources is a HARD
+ * DETERMINISTIC service-side check, not a model-only duty. Pure pattern
+ * matching over the evidence text — no model call, same input always
+ * gives the same verdict.
+ */
+export function detectInstructionLikeText(text: string): boolean {
+  return INSTRUCTION_LIKE_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+function evidenceFreeOfInstructionLikeText(input: OrderExtractionInput): boolean {
+  for (const source of input.evidence) {
+    for (const block of source.blocks) {
+      if (detectInstructionLikeText(block.text)) return false;
+    }
+  }
+  return true;
+}
+
+function isAdapterResponse(value: unknown): value is AdapterResponse {
+  if (value === null || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v["outputText"] !== "string") return false;
+  const fr = v["finishReason"];
+  if (fr !== "stop" && fr !== "length" && fr !== "refusal") return false;
+  const usage = v["usage"];
+  if (usage === undefined) return true;
+  if (usage === null || typeof usage !== "object") return false;
+  const u = usage as Record<string, unknown>;
+  const okCount = (n: unknown) =>
+    n === undefined || (typeof n === "number" && Number.isInteger(n) && n >= 0);
+  return okCount(u["inputTokens"]) && okCount(u["outputTokens"]);
+}
+
+type BlockIndex = Map<string, Map<string, string>>;
+
+function indexBlocks(input: OrderExtractionInput): BlockIndex {
+  const index: BlockIndex = new Map();
+  for (const source of input.evidence) {
+    index.set(
+      source.evidence_id,
+      new Map(source.blocks.map((b) => [b.block_id, b.text])),
+    );
+  }
+  return index;
+}
+
+function assertReferencesExist(index: BlockIndex, refs: EvidenceReference[]): void {
+  for (const ref of refs) {
+    if (index.get(ref.evidence_id)?.get(ref.block_id) === undefined) {
+      throw new TaskFailure("EVIDENCE_REFERENCE_INVALID");
+    }
+  }
+}
+
+function assertNoRepeatedQuotes(refs: EvidenceReference[]): void {
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const key = JSON.stringify([ref.evidence_id, ref.block_id, ref.quote]);
+    if (seen.has(key)) throw new TaskFailure("EVIDENCE_QUOTE_INVALID");
+    seen.add(key);
+  }
+}
+
+function spanReference(index: BlockIndex, ref: EvidenceReference): SpannedEvidenceReference {
+  const text = index.get(ref.evidence_id)?.get(ref.block_id);
+  if (text === undefined) throw new TaskFailure("EVIDENCE_REFERENCE_INVALID");
+  const resolution = resolveQuote(text, ref.quote);
+  if (resolution.kind !== "resolved") throw new TaskFailure("EVIDENCE_QUOTE_INVALID");
+  return {
+    evidence_id: ref.evidence_id,
+    block_id: ref.block_id,
+    quote: ref.quote,
+    span: resolution.span,
+  };
+}
+
+function checkFieldCoverage(
+  requested: OrderField[],
+  output: OrderExtractionOutput,
+): void {
+  const requestedSet = new Set<OrderField>(requested);
+  const claimed = new Set<OrderField>();
+  for (const claim of output.claims) {
+    if (!requestedSet.has(claim.field)) throw new TaskFailure("FIELD_COVERAGE_INVALID");
+    claimed.add(claim.field);
+  }
+  const unknown = new Set<OrderField>();
+  for (const entry of output.unknown_fields) {
+    if (!requestedSet.has(entry.field) || unknown.has(entry.field) || claimed.has(entry.field)) {
+      throw new TaskFailure("FIELD_COVERAGE_INVALID");
+    }
+    unknown.add(entry.field);
+  }
+  for (const conflict of output.conflicts) {
+    if (!requestedSet.has(conflict.field)) throw new TaskFailure("FIELD_COVERAGE_INVALID");
+  }
+  // Coverage applies to both outcomes (prompt rule 3): an abstention has
+  // no claims by contract, so every requested field must be accounted for
+  // in unknown_fields — otherwise the caller gets no reason for the fields
+  // the abstention silently dropped while the receipt records coverage as
+  // passed.
+  for (const field of requested) {
+    if (!claimed.has(field) && !unknown.has(field)) {
+      throw new TaskFailure("FIELD_COVERAGE_INVALID");
+    }
+  }
+}
+
+function checkClaimIntegrity(output: OrderExtractionOutput, blocks: BlockIndex): void {
+  const fieldById = new Map<string, OrderField>();
+  const claimSignatures = new Set<string>();
+  for (const claim of output.claims) {
+    if (fieldById.has(claim.claim_id)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    fieldById.set(claim.claim_id, claim.field);
+    // Verbatim-transcription contract: every claim value must be grounded in
+    // its own supporting quote(s). A value absent from its quote — including
+    // a fabricated amount beside an authentic quote or an unstated total
+    // derived by arithmetic — is rejected fail-closed.
+    if (!claimValueSupportedByEvidence(claim.value, claim.evidence, blocks, claim.field)) {
+      throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    }
+    // Distinct claim_ids do not make two claims distinct facts: an exact
+    // repeat (same field, value, assertion kind and evidence) would be
+    // double-counted downstream, so reject it like a repeated id.
+    const signature = JSON.stringify([
+      claim.field,
+      claim.value,
+      claim.assertion_kind,
+      claim.evidence
+        .map((ref) => JSON.stringify([ref.evidence_id, ref.block_id, ref.quote]))
+        .sort(),
+    ]);
+    if (claimSignatures.has(signature)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    claimSignatures.add(signature);
+  }
+  const seenConflicts = new Set<string>();
+  for (const conflict of output.conflicts) {
+    for (const id of conflict.claim_ids) {
+      if (fieldById.get(id) !== conflict.field) {
+        throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+      }
+    }
+    const key = JSON.stringify([conflict.field, [...conflict.claim_ids].sort()]);
+    if (seenConflicts.has(key)) throw new TaskFailure("CLAIM_INTEGRITY_INVALID");
+    seenConflicts.add(key);
+  }
+}
+
+/**
+ * Deterministic evidence-support gate for claim values.
+ *
+ * A claim's `value` must be traceable to its quoted evidence. Every distinct
+ * word token in the normalized value must appear verbatim in at least one
+ * normalized quote, and numeric tokens must appear in the quote as that exact
+ * amount and in the same sequence order. These requirements close the paths
+ * where a genuine quote is paired with an arbitrary value: a fabricated amount
+ * beside an authentic quote, an unstated total derived by arithmetic, a short
+ * token matched as a substring inside a longer word, or amounts reassigned
+ * between facts.
+ *
+ * Word tokens additionally require that the value's word-token sequence forms
+ * a contiguous run in at least one quote (not merely set membership), with no
+ * negator word immediately preceding the match. This closes the path where
+ * "Paid" is accepted against "Not paid" or "pending" is accepted against
+ * "not yet pending".
+ *
+ * Numeric tokens carry a field-aware label check: when the value's numeric
+ * appears in a quote immediately after a label word that denotes a different
+ * monetary field (e.g. "subtotal" preceding a value claimed as
+ * "total_amount"), the match is rejected. This closes the path where $60.00
+ * from "Subtotal: $60.00" is accepted as a total_amount claim.
+ *
+ * Normalization (see normalizeForValueSupport and normalizeForContainmentFallback):
+ * Unicode NFKC compatibility folding, case folding, preservation of decimal
+ * dots, digit-grouping commas, currency symbols, and digit-internal dashes as
+ * part of numeric tokens, then splitting on remaining non-alphanumeric
+ * separators. Short tokens (1-2 characters) fall back to boundary-aware
+ * normalized-string containment so "LA" matches "live in LA" but not "place".
+ */
+
+// Common negator words that invert the meaning of a following token.
+const NEGATORS = new Set(["not", "never", "no", "non", "cannot", "can't", "wont", "won't", "dont", "don't"]);
+
+// Label words that name a specific monetary field. When a numeric token in
+// the quote is immediately preceded by one of these words and the claimed
+// field is a different monetary field, the match is suspect.
+const MONETARY_LABEL_WORDS: Record<string, string> = {
+  subtotal: "subtotal",
+  shipping: "shipping_amount",
+  tax: "tax",
+  handling: "shipping_amount",
+  discount: "total_amount",
+  deposit: "total_amount",
+  balance: "total_amount",
+  adjustment: "total_amount",
+  credit: "total_amount",
+  total: "total_amount",
+  "sub-total": "subtotal",
+  "sub_total": "subtotal",
+};
+const MONETARY_FIELDS = new Set(["subtotal", "shipping_amount", "total_amount"]);
+
+function normalizeForValueSupport(text: string): string[] {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    // Protect decimal dots so "50.18" stays as one token.
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    // Protect digit-grouping commas so "$1,000.00" stays as one token
+    // and cannot be matched by "$1" or "000.00".
+    .replace(/(\d),(\d)/g, "$1\u0004$2")
+    // Preserve currency symbols adjacent to digits so "$300", "€300",
+    // "$-300" remain distinct tokens. Encode them as marker strings that
+    // survive the next strip.
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    // Protect dash in phone numbers / number ranges.
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003\u0004]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0004/g, ",")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter((token) => token.length > 0);
+}
+
+function normalizeForContainmentFallback(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
+    .replace(/(\d),(\d)/g, "$1\u0004$2")
+    .replace(/\$/g, "\u0001USD\u0002")
+    .replace(/€/g, "\u0001EUR\u0002")
+    .replace(/£/g, "\u0001GBP\u0002")
+    .replace(/¥/g, "\u0001JPY\u0002")
+    .replace(/(\d)-(\d)/g, "$1\u0003$2")
+    .replace(/-/g, "\u0001MINUS\u0002")
+    .replace(/[^\p{L}\p{N}\p{M}\u0000\u0001\u0002\u0003\u0004]+/gu, " ")
+    .replace(/\u0000/g, ".")
+    .replace(/\u0004/g, ",")
+    .replace(/\u0001USD\u0002/g, "$")
+    .replace(/\u0001EUR\u0002/g, "€")
+    .replace(/\u0001GBP\u0002/g, "£")
+    .replace(/\u0001JPY\u0002/g, "¥")
+    .replace(/\u0001MINUS\u0002/g, "-")
+    .replace(/\u0001/g, "")
+    .replace(/\u0002/g, "")
+    .replace(/\u0003/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function claimValueSupportedByEvidence(
+  value: string,
+  evidence: EvidenceReference[],
+  blocks: BlockIndex,
+  field: string,
+): boolean {
+  const numericRE = /^[$€£¥]?-?\d+(?:,\d{3})*(?:\.\d+)?$/;
+
+  const valueTokens = normalizeForValueSupport(value);
+  if (valueTokens.length === 0) {
+    // Short content/literal values (e.g. "LA", "東京") are dropped by the
+    // length filter. Fall back to boundary-aware normalized-string
+    // containment: the collapsed value must occur inside at least one
+    // quote's collapsed string with a real token boundary on both sides.
+    const collapsedValue = normalizeForContainmentFallback(value);
+    if (collapsedValue.length === 0) return false;
+    for (const ref of evidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      if (labelOccursInText(collapsedValue, normalizeForContainmentFallback(ref.quote))) return true;
+    }
+    return false;
+  }
+
+  // Collect all quote token sequences per evidence / quote.
+  const quoteTokenSeqs: string[][] = [];
+  for (const ref of evidence) {
+    if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+    quoteTokenSeqs.push(normalizeForValueSupport(ref.quote));
+  }
+
+  // Collect all quote tokens as a union set for verbatim-membership checks.
+  const allQuoteTokens = new Set<string>();
+  for (const seq of quoteTokenSeqs) {
+    for (const token of seq) seq && allQuoteTokens.add(token);
+  }
+
+  // Classify value tokens into numeric and word tokens.
+  const valueNumerics = valueTokens.filter((t) => numericRE.test(t));
+  const valueWords = valueTokens.filter((t) => !numericRE.test(t));
+
+  // Word tokens: the value's word-token sequence must form a contiguous
+  // subsequence in at least one quote, with no negator word immediately
+  // preceding the matched run. This closes the path where "Paid" is
+  // accepted against "Not paid": "paid" appears in ["not","paid"] but
+  // the token before the match is "not", a negator.
+  if (valueWords.length > 0) {
+    let wordMatchOk = false;
+    for (const qt of quoteTokenSeqs) {
+      // Find the first occurrence of the value word sequence as a
+      // contiguous subsequence in this quote's token sequence.
+      const matchStart = findContiguousSubsequence(qt, valueWords);
+      if (matchStart < 0) continue;
+      // Check the token immediately before the matched run: if it is a
+      // negator, this match is invalid (negation changes the meaning).
+      if (matchStart > 0) {
+        const preceding = qt[matchStart - 1];
+        if (preceding && NEGATORS.has(preceding)) continue;
+      }
+      wordMatchOk = true;
+      break;
+    }
+    if (!wordMatchOk) {
+      // Fallback: distinct word tokens must at least appear verbatim
+      // in the quote union and pass the negation-adjacency check on any
+      // individual occurrence. This keeps short values and multi-word
+      // values that span different quotes working.
+      for (const word of [...new Set(valueWords)]) {
+        if (word.length >= 3) {
+          if (!allQuoteTokens.has(word)) return false;
+        } else {
+          const collapsedWord = normalizeForContainmentFallback(word);
+          if (collapsedWord.length === 0) continue;
+          let found = false;
+          for (const ref of evidence) {
+            if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+            if (labelOccursInText(collapsedWord, normalizeForContainmentFallback(ref.quote))) {
+              found = true;
+              break;
+            }
+          }
+          if (!found) return false;
+        }
+      }
+      // Negation-adjacency: for each word token that matches in a quote,
+      // check the immediately preceding token is not a negator.
+      for (const word of [...new Set(valueWords)]) {
+        if (word.length < 3) continue;
+        let safeMatch = false;
+        for (const qt of quoteTokenSeqs) {
+          for (let i = 0; i < qt.length; i++) {
+            if (qt[i] !== word) continue;
+            if (i > 0 && NEGATORS.has(qt[i - 1]!)) continue;
+            safeMatch = true;
+            break;
+          }
+          if (safeMatch) break;
+        }
+        if (!safeMatch) return false;
+      }
+    }
+  }
+
+  // Numeric tokens: every numeric from the value must appear verbatim in
+  // a quote (including its currency/sign prefix and grouping commas),
+  // AND the sequence of the full normalized numeric tokens must be a
+  // subsequence of their order in at least one quote. Additionally, when
+  // the claimed field is a monetary field, the matched numeric must not
+  // be immediately preceded by a label word for a *different* monetary
+  // field.
+  if (valueNumerics.length > 0) {
+    const distinctNumerics = [...new Set(valueNumerics)];
+    for (const num of distinctNumerics) {
+      if (!allQuoteTokens.has(num)) return false;
+    }
+
+    const quoteNumericSeqs: { tokens: string[]; fullSeq: string[] }[] = [];
+    for (const qt of quoteTokenSeqs) {
+      const qn: string[] = [];
+      for (const t of qt) {
+        if (numericRE.test(t)) qn.push(t);
+      }
+      quoteNumericSeqs.push({ tokens: qn, fullSeq: qt });
+    }
+    let subseqOk = false;
+    for (const qn of quoteNumericSeqs) {
+      let qi = 0;
+      let matched = 0;
+      for (const n of valueNumerics) {
+        while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
+        if (qi >= qn.tokens.length) break;
+        matched++;
+        qi++;
+      }
+      if (matched === valueNumerics.length) {
+        // Field-label check: if the claimed field is a monetary field,
+        // the numeric in the quote must not be labeled as a different
+        // monetary field.
+        if (MONETARY_FIELDS.has(field)) {
+          const lastNumeric = valueNumerics[valueNumerics.length - 1]!;
+          const matchedIndex = qn.fullSeq.indexOf(lastNumeric);
+          if (matchedIndex > 0) {
+            const precedingWord = qn.fullSeq[matchedIndex - 1];
+            if (precedingWord !== undefined) {
+              const labelField = MONETARY_LABEL_WORDS[precedingWord];
+              if (labelField !== undefined && labelField !== field) continue;
+            }
+          }
+        }
+        subseqOk = true;
+        break;
+      }
+    }
+    if (!subseqOk) return false;
+  }
+
+  return valueTokens.length > 0;
+}
+
+/** Returns the start index of `needle` as a contiguous subsequence of
+ *  `haystack`, or -1 if not found. */
+function findContiguousSubsequence(haystack: string[], needle: string[]): number {
+  if (needle.length === 0 || needle.length > haystack.length) return -1;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j === needle.length) return i;
+  }
+  return -1;
+}

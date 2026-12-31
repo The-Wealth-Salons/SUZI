@@ -1,0 +1,1 @@
+Dear Friends of the Elm Street Library, thank you for your generous gift last spring. Your support helped us repaint the reading room and host story nights for local families. We are grateful for this community and will share photos from the reopening celebration soon. With appreciation, the Elm Street Library team.

@@ -1,0 +1,14 @@
+{
+  "task": "loi.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "f5f0d9ba3b2ce7862835ff1d53dcc8d2f90f902b755cf3bdf380725e0a5b7c24",
+  "output_schema": "contracts/tasks/loi.extract.v1/output.schema.json",
+  "renderer": "loi.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

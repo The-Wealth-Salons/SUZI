@@ -1,0 +1,38 @@
+{
+  "skill": "meeting.extract.v1",
+  "model": "qwen2.5:7b",
+  "baseUrl": "http://127.0.0.1:11434/v1",
+  "route": "E2B swarm sandbox / local Ollama",
+  "ollamaContextLength": 16384,
+  "timestamp": "2026-12-21T20:24:58Z",
+  "speedGuardTokPerSec": 3.9349438197618656,
+  "latencyMs": null,
+  "status": "failed",
+  "failureCode": "MODEL_UNAVAILABLE",
+  "exitCode": 1,
+  "testSuite": {
+    "command": "bun run test",
+    "testFilesPassed": 19,
+    "testFilesFailed": 3,
+    "testsPassed": 368,
+    "testsFailed": 3,
+    "failingTests": [
+      "tests/meeting-extract/service.test.ts > meeting.extract.v1 service: existing-submission target label (owner ruling, B. 2026-11-23) > matches the label through case and punctuation differences",
+      "tests/meeting-extract/skill-package.test.ts > downloadable skill package (skills/meeting.extract.v1) > runs standalone: the packaged copy reproduces the sample's expected output",
+      "tests/resource-extract/example.test.ts > offline MOCK example (spawned subprocess, no model, no network) > npm run example: exits 0 and prints exactly the expected JSON on stdout"
+    ]
+  },
+  "typecheck": {
+    "command": "bun run typecheck",
+    "passed": false,
+    "errors": [
+      "src/routes/sitemap.xml.ts(17,38): error TS2345: Argument of type '\"/sitemap.xml\"' is not assignable to parameter of type 'keyof FileRoutesByPath | undefined'."
+    ]
+  },
+  "result": {
+    "status": "failed",
+    "error": {
+      "code": "MODEL_UNAVAILABLE"
+    }
+  }
+}

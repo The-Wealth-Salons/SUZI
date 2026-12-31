@@ -1,0 +1,14 @@
+{
+  "task": "donation.extract.v1",
+  "version": "1.0.0",
+  "system_prompt_file": "system.md",
+  "prompt_sha256": "960ffb28a0e41d87e33038b47a6cc2168d92084e69d0914a4500ab4d0b268039",
+  "output_schema": "contracts/tasks/donation.extract.v1/output.schema.json",
+  "renderer": "donation.extract.v1/render@1",
+  "generation": {
+    "temperature": 0,
+    "max_output_tokens": 2048
+  },
+  "examples": "none (synthetic examples to be added with held-out evaluations)",
+  "status": "draft"
+}

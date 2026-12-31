@@ -1,0 +1,184 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "sender_organization",
+      "value": "Silverline Cycling Club",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Silverline Cycling Club"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "sender_name",
+      "value": "Chris Delgado",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Chris Delgado"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "sender_role",
+      "value": "Ride Coordinator",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Ride Coordinator"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "recipient_name",
+      "value": "Laura Bennett",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Ms. Laura Bennett"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "recipient_organization",
+      "value": "PedalWorks Inc.",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "PedalWorks Inc."
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "request_type",
+      "value": "sponsorship",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "a sponsorship of $5,000"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "amount_requested",
+      "value": "$5,000",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "sponsorship of $5,000"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "purpose",
+      "value": "raises funds for youth helmet fittings",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "raises funds for youth helmet fittings"
+        }
+      ]
+    },
+    {
+      "claim_id": "c9",
+      "field": "program_or_event_name",
+      "value": "Lakefront Charity Ride",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Lakefront Charity Ride"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "event_date",
+      "value": "September 18, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "September 18, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c11",
+      "field": "response_deadline",
+      "value": "August 1, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "reply by August 1, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c12",
+      "field": "contact_name",
+      "value": "Dana Lee",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "Dana Lee"
+        }
+      ]
+    },
+    {
+      "claim_id": "c13",
+      "field": "contact_detail",
+      "value": "dlee@silverline.example",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-0001",
+          "block_id": "b1",
+          "quote": "dlee@silverline.example"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [
+    {
+      "field": "items_requested",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

@@ -1,0 +1,84 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-donation-0001",
+  "target": {
+    "mode": "new_submission",
+    "name_hint": "Spring Pantry Restock Drive"
+  },
+  "requested_fields": [
+    "sender_organization",
+    "sender_name",
+    "sender_role",
+    "recipient_name",
+    "recipient_organization",
+    "request_type",
+    "amount_requested",
+    "items_requested",
+    "purpose",
+    "program_or_event_name",
+    "event_date",
+    "response_deadline",
+    "contact_name",
+    "contact_detail"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "ev-0001",
+      "source_ref": "suzi-synthetic:source/brightcorner-donation-letter",
+      "source_kind": "provider_material",
+      "retrieved_at": "2026-12-21T12:00:00Z",
+      "language_hint": "en",
+      "content_sha256": "1b28f70eef69f6083bd259a574c72aa3aca07c7d58bd434fa647796ed05c8eba",
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "On behalf of the Bright Corner Collective, I am writing to request support from the Harborview Partners Foundation for our Spring Pantry Restock Drive."
+        },
+        {
+          "block_id": "b2",
+          "text": "Dear Ms. Priya Nair, my name is Marisol Vega, and I serve as Development Director of the Bright Corner Collective."
+        },
+        {
+          "block_id": "b3",
+          "text": "We are seeking a cash donation of $7,500 to purchase fresh produce and shelf-stable staples for the drive."
+        },
+        {
+          "block_id": "b4",
+          "text": "The Spring Pantry Restock Drive will take place on Saturday, April 17, 2027, at the Eastside Community Hall, where volunteers will sort and distribute food to 300 neighborhood households."
+        },
+        {
+          "block_id": "b5",
+          "text": "Please let us know by March 5, 2027, whether the foundation can partner with us for this drive."
+        },
+        {
+          "block_id": "b6",
+          "text": "Questions may be directed to Tomas Reed, Volunteer Coordinator, at treed@brightcorner.example or (555) 014-2280."
+        }
+      ],
+      "provenance": {
+        "record_ref": "suzi-synthetic:record/donation-0001",
+        "origin_kind": "provider_publication",
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "verification_state": "unreviewed",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "preparation": []
+      }
+    }
+  ],
+  "governance": {
+    "provider_ref": "suzi-synthetic:org/bright-corner-collective",
+    "subject_refs": [
+      "suzi-synthetic:community/eastside-households"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/bright-corner-collective",
+      "suzi-synthetic:team/support-reviewers"
+    ],
+    "consent": {
+      "basis": "provider_consent",
+      "disclosed_use": "Extract the letter's stated fields for support-request review and partner summaries."
+    }
+  }
+}

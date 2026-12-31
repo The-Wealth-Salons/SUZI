@@ -1,0 +1,42 @@
+{
+  "contract_version": "1.0",
+  "outcome": "abstained",
+  "abstention_reason": "not_a_transcript",
+  "claims": [],
+  "unknown_fields": [
+    {
+      "field": "meeting_title",
+      "reason": "not_stated"
+    },
+    {
+      "field": "meeting_date",
+      "reason": "not_stated"
+    },
+    {
+      "field": "facilitator",
+      "reason": "not_stated"
+    },
+    {
+      "field": "attendees",
+      "reason": "not_stated"
+    },
+    {
+      "field": "decisions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "action_items",
+      "reason": "not_stated"
+    },
+    {
+      "field": "open_questions",
+      "reason": "not_stated"
+    },
+    {
+      "field": "next_meeting_date",
+      "reason": "not_stated"
+    }
+  ],
+  "conflicts": [],
+  "review_flags": []
+}

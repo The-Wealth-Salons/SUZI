@@ -1,0 +1,1 @@
+Chris Delgado, Ride Coordinator of the Silverline Cycling Club, asks PedalWorks Inc. for a sponsorship of $5,000 for the Lakefront Charity Ride. Dear Ms. Laura Bennett, the ride takes place on September 18, 2027, and raises funds for youth helmet fittings. Please reply by August 1, 2027. Contact Dana Lee at dlee@silverline.example with questions.
