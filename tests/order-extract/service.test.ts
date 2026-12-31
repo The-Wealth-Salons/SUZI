@@ -1268,6 +1268,9 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       "Payment status: not regarded as paid.",
       "Payment status: do not consider it paid.",
       "Payment status: not deemed paid.",
+      "Payment status: not considered to be paid.",
+      "Payment status: not recorded as paid.",
+      "Payment status: not treated as paid.",
     ]) {
       const input = orderInput({
         requested_fields: ["payment_status"],
@@ -1287,6 +1290,9 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       ["Payment status: not regarded as paid.", "not regarded as paid"],
       ["Payment status: do not consider it paid.", "do not consider it paid"],
       ["Payment status: not deemed paid.", "not deemed paid"],
+      ["Payment status: not considered to be paid.", "not considered to be paid"],
+      ["Payment status: not recorded as paid.", "not recorded as paid"],
+      ["Payment status: not treated as paid.", "not treated as paid"],
     ] as const) {
       const negInput = orderInput({
         requested_fields: ["payment_status"],

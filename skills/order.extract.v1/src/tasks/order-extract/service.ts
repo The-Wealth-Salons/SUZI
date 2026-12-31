@@ -701,6 +701,11 @@ const NEGATION_INTERVENING_MODIFIERS = new Set([
   // the value is negated.
   "marked", "regard", "regarded", "consider", "considered",
   "deem", "deemed", "as",
+  // Ordinary predicate connectors (review PRRT_kwDOVcqe487KtVev P1):
+  // "not considered to be paid", "not recorded as paid", "not treated
+  // as paid" — these linking words form predicate constructions that
+  // carry negation to the status value without breaking its scope.
+  "to", "be", "recorded", "treated",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
