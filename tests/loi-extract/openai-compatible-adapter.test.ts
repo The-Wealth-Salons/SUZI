@@ -677,11 +677,7 @@ describe("SSE streaming transport", () => {
   });
 
   it("reassembles events when CRLF boundary is split across streamed reads", async () => {
-    const payload = crlfSep(
-      sseDeltaChunk("Hello") +
-        sseFinishChunk("stop") +
-        sseDone(),
-    );
+    const payload = crlfSep(sseDeltaChunk("Hello") + sseFinishChunk("stop") + sseDone());
     const encoder = new TextEncoder();
     const allBytes = encoder.encode(payload);
     let offset = 0;
@@ -717,11 +713,7 @@ describe("SSE streaming transport", () => {
   });
 
   it("reassembles events when CR boundary is split across streamed reads", async () => {
-    const payload = crSep(
-      sseDeltaChunk("Hello") +
-        sseFinishChunk("stop") +
-        sseDone(),
-    );
+    const payload = crSep(sseDeltaChunk("Hello") + sseFinishChunk("stop") + sseDone());
     const encoder = new TextEncoder();
     const allBytes = encoder.encode(payload);
     let offset = 0;

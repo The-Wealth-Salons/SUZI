@@ -110,7 +110,11 @@ class SSEParser {
       if (cr < 0 && lf < 0) break;
       const idx = lf < 0 ? cr : cr < 0 ? lf : Math.min(cr, lf);
       let end = idx + 1;
-      if (this.remainder[idx] === "\r" && end < this.remainder.length && this.remainder[end] === "\n") {
+      if (
+        this.remainder[idx] === "\r" &&
+        end < this.remainder.length &&
+        this.remainder[end] === "\n"
+      ) {
         end = idx + 2;
       }
       lines.push(this.remainder.slice(0, idx));
@@ -471,7 +475,9 @@ function removeDisallowedKeywords(node: Record<string, unknown>): void {
     const v = node[key];
     if (Array.isArray(v)) {
       for (const item of v) {
-        if (item && typeof item === "object") removeDisallowedKeywords(item as Record<string, unknown>);
+        if (item && typeof item === "object") {
+          removeDisallowedKeywords(item as Record<string, unknown>);
+        }
       }
     } else if (v && typeof v === "object") {
       removeDisallowedKeywords(v as Record<string, unknown>);
@@ -525,7 +531,9 @@ function addMissingPropertyTypes(node: Record<string, unknown>): void {
     const v = node[key];
     if (Array.isArray(v)) {
       for (const item of v) {
-        if (item && typeof item === "object") addMissingPropertyTypes(item as Record<string, unknown>);
+        if (item && typeof item === "object") {
+          addMissingPropertyTypes(item as Record<string, unknown>);
+        }
       }
     } else if (v && typeof v === "object") {
       addMissingPropertyTypes(v as Record<string, unknown>);
