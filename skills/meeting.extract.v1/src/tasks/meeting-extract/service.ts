@@ -650,16 +650,23 @@ function isNegatorPhrase(
   return false;
 }
 
+const TENTATIVE_AUXILIARIES = new Set(["might", "may", "could", "would"]);
+
 function assignmentMatches(
   segment: string,
-): { name: string; start: number; negated: boolean }[] {
+): { name: string; start: number; negated: boolean; tentative: boolean }[] {
+  // Subject boundaries include both affirmative assignment
+  // constructions and tentative/conditional ones (might/may/could/
+  // would). A tentative subject change still anchors the following
+  // elided clauses, but it does not itself establish ownership.
   const pattern = new RegExp(
-    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+${THIRD_PARTY_ASSIGNMENT}\\s+[\\p{L}]`,
+    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+((?:${THIRD_PARTY_ASSIGNMENT})|might|may|could|would)\\s+[\\p{L}]`,
     "gu",
   );
-  const matches: { name: string; start: number; negated: boolean }[] = [];
+  const matches: { name: string; start: number; negated: boolean; tentative: boolean }[] = [];
   for (const match of segment.matchAll(pattern)) {
-    if (match[1] !== undefined && match[1] !== "I") {
+    if (match[1] !== undefined && match[1] !== "I" && match[2] !== undefined) {
+      const aux = match[2].toLowerCase().replace(/\s+/g, " ");
       // A negated construction assigns nothing (review 6454216541):
       // "Marcus Bell will not order bins" explicitly denies the
       // commitment. The negator may sit behind an adverb (review
@@ -701,8 +708,10 @@ function assignmentMatches(
       // The match is KEPT as a clause boundary (review
       // 6455152220): a negated task is still a separate task whose
       // date must not leak into a neighbouring affirmative one —
-      // it is only ineligible to establish ownership.
-      matches.push({ name: match[1], start: match.index ?? 0, negated });
+      // it is only ineligible to establish ownership. Tentative
+      // matches are also kept as boundaries but cannot own.
+      const tentative = !negated && TENTATIVE_AUXILIARIES.has(aux);
+      matches.push({ name: match[1], start: match.index ?? 0, negated, tentative });
     }
   }
   return matches;
@@ -954,7 +963,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
   return starts.map((start, i) => {
     const end = i + 1 < starts.length ? (starts[i + 1] as number) : segment.length;
     let assignee =
-      matches.find((match) => !match.negated && match.start >= start && match.start < end)?.name ?? null;
+      matches.find((match) => !match.negated && !match.tentative && match.start >= start && match.start < end)?.name ?? null;
     let text = segment.slice(start, end);
     // An explicit subject anchor — named assignment or first-person
     // commitment — starts a fresh elided chain whose governing
@@ -1250,7 +1259,7 @@ const THIRD_PARTY_ASSIGNMENT =
   "(?:will|shall|is\\s+going\\s+to|has\\s+agreed\\s+to|agreed\\s+to|is\\s+to|plans\\s+to|has\\s+committed\\s+to|committed\\s+to|has\\s+promised\\s+to|promised\\s+to|volunteered\\s+to|is\\s+responsible\\s+for)";
 
 function thirdPartyAssigneeInSegment(segment: string): string | null {
-  return assignmentMatches(segment).find((m) => !m.negated)?.name ?? null;
+  return assignmentMatches(segment).find((m) => !m.negated && !m.tentative)?.name ?? null;
 }
 
 /**

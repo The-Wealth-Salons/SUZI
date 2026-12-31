@@ -209,6 +209,84 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     expect(fpAffirmative.status).toBe("ok");
   });
 
+  it("recognizes a named tentative subject boundary in the packaged copy (SUZI#54 CLASS-2)", async () => {
+    const runPackaged = async (
+      text: string,
+      quote: string,
+      owner: string,
+      action: string,
+    ) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", action, {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+
+    // Named affirmative -> named tentative -> bare verb: reject the
+    // earlier affirmative owner for the bare-verb continuation.
+    const namedTentative = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes might draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(namedTentative.status).toBe("failed");
+    if (namedTentative.status === "failed") {
+      expect(namedTentative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // First-person affirmative -> named tentative -> bare verb: reject
+    // the speaker for the bare-verb continuation.
+    const fpTentative = await runPackaged(
+      "Priya Nair: I will order bins and Sofia Reyes might draft the schedule and send the report.",
+      "send the report",
+      "Priya Nair",
+      "Send the report",
+    );
+    expect(fpTentative.status).toBe("failed");
+    if (fpTentative.status === "failed") {
+      expect(fpTentative.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Affirmative control: the first task still keeps its owner.
+    const affirmativeControl = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes might draft the schedule and send the report.",
+      "order bins",
+      "Marcus Bell",
+      "Order bins",
+    );
+    expect(affirmativeControl.status).toBe("ok");
+
+    // Negative control: a bare-verb after a negative anchor still
+    // inherits no owner.
+    const negativeControl = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and will not draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(negativeControl.status).toBe("failed");
+    if (negativeControl.status === "failed") {
+      expect(negativeControl.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");
