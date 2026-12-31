@@ -316,6 +316,38 @@ describe("brokeredPreviewStorage", () => {
     await expect(pending).resolves.toBe(SESSION_B); // the retained session survived the ack
   });
 
+  it("preserves the writtenLocal baseline when a blocked-read GET follows a quota-failed SET", async () => {
+    // Regression: after a SET whose local write failed (quota), the
+    // retained entry's writtenLocal captured the superseded local value
+    // (SESSION_A).  A subsequent GET where local reads throw
+    // (blocked storage) must not overwrite that baseline with
+    // undefined — otherwise when reads recover, the fallback loses
+    // the ability to detect that local storage hasn't changed, and a
+    // silent editor can return the superseded session.
+    vi.useFakeTimers();
+    storage.setItem(KEY, SESSION_A); // local storage holds session A
+    const adapter = makeAdapter();
+
+    storage.failSet = true; // quota: local writes throw; reads still work
+    await adapter.setItem(KEY, SESSION_B); // editor stores B; local write fails
+    expect(editor.store.get(KEY)).toBe(SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_A); // local still holds the superseded session
+
+    storage.failGet = true; // now reads throw too: storage is fully blocked
+    editor.silent = true; // the editor stops answering
+
+    const pending = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toBe(SESSION_B); // never the superseded A
+
+    // Now recover reads — the baseline must still be intact so the
+    // fallback can tell local hasn't changed independently.
+    storage.failGet = false;
+    const afterRecovery = adapter.getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(afterRecovery).resolves.toBe(SESSION_B); // still the retained session
+  });
+
   it("discards the retained state once local storage is observed to have moved independently", async () => {
     vi.useFakeTimers();
     storage.setItem(KEY, SESSION_A); // local storage holds session A

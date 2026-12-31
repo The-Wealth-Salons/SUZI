@@ -311,7 +311,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
           if (value === null && current !== undefined) localStorage.removeItem(key);
           else if (value !== null && current === null) localStorage.setItem(key, value);
         } catch { /* blocked or full storage: retain the broker's answer in memory */ }
-        retain(key, { value, supersededLocal: current, writtenLocal: readLocal(key), order: readOrder }, readOrder);
+        // If local reads throw (e.g. blocked storage), readLocal(key) returns
+        // undefined.  Overwriting a previously known writtenLocal baseline with
+        // undefined would erase the protection that keeps a silent-editor read
+        // from returning the superseded session.  Preserve the prior baseline
+        // when the re-read is blocked.
+        const prior = latest.get(key);
+        let newWrittenLocal = readLocal(key);
+        if (newWrittenLocal === undefined && prior) newWrittenLocal = prior.writtenLocal;
+        retain(key, { value, supersededLocal: current, writtenLocal: newWrittenLocal, order: readOrder }, readOrder);
         return value;
       }
       return fallback(key);
