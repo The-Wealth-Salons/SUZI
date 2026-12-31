@@ -650,23 +650,47 @@ function isNegatorPhrase(
   return false;
 }
 
-const TENTATIVE_AUXILIARIES = new Set(["might", "may", "could", "would"]);
+// Auxiliaries that make a named-subject clause non-committal:
+// might/may/could/would are tentative; should is advisory and
+// likewise does not establish ownership (review 6576642484).
+const TENTATIVE_AUXILIARIES = new Set(["might", "may", "could", "would", "should"]);
+
+// Contracted auxiliaries that carry negation. A clause like
+// "Marcus Bell won't order bins" is a boundary and is negative,
+// so it anchors following elided clauses but assign no owner.
+const CONTRACTED_NEGATIVES = new Set([
+  "won't",
+  "wouldn't",
+  "couldn't",
+  "mightn't",
+  "shouldn't",
+  "shan't",
+  "can't",
+]);
 
 function assignmentMatches(
   segment: string,
 ): { name: string; start: number; negated: boolean; tentative: boolean }[] {
-  // Subject boundaries include both affirmative assignment
-  // constructions and tentative/conditional ones (might/may/could/
-  // would). A tentative subject change still anchors the following
-  // elided clauses, but it does not itself establish ownership.
+  // Subject boundaries include affirmative assignment constructions,
+  // tentative/conditional ones (might/may/could/would/should), and
+  // contracted negatives (won't/wouldn't/couldn't/…). A tentative or
+  // negative subject change still anchors the following elided
+  // clauses, but it does not itself establish ownership.
   const pattern = new RegExp(
-    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+((?:${THIRD_PARTY_ASSIGNMENT})|might|may|could|would)\\s+[\\p{L}]`,
+    `([A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*(?:\\s+[A-ZÀ-ÖØ-Þ][\\p{L}'’.-]*){0,3})\\s+((?:${THIRD_PARTY_ASSIGNMENT})|might|may|could|would|should|won['’\\u2019]t|wouldn['’\\u2019]t|couldn['’\\u2019]t|mightn['’\\u2019]t|shouldn['’\\u2019]t|shan['’\\u2019]t|can['’\\u2019]t)\\s+[\\p{L}]`,
     "gu",
   );
   const matches: { name: string; start: number; negated: boolean; tentative: boolean }[] = [];
   for (const match of segment.matchAll(pattern)) {
     if (match[1] !== undefined && match[1] !== "I" && match[2] !== undefined) {
       const aux = match[2].toLowerCase().replace(/\s+/g, " ");
+      // Contracted negatives are immediately negative (review
+      // 6576642484): "Marcus Bell won't order bins" is a boundary
+      // and denies the commitment.
+      if (CONTRACTED_NEGATIVES.has(aux)) {
+        matches.push({ name: match[1], start: match.index ?? 0, negated: true, tentative: false });
+        continue;
+      }
       // A negated construction assigns nothing (review 6454216541):
       // "Marcus Bell will not order bins" explicitly denies the
       // commitment. The negator may sit behind an adverb (review
@@ -977,7 +1001,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // Find the leading auxiliary in the anchor, if any — it may
       // sit after a named subject ("Marcus Bell will not order").
       const auxIndex = anchorWords.findIndex((w) =>
-        /^(?:will|shall|would|can|could|may|might|must)$/.test(w),
+        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(w),
       );
       let anchorNegated =
         /\b\w+n['']t\b/i.test(
@@ -986,7 +1010,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       let anchorTentative = false;
       if (auxIndex >= 0) {
         if (
-          /^(?:might|may|could|would)$/.test(anchorWords[auxIndex]!)
+          /^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)
         ) {
           anchorTentative = true;
         }
@@ -1006,7 +1030,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
         // subject for negation/tentative.
         const tailWords = anchorWords.slice(1);
         for (let wi = 0; wi < tailWords.length; wi++) {
-          if (/^(?:might|may|could|would)$/.test(tailWords[wi]!)) {
+          if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
             anchorTentative = true;
             break;
           }
@@ -1072,7 +1096,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
         text.split(/\s+/).slice(0, 3).join(" "),
       );
       if (
-        /^(?:will|shall|would|can|could|may|might|must)$/.test(clauseWords[0] ?? "")
+        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "")
       ) {
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
@@ -1086,8 +1110,9 @@ function clausesForSegment(segment: string): SegmentClause[] {
       }
       // A tentative-modal elided clause ("and might draft the schedule")
       // is not a committed assignment and must not inherit the prior
-      // named assignee as if it were (SUZI#54 P1).
-      const tentativeModalLed = /^(?:might|may|could|would)$/.test(
+      // named assignee as if it were (SUZI#54 P1). "should" is also
+      // advisory/non-committal.
+      const tentativeModalLed = /^(?:might|may|could|would|should)$/.test(
         clauseWords[0] ?? "",
       );
       // Update the chain state for this clause and any following
@@ -1105,7 +1130,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       ) {
         // An affirmative auxiliary-led clause (will/shall/can/must)
         // explicitly commits again, cancelling a previous tentative or
-        // negative chain.
+        // negative chain. "should" does not count as affirmative.
         inheritedTentative = false;
         inheritedNegative = false;
       }

@@ -287,6 +287,58 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     }
   });
 
+  it("treats 'should' and contracted negatives as non-owning boundaries in the packaged copy (review 6576642484)", async () => {
+    const runPackaged = async (
+      text: string,
+      quote: string,
+      owner: string,
+      action: string,
+    ) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", action, {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+
+    const shouldReject = await runPackaged(
+      "Priya Nair: Marcus Bell should order bins and draft the schedule.",
+      "draft the schedule",
+      "Marcus Bell",
+      "Draft the schedule",
+    );
+    expect(shouldReject.status).toBe("failed");
+    if (shouldReject.status === "failed") {
+      expect(shouldReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    const wontReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and Sofia Reyes won't draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(wontReject.status).toBe("failed");
+    if (wontReject.status === "failed") {
+      expect(wontReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");
