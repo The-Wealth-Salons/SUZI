@@ -748,6 +748,58 @@ describe("SSE streaming transport", () => {
     expect(response.finishReason).toBe("stop");
   });
 
+  it("reassembles multiline events when CRLF is split between data lines", async () => {
+    // CRLF split *within* a single SSE event: the CR arrives at the end of
+    // one chunk and the LF at the start of the next. If the parser consumes
+    // CR as a premature line ending, the event is dispatched as two invalid
+    // JSON fragments instead of one valid multiline data payload.
+    const payload =
+      'data: {"choices":\r\n' +
+      'data: [{"delta":{"content":"{\\"ok\\":true}"},"finish_reason":"stop"}]}\r\n' +
+      "\r\n" +
+      sseDone();
+    const encoder = new TextEncoder();
+    const allBytes = encoder.encode(payload);
+    // Position the split after the data prefix and opening brace, right
+    // before the CR. This forces the CR to arrive as the last byte of a
+    // chunk and its matching LF as the first byte of the following chunk.
+    const splitPoint = encoder.encode('data: {"choices":').byteLength;
+    let offset = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= allBytes.length) {
+          controller.close();
+          return;
+        }
+        if (offset === 0) {
+          controller.enqueue(allBytes.slice(0, splitPoint));
+          offset = splitPoint;
+          return;
+        }
+        const end = Math.min(offset + 8, allBytes.length);
+        controller.enqueue(allBytes.slice(offset, end));
+        offset = end;
+      },
+    });
+    const impl = (async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const response = await adapter.generate({
+      messages: [{ role: "user", content: "x" }],
+      response_format: { name: "out", schema: {} },
+      generation: { temperature: 0, max_output_tokens: 16 },
+    });
+    expect(response.outputText).toBe('{"ok":true}');
+    expect(response.finishReason).toBe("stop");
+  });
+
   it("fallback: non-stream JSON response still works when server ignores stream:true", async () => {
     const { impl } = fakeFetch(completion(JSON.stringify(loiOutput())));
     const adapter = createOpenAICompatibleAdapter({
@@ -888,5 +940,81 @@ describe("model configuration", () => {
         SUZI_MODEL_ID: "phi",
       }).baseUrl,
     ).toBe("https://models.example.org/v1");
+  });
+});
+
+describe("providerStrictSchema", () => {
+  /**
+   * The strict output schema sent to the model must preserve `abstention_reason`
+   * with an explicit nullable type so that abstained outcomes are valid against
+   * root `additionalProperties: false`. The contract schema uses `allOf`
+   * conditionals to make the property nullable (null when extracted, string when
+   * abstained), but strict structured-output endpoints reject `allOf`. The
+   * adapter strips `allOf` and must not delete the property — instead it must
+   * produce `type: ["string", "null"]` with the non-null enum values preserved.
+   */
+  it("preserves abstention_reason in the provider schema with explicit nullable type", async () => {
+    let requestBody: unknown = null;
+    const impl = (async (_url1: unknown, init1: unknown) => {
+      const ri = init1 as { body?: ReadableStream<Uint8Array> | string };
+      if (ri?.body && typeof ri.body === "object" && "getReader" in ri.body) {
+        const reader = (ri.body as ReadableStream<Uint8Array>).getReader();
+        const chunks: Uint8Array[] = [];
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) chunks.push(value);
+        }
+        const total = chunks.reduce((s, c) => s + c.byteLength, 0);
+        const merged = new Uint8Array(total);
+        let offset2 = 0;
+        for (const c of chunks) {
+          merged.set(c, offset2);
+          offset2 += c.byteLength;
+        }
+        requestBody = JSON.parse(new TextDecoder().decode(merged));
+      } else if (typeof ri?.body === "string") {
+        requestBody = JSON.parse(ri.body);
+      }
+      // Return a valid extracted result so the service flow completes.
+      return new Response(JSON.stringify(completion(JSON.stringify(loiOutput()))), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const adapter = createOpenAICompatibleAdapter({
+      baseUrl: "http://127.0.0.1/v1",
+      model: "m",
+      fetchImpl: impl,
+    });
+    const result = await createLoiExtractionService({ adapter }).execute(loiInput());
+    expect(result.status).toBe("ok");
+    expect(requestBody).not.toBeNull();
+    const req = requestBody as Record<string, unknown>;
+    const responseFormat = req?.response_format as Record<string, unknown> | undefined;
+    expect(responseFormat).toBeDefined();
+    // Structured output is nested: response_format.json_schema.schema
+    const js = responseFormat?.json_schema as Record<string, unknown> | undefined;
+    expect(js).toBeDefined();
+    const s = js?.schema as Record<string, unknown> | undefined;
+    expect(s).toBeDefined();
+    const props = s?.properties as Record<string, Record<string, unknown>> | undefined;
+    expect(props).toBeDefined();
+    expect(props!["abstention_reason"]).toBeDefined();
+    const ar = props!["abstention_reason"];
+    expect(ar["type"]).toEqual(["string", "null"]);
+    expect(ar["enum"]).toEqual([
+      "insufficient_evidence",
+      "multiple_documents",
+      "target_not_identifiable",
+      "unsupported_language",
+      "outside_task_scope",
+    ]);
+    // The root required array must still include abstention_reason.
+    const required = s?.required as string[] | undefined;
+    expect(required).toBeDefined();
+    expect(required).toContain("abstention_reason");
+    // root additionalProperties must be false (strict mode requirement).
+    expect(s?.additionalProperties).toBe(false);
   });
 });

@@ -109,20 +109,22 @@ class SSEParser {
       const lf = this.remainder.indexOf("\n");
       if (cr < 0 && lf < 0) break;
       const idx = lf < 0 ? cr : cr < 0 ? lf : Math.min(cr, lf);
+      // If the remainder starts with a bare CR that is not part of a
+      // CRLF pair (no LF follows), and there is no other line ending
+      // before it, hold it across chunk boundaries so that a following
+      // LF in the next chunk can complete the pair — otherwise the CR
+      // alone would become a premature line ending for a multiline data
+      // event split at CRLF.
+      if (this.remainder[idx] === "\r" && idx === this.remainder.length - 1) {
+        break;
+      }
       let end = idx + 1;
-      if (
-        this.remainder[idx] === "\r" &&
-        end < this.remainder.length &&
-        this.remainder[end] === "\n"
-      ) {
+      if (this.remainder[idx] === "\r" && this.remainder[end] === "\n") {
         end = idx + 2;
       }
       lines.push(this.remainder.slice(0, idx));
       this.remainder = this.remainder.slice(end);
     }
-    // If the last character is a bare CR, keep it in remainder in case
-    // the next chunk starts with LF (completing a CRLF pair).
-    if (this.remainder === "\r") return this.processLines(lines);
     return this.processLines(lines);
   }
 
@@ -497,22 +499,35 @@ function addMissingPropertyTypes(node: Record<string, unknown>): void {
     const properties = props as Record<string, Record<string, unknown>>;
     for (const [key, prop] of Object.entries(properties)) {
       if (prop && typeof prop === "object") {
-        // If a property's enum originally contained null (indicating it is
-        // conditionally nullable through allOf logic we have stripped), the
-        // property cannot be cleanly typed with a single JSON Schema type.
-        // Removing it from properties avoids prompting the model to fill
-        // a field whose correct value depends on allOf conditionals.
-        // Also remove the key from `required` so strict-mode endpoints
-        // (which demand required arrays match properties) don't reject.
         if (Array.isArray(prop["enum"])) {
           const hasNull = (prop["enum"] as unknown[]).includes(null);
           if (hasNull) {
-            delete properties[key];
-            const required = node["required"];
-            if (Array.isArray(required)) {
-              node["required"] = required.filter((r: unknown) => r !== key);
+            // Strip null from the enum and add an explicit nullable type so
+            // strict structured-output endpoints accept the property. Without
+            // this, abstracted outcomes (e.g. an abstention with a string
+            // reason) would be rejected by root additionalProperties: false
+            // because the property was missing from the provider schema.
+            const nonNull = (prop["enum"] as unknown[]).filter((v: unknown) => v !== null);
+            // Derive the non-nullable type from the remaining enum values.
+            const baseType = (() => {
+              for (const v of nonNull) {
+                const t = jsonSchemaTypeOf(v);
+                if (t) return t;
+              }
+              return undefined;
+            })();
+            if (baseType && nonNull.length > 0) {
+              prop["enum"] = nonNull;
+              prop["type"] = [baseType, "null"];
+            } else if (baseType && nonNull.length === 0) {
+              // Enum is [null] — only null is valid; constrain to null type.
+              delete prop["enum"];
+              prop["type"] = "null";
             }
-            continue;
+            // Keep the property in `required` — the contract schema always
+            // requires abstention_reason (null for extracted, string for
+            // abstained), and strict endpoints need required/properties to
+            // match.
           }
         }
         if (!("type" in prop)) {
