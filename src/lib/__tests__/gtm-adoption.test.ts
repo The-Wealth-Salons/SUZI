@@ -82,3 +82,87 @@ test("evidence ordering within a claim does not change the comparison", () => {
     true,
   );
 });
+
+import { renderToStaticMarkup as renderPanel } from "react-dom/server";
+import { JourneyPanel, requireCoverage } from "../journey-adoption.ts";
+
+const journeyCases = [
+  { step: "item1", held: false, names: ["readingView"] },
+  { step: "item3", held: false, names: ["highlight"] },
+  { step: "item4", held: false, names: ["checklist"] },
+  { step: "item5", held: false, names: ["exampleCard"] },
+  { step: "item6", held: false, names: ["compareSamples"] },
+] as const;
+const currentScope = { scope: "sample", revision: "r1", permitted: true };
+for (const row of journeyCases) {
+  test(
+    "journey " + row.step + " binds only its reviewed rules and hides unavailable content",
+    () => {
+      let called = false;
+      const draw = (
+        phase: "loading" | "empty" | "error" | "ready",
+        revision = "r1",
+        permitted = true,
+      ) =>
+        renderPanel(
+          JourneyPanel({
+            view: { ...currentScope, step: row.step, phase, surface: "web" },
+            current: { ...currentScope, revision, permitted },
+            render: (ops) => {
+              called = true;
+              assert.deepEqual(Object.keys(ops), [...row.names]);
+              assert.ok(Object.values(ops).every((x) => x !== undefined));
+              return "Visible sample";
+            },
+            retry: () => {},
+            back: () => {},
+          }),
+        );
+      for (const phase of ["loading", "empty", "error"] as const)
+        assert.doesNotMatch(draw(phase), /Visible sample/);
+      assert.doesNotMatch(draw("ready", "r2"), /Visible sample/);
+      assert.doesNotMatch(draw("ready", "r1", false), /Visible sample/);
+      assert.equal(called, false);
+      assert.equal(draw("ready").includes("Visible sample"), !row.held);
+      assert.equal(called, !row.held);
+    },
+  );
+}
+test("handoff rejects missing, wrong-platform, stale, zero-test and duplicate proof", () => {
+  const rows = journeyCases
+    .filter((x) => !x.held)
+    .map((x) => ({
+      step: x.step,
+      surface: "web" as const,
+      revision: "r1",
+      cases: 1,
+      success: true,
+      denied: true,
+      recovery: true,
+      backfill: "verified" as const,
+      evidence: "fixture",
+    }));
+  assert.throws(() => requireCoverage("r1", "web", []));
+  if (!rows.length) return;
+  assert.deepEqual(
+    requireCoverage("r1", "web", rows),
+    rows.map((x) => x.step),
+  );
+  assert.throws(() => requireCoverage("r2", "web", rows));
+  assert.throws(() => requireCoverage("r1", "mobile", rows));
+  assert.throws(() => requireCoverage("r1", "web", rows.concat(rows)));
+  for (const bad of [
+    { cases: 0 },
+    { recovery: false },
+    { denied: false },
+    { success: false },
+    { evidence: "" },
+  ])
+    assert.throws(() =>
+      requireCoverage(
+        "r1",
+        "web",
+        rows.map((x) => ({ ...x, ...bad })),
+      ),
+    );
+});
