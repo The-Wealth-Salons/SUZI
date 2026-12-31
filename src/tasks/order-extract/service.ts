@@ -1752,7 +1752,9 @@ function evaluateValueSupport(
   // own token sequence includes the negator — still matches.
   if (valueWords.length > 0) {
     let wordMatchOk = false;
-    for (const qt of quoteTokenSeqs) {
+    for (const ref of supportEvidence) {
+      if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      const qt = normalizeForValueSupport(ref.quote);
       // Any NON-NEGATED occurrence of the value word sequence in this
       // quote supports the match (review 6452236649): the first
       // occurrence may be negated ("Payment status: Not paid") while a
@@ -1760,7 +1762,27 @@ function evaluateValueSupport(
       // A negated run — a negator before it, allowing intervening
       // modifiers such as "yet" in "not yet paid" — is invalid
       // (negation changes the meaning), but only for that occurrence.
-      if (!hasNonNegatedOccurrence(qt, valueWords)) continue;
+      // When a quote span is available, only occurrences inside the
+      // original quote token span are considered (review P2
+      // 6568703946): a non-negated occurrence outside the cited text
+      // never validates a shortened quote whose cited occurrence is
+      // actually negated.  The full token array is searched so
+      // negation context (e.g. "not" before the match) is preserved;
+      // the span check rejects matches at positions outside the span.
+      let matchInSpan = false;
+      for (let i = 0; i + valueWords.length <= qt.length; i++) {
+        let j = 0;
+        while (j < valueWords.length && qt[i + j] === valueWords[j]) j++;
+        if (j !== valueWords.length) continue;
+        // Span constraint: the match must sit inside the original
+        // quote token range.
+        if (ref._quoteTokenSpan && !tokenRangeInsideSpan(i, valueWords.length, ref._quoteTokenSpan)) continue;
+        // Negation: a negator before this occurrence invalidates it.
+        if (i > 0 && isNegatedAt(qt, i)) continue;
+        matchInSpan = true;
+        break;
+      }
+      if (!matchInSpan) continue;
       wordMatchOk = true;
       break;
     }

@@ -3136,6 +3136,76 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Example 3: free-text field (notes) with a negated occurrence
+  // in the cited quote.  The word-match search must respect the
+  // original-quote token span: a later affirmative occurrence
+  // outside the cited quote never validates a shortened quote
+  // whose cited text is negated (review P2 6568703946).
+  it("rejects a notes claim whose quote cites only the negated occurrence in Notes: not paid, Payment status: paid.", async () => {
+    const text = "Notes: not paid, Payment status: paid.";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // The quote "paid," is unique and belongs to the Notes clause
+    // — which is negated ("not paid").  The later "paid." in
+    // "Payment status: paid." is outside the cited span.
+    const output = orderOutput({
+      claims: [claim("c1", "notes", "paid", { evidence: [ref("paid,")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control — the affirmative occurrence is cited directly.
+  it("accepts a notes claim whose quote cites the affirmative occurrence in Notes: not paid, Payment status: paid.", async () => {
+    const text = "Notes: not paid, Payment status: paid.";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "notes", "paid", { evidence: [ref("paid.")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // Example 4: textual-value free-text field with the same span-escape.
+  it("rejects a notes claim whose quote cites only the negated occurrence in Notes: not Free, Shipping: Free.", async () => {
+    const text = "Notes: not Free, Shipping: Free.";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // The quote "Free," is unique and belongs to the Notes clause
+    // which is negated ("not Free").  The later "Free." in
+    // "Shipping: Free." is outside the cited span.
+    const output = orderOutput({
+      claims: [claim("c1", "notes", "Free", { evidence: [ref("Free,")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control — the affirmative occurrence is cited.
+  it("accepts a notes claim whose quote cites the affirmative occurrence in Notes: not Free, Shipping: Free.", async () => {
+    const text = "Notes: not Free, Shipping: Free.";
+    const input = orderInput({
+      requested_fields: ["notes"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "notes", "Free", { evidence: [ref("Free.")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
