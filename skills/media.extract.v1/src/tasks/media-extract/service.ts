@@ -836,7 +836,25 @@ function uponPrerequisiteIsUnfulfilled(text: string): boolean {
 function uponClauseIsUnfulfilled(uponClause: string): boolean {
   const m = /\bupon\b([^.;,]*)/i.exec(uponClause);
   if (m === null) return false;
+  // Curly apostrophes normalize to straight ones (review
+  // 6454209979): records use both, and the contraction list below
+  // is written with straight quotes.
   const clause = m[1]!.replace(/[\u2018\u2019]/g, "'");
+  // Negation and future/modal marking void completion: "upon the
+  // release not being signed" and "upon the release will be signed"
+  // are non-events; the same guard used for after/when (SUZI#52,
+  // review 6567527806).
+  if (/\b(?:not|never|will|shall|would|could|should|ought|may|might|must|cannot|can't|hasn't|hadn't|didn't|doesn't|isn't|aren't|wasn't|weren't|won't|wouldn't|couldn't|shouldn't)\b/i.test(clause)) {
+    return true;
+  }
+  // A non-finite construction — "being" + participle, "to be" +
+  // participle, "getting"/"got"/"gotten" + participle — describes
+  // an ongoing or atemporal state, not a completed event (SUZI#52,
+  // review 6567527806). "having" + participle (perfect) is the
+  // finite completed form and is NOT rejected here.
+  if (/\b(?:being|to\s+be|get|gets|getting|got|gotten)\s+(?:(?:[a-z]+ly|then|now|already|just|fully|still|yet)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
   // Coordinated "upon" clauses are evaluated independently: every
   // part must record a completed event.
   const parts = clause.split(/\b(?:and|but|or)\b/i);

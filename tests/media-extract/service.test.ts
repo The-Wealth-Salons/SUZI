@@ -1138,6 +1138,53 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
       expect(result.status).toBe("ok");
     });
   }
+
+  // SUZI#52 P1 (review 6567527806): a participle governed by
+  // "being", "to be", or "getting" describes a state, not a
+  // completed event, and must be rejected.
+  for (const text of [
+    "Elena Ruiz granted consent for photos upon the release being signed.",
+    "Elena Ruiz — photo — granted upon the release being signed.",
+  ]) {
+    it(`rejects an upon clause with a being-governed participle (non-event): ${text.slice(0, 50)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  for (const text of [
+    "Elena Ruiz granted consent for photos upon the release not being signed.",
+    "Elena Ruiz — photo — granted upon the release not being signed.",
+  ]) {
+    it(`rejects an upon clause with a negated being-governed participle: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
 });
 
 describe("media.extract.v1 service: prose consent statements (P2 regression, review 6450727410)", () => {
