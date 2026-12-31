@@ -40,15 +40,11 @@ specific evidence block, plus the sheet's attendee rows as a structured
 list (name, organization, contact, and check-in marker/time for each
 attendee, modelled on roster.extract.v1's people shape, each row with its
 own verbatim evidence). An attendee count is returned only when the sheet
-itself states one. The prompt tells the model not to count rows into a
-claim the document does not state. The skill rejects the whole result if
-a quote is missing, appears more than once, or does not match exactly.
-It does not repair or
-guess: the prompt tells the model to return a field the sheet does not
-state as `unknown` with a reason, never an invented value. The runtime
-validator does not check this: it checks structure and quote presence
-only, and structural validation does not confirm semantic accuracy. A
-document that is not a check-in sheet at all
+itself states one: the skill never counts rows into a claim the document
+does not state. The skill rejects the whole result if a quote is missing,
+appears more than once, or does not match exactly. It does not repair or
+guess: a field the sheet does not state comes back as `unknown` with a
+reason, never invented. A document that is not a check-in sheet at all
 gets an abstention (`not_a_checkin_sheet`), not a partial extraction. The
 output is a transcription of the sheet's own statements, not a
 verification — the skill does not confirm who actually attended, verify

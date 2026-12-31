@@ -1,0 +1,144 @@
+{
+  "contract_version": "1.0",
+  "outcome": "extracted",
+  "abstention_reason": null,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "field": "meeting_title",
+      "value": "Garden Committee Meeting",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Garden Committee Meeting"
+        }
+      ]
+    },
+    {
+      "claim_id": "c2",
+      "field": "meeting_date",
+      "value": "February 3, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "February 3, 2027"
+        }
+      ]
+    },
+    {
+      "claim_id": "c3",
+      "field": "facilitator",
+      "value": "Ana Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Facilitated by Ana Ruiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c4",
+      "field": "attendees",
+      "value": "Ana Ruiz",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Attendees: Ana Ruiz"
+        }
+      ]
+    },
+    {
+      "claim_id": "c5",
+      "field": "attendees",
+      "value": "Ben Carter",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Ben Carter"
+        }
+      ]
+    },
+    {
+      "claim_id": "c6",
+      "field": "attendees",
+      "value": "Lee Park",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Lee Park"
+        }
+      ]
+    },
+    {
+      "claim_id": "c7",
+      "field": "decisions",
+      "value": "Plant tomatoes in the north bed",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "We agreed to plant tomatoes in the north bed"
+        }
+      ]
+    },
+    {
+      "claim_id": "c8",
+      "field": "action_items",
+      "value": "Buy the seeds",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "I will buy the seeds by February 10, 2027"
+        }
+      ],
+      "owner": "Ben Carter",
+      "due_date": "February 10, 2027",
+      "owner_unknown_reason": null,
+      "due_date_unknown_reason": null
+    },
+    {
+      "claim_id": "c9",
+      "field": "open_questions",
+      "value": "When will the compost arrive?",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "When will the compost arrive?"
+        }
+      ]
+    },
+    {
+      "claim_id": "c10",
+      "field": "next_meeting_date",
+      "value": "March 3, 2027",
+      "assertion_kind": "source_statement",
+      "evidence": [
+        {
+          "evidence_id": "ev-gold",
+          "block_id": "b1",
+          "quote": "Our next meeting will be on March 3, 2027"
+        }
+      ]
+    }
+  ],
+  "unknown_fields": [],
+  "conflicts": [],
+  "review_flags": []
+}

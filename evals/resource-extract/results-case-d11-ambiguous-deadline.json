@@ -1,0 +1,21 @@
+{
+  "partial": false,
+  "scores": [
+    {
+      "id": "d11-ambiguous-deadline",
+      "status": "ok",
+      "latencyMs": 242752,
+      "goldValues": 3,
+      "matchedValues": 3,
+      "spuriousClaims": 1,
+      "unknownExpected": 1,
+      "unknownCorrect": 0,
+      "flagsExpected": [
+        "ambiguous_temporal_context"
+      ],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": []
+    }
+  ]
+}

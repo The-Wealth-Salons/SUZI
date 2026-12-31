@@ -1,0 +1,19 @@
+{
+  "partial": false,
+  "scores": [
+    {
+      "id": "d09-no-resource",
+      "status": "abstained",
+      "latencyMs": 81311,
+      "goldValues": 0,
+      "matchedValues": 0,
+      "spuriousClaims": 0,
+      "unknownExpected": 0,
+      "unknownCorrect": 0,
+      "flagsExpected": [],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": []
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-order-0001",
+  "target": {
+    "mode": "new_submission",
+    "name_hint": "Solstice Ceramics Co."
+  },
+  "requested_fields": [
+    "seller_name",
+    "order_date",
+    "customer_name",
+    "customer_contact",
+    "items",
+    "subtotal",
+    "shipping_amount",
+    "total_amount",
+    "currency",
+    "payment_method",
+    "payment_status",
+    "fulfillment_method",
+    "delivery_address",
+    "notes"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "ev-0001",
+      "source_ref": "suzi-synthetic:source/solstice-order-sheet",
+      "source_kind": "provider_material",
+      "retrieved_at": "2026-12-21T12:00:00Z",
+      "language_hint": "en",
+      "content_sha256": "b5d92bbbddf895efa968980ed62d12f0081829628d6fe591e52d070e113a1bfc",
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Merch Order Sheet. Seller: Solstice Ceramics Co. Order date: March 3, 2027."
+        },
+        {
+          "block_id": "b2",
+          "text": "Customer: Marisol Vega. Contact: marisol.vega@example.com or (555) 014-2280."
+        },
+        {
+          "block_id": "b3",
+          "text": "Items ordered: 2 x Stoneware Mug (Glaze: Ocean) at $14.00 each, line total $28.00; 1 x Stoneware Platter (Glaze: Sand) at $32.00 each, line total $32.00."
+        },
+        {
+          "block_id": "b4",
+          "text": "Subtotal: $60.00. Shipping: $6.50. Total due: $66.50. All amounts in USD."
+        },
+        {
+          "block_id": "b5",
+          "text": "Payment method: Visa card ending 4417. Payment status: Paid in full. Fulfillment: Local pickup at the Solstice studio. Delivery address: None - pickup only. Notes: Gift wrap requested; include a handwritten card."
+        }
+      ],
+      "provenance": {
+        "record_ref": "suzi-synthetic:record/order-0001",
+        "origin_kind": "provider_publication",
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "verification_state": "unreviewed",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "preparation": []
+      }
+    }
+  ],
+  "governance": {
+    "provider_ref": "suzi-synthetic:org/solstice-ceramics-co",
+    "subject_refs": [
+      "suzi-synthetic:person/customer-marisol-vega"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/solstice-ceramics-co",
+      "suzi-synthetic:team/order-processors"
+    ],
+    "consent": {
+      "basis": "provider_consent",
+      "disclosed_use": "Extract the order sheet's stated fields for order fulfillment and record-keeping."
+    }
+  }
+}

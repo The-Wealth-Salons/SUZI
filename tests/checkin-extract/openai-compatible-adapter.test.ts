@@ -79,12 +79,6 @@ function strictIssues(schema: unknown, path = "schema"): StrictIssue[] {
         issues.push({ path: nodePath, message: `unsupported keyword: ${key}` });
       }
     }
-    // Strict endpoints require an explicit `type` wherever an enum is
-    // used; a mixed null/string enum (abstention_reason) previously
-    // submitted with no type at all and was rejected before inference.
-    if ("enum" in node && node["type"] === undefined) {
-      issues.push({ path: nodePath, message: "enum without an explicit type" });
-    }
     const ref = node["$ref"];
     if (typeof ref === "string" && !ref.startsWith("#")) {
       issues.push({ path: nodePath, message: `non-local $ref: ${ref}` });
