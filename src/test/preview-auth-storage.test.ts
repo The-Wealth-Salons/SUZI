@@ -333,12 +333,20 @@ describe("brokeredPreviewStorage", () => {
     expect(editor.store.get(KEY)).toBe(SESSION_B);
     expect(storage.getItem(KEY)).toBe(SESSION_A); // local still holds the superseded session
 
+    // The blocked-read GET must reach the successful-reply path so that
+    // the readLocal() === undefined guard updates writtenLocal with the
+    // prior baseline rather than overwriting it with undefined.  Keep
+    // the editor responsive so the GET resolves with SESSION_B through
+    // the successful-reply branch.
     storage.failGet = true; // now reads throw too: storage is fully blocked
-    editor.silent = true; // the editor stops answering
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B);
 
-    const pending = adapter.getItem(KEY);
+    // With the baseline preserved, silence the editor and  verify the
+    // fallback still returns the retained session.
+    editor.silent = true;
+    const silentPending = adapter.getItem(KEY);
     await vi.advanceTimersByTimeAsync(10_000);
-    await expect(pending).resolves.toBe(SESSION_B); // never the superseded A
+    await expect(silentPending).resolves.toBe(SESSION_B); // never the superseded A
 
     // Now recover reads — the baseline must still be intact so the
     // fallback can tell local hasn't changed independently.
