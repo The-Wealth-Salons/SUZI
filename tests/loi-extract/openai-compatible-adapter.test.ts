@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import {
   createOpenAICompatibleAdapter,
   createLoiExtractionService,
@@ -946,12 +947,14 @@ describe("model configuration", () => {
 describe("providerStrictSchema", () => {
   /**
    * The strict output schema sent to the model must preserve `abstention_reason`
-   * with an explicit nullable type so that abstained outcomes are valid against
-   * root `additionalProperties: false`. The contract schema uses `allOf`
-   * conditionals to make the property nullable (null when extracted, string when
-   * abstained), but strict structured-output endpoints reject `allOf`. The
-   * adapter strips `allOf` and must not delete the property — instead it must
-   * produce `type: ["string", "null"]` with the non-null enum values preserved.
+   * with an explicit nullable type so that both extracted outcomes
+   * (`abstention_reason: null`) and abstained outcomes (string reason) are
+   * valid against root `additionalProperties: false`. The contract schema uses
+   * `allOf` conditionals to make the property nullable (null when extracted,
+   * string when abstained), but strict structured-output endpoints reject
+   * `allOf`. The adapter strips `allOf` and must not delete the property or
+   * strip null from the enum — instead it must produce `type: ["string",
+   * "null"]` while keeping null in the enum values.
    */
   it("preserves abstention_reason in the provider schema with explicit nullable type", async () => {
     let requestBody: unknown = null;
@@ -991,19 +994,20 @@ describe("providerStrictSchema", () => {
     expect(result.status).toBe("ok");
     expect(requestBody).not.toBeNull();
     const req = requestBody as Record<string, unknown>;
-    const responseFormat = req?.response_format as Record<string, unknown> | undefined;
+    const responseFormat = req["response_format"] as Record<string, unknown> | undefined;
     expect(responseFormat).toBeDefined();
     // Structured output is nested: response_format.json_schema.schema
-    const js = responseFormat?.json_schema as Record<string, unknown> | undefined;
+    const js = responseFormat!["json_schema"] as Record<string, unknown> | undefined;
     expect(js).toBeDefined();
-    const s = js?.schema as Record<string, unknown> | undefined;
+    const s = js!["schema"] as Record<string, unknown> | undefined;
     expect(s).toBeDefined();
-    const props = s?.properties as Record<string, Record<string, unknown>> | undefined;
+    const props = s!["properties"] as Record<string, Record<string, unknown>> | undefined;
     expect(props).toBeDefined();
-    expect(props!["abstention_reason"]).toBeDefined();
     const ar = props!["abstention_reason"];
+    if (!ar) throw new Error("abstention_reason missing from provider schema properties");
     expect(ar["type"]).toEqual(["string", "null"]);
     expect(ar["enum"]).toEqual([
+      null,
       "insufficient_evidence",
       "multiple_documents",
       "target_not_identifiable",
@@ -1011,10 +1015,28 @@ describe("providerStrictSchema", () => {
       "outside_task_scope",
     ]);
     // The root required array must still include abstention_reason.
-    const required = s?.required as string[] | undefined;
+    const required = s!["required"] as string[] | undefined;
     expect(required).toBeDefined();
     expect(required).toContain("abstention_reason");
     // root additionalProperties must be false (strict mode requirement).
-    expect(s?.additionalProperties).toBe(false);
+    expect(s!["additionalProperties"]).toBe(false);
+
+    // Semantic validation: the provider schema must accept a contract-valid
+    // extracted result with abstention_reason: null and a contract-valid
+    // abstained result with a string reason.
+    const providerAjv = new Ajv2020({ strict: false });
+    const validateProvider = providerAjv.compile(structuredClone(s) as Record<string, unknown>);
+    const extractedSample = loiOutput();
+    const abstainedSample = {
+      ...loiOutput(),
+      outcome: "abstained",
+      abstention_reason: "outside_task_scope",
+      claims: [],
+      conflicts: [],
+      unknown_fields: [],
+      review_flags: [],
+    };
+    expect(validateProvider(extractedSample)).toBe(true);
+    expect(validateProvider(abstainedSample)).toBe(true);
   });
 });

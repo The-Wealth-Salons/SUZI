@@ -502,11 +502,14 @@ function addMissingPropertyTypes(node: Record<string, unknown>): void {
         if (Array.isArray(prop["enum"])) {
           const hasNull = (prop["enum"] as unknown[]).includes(null);
           if (hasNull) {
-            // Strip null from the enum and add an explicit nullable type so
-            // strict structured-output endpoints accept the property. Without
-            // this, abstracted outcomes (e.g. an abstention with a string
-            // reason) would be rejected by root additionalProperties: false
-            // because the property was missing from the provider schema.
+            // Preserve null in the enum and add an explicit nullable type so
+            // strict structured-output endpoints accept both extracted
+            // outcomes (abstention_reason: null) and abstained outcomes
+            // (abstention_reason: string). Stripping null from the enum would
+            // make the required property reject the normal extracted case
+            // because root additionalProperties is false. Removing the
+            // property entirely would let the endpoint omit it on the wire,
+            // defeating the contract's required field.
             const nonNull = (prop["enum"] as unknown[]).filter((v: unknown) => v !== null);
             // Derive the non-nullable type from the remaining enum values.
             const baseType = (() => {
@@ -517,17 +520,15 @@ function addMissingPropertyTypes(node: Record<string, unknown>): void {
               return undefined;
             })();
             if (baseType && nonNull.length > 0) {
-              prop["enum"] = nonNull;
               prop["type"] = [baseType, "null"];
             } else if (baseType && nonNull.length === 0) {
               // Enum is [null] — only null is valid; constrain to null type.
-              delete prop["enum"];
               prop["type"] = "null";
             }
-            // Keep the property in `required` — the contract schema always
-            // requires abstention_reason (null for extracted, string for
-            // abstained), and strict endpoints need required/properties to
-            // match.
+            // Keep the property in `required` and keep the original enum
+            // (including null) — the contract schema always requires
+            // abstention_reason, and strict endpoints need required/properties
+            // to match.
           }
         }
         if (!("type" in prop)) {

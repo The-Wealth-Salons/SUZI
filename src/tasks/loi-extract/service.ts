@@ -124,17 +124,17 @@ async function run(
   } catch {
     return fail("INVALID_JSON");
   }
-  // When the provider schema strips conditionally nullable fields (properties
-  // whose enum contains null, such as abstention_reason), the model omits
-  // them entirely. The full AJV schema expects them present (e.g. null when
-  // outcome is "extracted"), so inject the null default here.
+  // The provider strict schema now preserves abstention_reason with an
+  // explicit nullable type, but some endpoints may still omit the key on the
+  // wire. The full AJV schema expects it present (e.g. null when outcome is
+  // "extracted"), so inject the null default as a defensive fallback.
   if (
     parsed &&
     typeof parsed === "object" &&
-    (parsed as Record<string, unknown>).outcome === "extracted" &&
+    (parsed as Record<string, unknown>)["outcome"] === "extracted" &&
     !("abstention_reason" in (parsed as Record<string, unknown>))
   ) {
-    (parsed as Record<string, unknown>).abstention_reason = null;
+    (parsed as Record<string, unknown>)["abstention_reason"] = null;
   }
   if (!validateOutput(parsed)) return fail("OUTPUT_SCHEMA_INVALID");
   const output = parsed;
