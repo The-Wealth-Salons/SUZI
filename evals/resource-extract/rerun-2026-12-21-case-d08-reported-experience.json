@@ -1,0 +1,32 @@
+{
+  "summary": {
+    "model": "qwen2.5:7b",
+    "baseUrl": "http://127.0.0.1:11435/v1",
+    "cases": 1,
+    "contractValid": "1/1",
+    "contractValidRate": 1,
+    "abstention": "0/0",
+    "fieldRecall": 0.75,
+    "fieldValues": "3/4",
+    "spuriousClaims": 1,
+    "unknownAccuracy": 1,
+    "meanLatencyMs": 217597,
+    "failures": {}
+  },
+  "scores": [
+    {
+      "id": "d08-reported-experience",
+      "status": "ok",
+      "latencyMs": 217597,
+      "goldValues": 4,
+      "matchedValues": 3,
+      "spuriousClaims": 1,
+      "unknownExpected": 0,
+      "unknownCorrect": 0,
+      "flagsExpected": [],
+      "flagsHit": [],
+      "conflictExpected": [],
+      "conflictHit": []
+    }
+  ]
+}

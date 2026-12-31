@@ -1,0 +1,37 @@
+{
+  "caseId": "d05-legal-clinic-sparse",
+  "score": {
+    "id": "d05-legal-clinic-sparse",
+    "status": "failed",
+    "latencyMs": 371919,
+    "goldValues": 4,
+    "matchedValues": 0,
+    "spuriousClaims": 0,
+    "unknownExpected": 3,
+    "unknownCorrect": 0,
+    "flagsExpected": [],
+    "flagsHit": [],
+    "conflictExpected": [],
+    "conflictHit": [],
+    "failureCode": "FIELD_COVERAGE_INVALID"
+  },
+  "summary": {
+    "model": "qwen2.5:7b",
+    "baseUrl": "http://127.0.0.1:11435/v1",
+    "cases": 1,
+    "contractValid": "0/1",
+    "contractValidRate": 0,
+    "abstention": "0/0",
+    "fieldRecall": 0,
+    "fieldValues": "0/4",
+    "spuriousClaims": 0,
+    "unknownAccuracy": 0,
+    "meanLatencyMs": 371919,
+    "failures": {
+      "FIELD_COVERAGE_INVALID": 1
+    }
+  },
+  "rawModelOutput": "{\n  \"contract_version\": \"1.0\",\n  \"outcome\": \"extracted\",\n  \"abstention_reason\": null,\n  \"claims\": [\n    {\n      \"claim_id\": \"c1\",\n      \"field\": \"name\",\n      \"value\": \"Free Legal Clinic\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c2\",\n      \"field\": \"cost\",\n      \"value\": \"Free\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c3\",\n      \"field\": \"hours\",\n      \"value\": \"10 AM to 1 PM\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c4\",\n      \"field\": \"contact\",\n      \"value\": \"555-019-3345\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c5\",\n      \"field\": \"eligibility_description\",\n      \"value\": \"Talk to a volunteer attorney about housing, benefits, or family matters.\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c6\",\n      \"field\": \"languages\",\n      \"value\": \"not_stated\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    }\n  ],\n  \"unknown_fields\": [\n    {\n      \"field\": \"hours\",\n      \"reason\": \"ambiguous\"\n    },\n    {\n      \"field\": \"contact\",\n      \"reason\": \"ambiguous\"\n    },\n    {\n      \"field\": \"eligibility_description\",\n      \"reason\": \"ambiguous\"\n    },\n    {\n      \"field\": \"application_deadline\",\n      \"reason\": \"not_stated\"\n    }\n  ],\n  \"conflicts\": [],\n  \"review_flags\": [\n    {\n      \"code\": \"possible_confidential_location\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Free Legal Clinic - every first Saturday of the month, 10 AM to 1 PM, at the Public Library, 300 Oak Street. Talk to a volunteer attorney about housing, benefits, or family matters. Call 555-019-3345.\"\n        }\n      ]\n    }\n  ]\n}",
+  "model": "qwen2.5:7b",
+  "scorerHead": "721ed05a33f7c2a9f69b1514773c32163e44bd5e"
+}

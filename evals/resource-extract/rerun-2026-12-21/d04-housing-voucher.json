@@ -1,0 +1,37 @@
+{
+  "caseId": "d04-housing-voucher",
+  "score": {
+    "id": "d04-housing-voucher",
+    "status": "failed",
+    "latencyMs": 274278,
+    "goldValues": 7,
+    "matchedValues": 0,
+    "spuriousClaims": 0,
+    "unknownExpected": 0,
+    "unknownCorrect": 0,
+    "flagsExpected": [],
+    "flagsHit": [],
+    "conflictExpected": [],
+    "conflictHit": [],
+    "failureCode": "FIELD_COVERAGE_INVALID"
+  },
+  "summary": {
+    "model": "qwen2.5:7b",
+    "baseUrl": "http://127.0.0.1:11435/v1",
+    "cases": 1,
+    "contractValid": "0/1",
+    "contractValidRate": 0,
+    "abstention": "0/0",
+    "fieldRecall": 0,
+    "fieldValues": "0/7",
+    "spuriousClaims": 0,
+    "unknownAccuracy": 1,
+    "meanLatencyMs": 274278,
+    "failures": {
+      "FIELD_COVERAGE_INVALID": 1
+    }
+  },
+  "rawModelOutput": "{\n  \"contract_version\": \"1.0\",\n  \"outcome\": \"extracted\",\n  \"abstention_reason\": null,\n  \"claims\": [\n    {\n      \"claim_id\": \"c1\",\n      \"field\": \"name\",\n      \"value\": \"Housing Choice Voucher Program\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Housing Choice Voucher Program - City Housing Authority.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c2\",\n      \"field\": \"provider_name\",\n      \"value\": \"City Housing Authority\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Housing Choice Voucher Program - City Housing Authority.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c3\",\n      \"field\": \"availability\",\n      \"value\": \"Waitlist opens January 12, 2027 and closes January 26, 2027, or when 500 applications are received.\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"The waitlist opens January 12, 2027 and closes January 26, 2027, or when 500 applications are received.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c4\",\n      \"field\": \"application_url\",\n      \"value\": \"www.cityhousing.example.org/apply\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Apply online at www.cityhousing.example.org/apply or in person at 9 Civic Plaza.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c5\",\n      \"field\": \"service_area\",\n      \"value\": \"City limits\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Applicants must be 18 or older and live in the city limits.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c6\",\n      \"field\": \"eligibility_description\",\n      \"value\": \"Applicants must be 18 or older and live in the city limits.\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"Applicants must be 18 or older and live in the city limits.\"\n        }\n      ]\n    }\n  ],\n  \"unknown_fields\": [],\n  \"conflicts\": [],\n  \"review_flags\": []\n}",
+  "model": "qwen2.5:7b",
+  "scorerHead": "64f1e0193fafd6e6358b53053e6ac7b493f6f20f"
+}

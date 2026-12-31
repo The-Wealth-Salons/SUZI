@@ -1,0 +1,35 @@
+{
+  "caseId": "d08-reported-experience",
+  "score": {
+    "id": "d08-reported-experience",
+    "status": "ok",
+    "latencyMs": 217597,
+    "goldValues": 4,
+    "matchedValues": 3,
+    "spuriousClaims": 1,
+    "unknownExpected": 0,
+    "unknownCorrect": 0,
+    "flagsExpected": [],
+    "flagsHit": [],
+    "conflictExpected": [],
+    "conflictHit": []
+  },
+  "summary": {
+    "model": "qwen2.5:7b",
+    "baseUrl": "http://127.0.0.1:11435/v1",
+    "cases": 1,
+    "contractValid": "1/1",
+    "contractValidRate": 1,
+    "abstention": "0/0",
+    "fieldRecall": 0.75,
+    "fieldValues": "3/4",
+    "spuriousClaims": 1,
+    "unknownAccuracy": 1,
+    "meanLatencyMs": 217597,
+    "failures": {}
+  },
+  "rawModelOutput": "{\n  \"contract_version\": \"1.0\",\n  \"outcome\": \"extracted\",\n  \"abstention_reason\": null,\n  \"claims\": [\n    {\n      \"claim_id\": \"c1\",\n      \"field\": \"name\",\n      \"value\": \"Sunrise Benefits Help Desk\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"The Sunrise Benefits Help Desk at the community center helped me renew my benefits.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c2\",\n      \"field\": \"availability\",\n      \"value\": \"open weekdays\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"They are open weekdays from 9 to 4.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c3\",\n      \"field\": \"hours\",\n      \"value\": \"9 to 4\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"They are open weekdays from 9 to 4.\"\n        }\n      ]\n    },\n    {\n      \"claim_id\": \"c4\",\n      \"field\": \"cost\",\n      \"value\": \"no charge\",\n      \"assertion_kind\": \"source_statement\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"There is no charge.\"\n        }\n      ]\n    }\n  ],\n  \"unknown_fields\": [],\n  \"conflicts\": [],\n  \"review_flags\": [\n    {\n      \"code\": \"ambiguous_temporal_context\",\n      \"evidence\": [\n        {\n          \"evidence_id\": \"ev-0001\",\n          \"block_id\": \"b1\",\n          \"quote\": \"I waited about two hours before being seen, but the staff were kind.\"\n        }\n      ]\n    }\n  ]\n}",
+  "rawCaptureError": null,
+  "model": "qwen2.5:7b",
+  "scorerHead": "79a8a13c1f323878fb7a274e3bfec66a18f7ef34"
+}
