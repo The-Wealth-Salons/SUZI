@@ -1474,11 +1474,11 @@ function normalizeForContainmentFallback(text: string): string {
 function supportTextForRef(
   ref: EvidenceReference,
   blocks: BlockIndex,
-): string {
+): { text: string; quoteLocalStart: number; quoteLocalEnd: number } {
   const block = blocks.get(ref.evidence_id)?.get(ref.block_id);
-  if (block === undefined) return ref.quote;
+  if (block === undefined) return { text: ref.quote, quoteLocalStart: 0, quoteLocalEnd: ref.quote.length };
   const at = block.indexOf(ref.quote);
-  if (at < 0) return ref.quote;
+  if (at < 0) return { text: ref.quote, quoteLocalStart: 0, quoteLocalEnd: ref.quote.length };
   const quoteEnd = at + ref.quote.length;
   const isBoundary = (i: number): boolean => {
     const ch = block[i]!;
@@ -1515,7 +1515,10 @@ function supportTextForRef(
       break;
     }
   }
-  return block.slice(start, stop);
+  const text = block.slice(start, stop);
+  const quoteLocalStart = at - start;
+  const quoteLocalEnd = quoteEnd - start;
+  return { text, quoteLocalStart, quoteLocalEnd };
 }
 
 // Dual evaluation (reviews 6453452180, 6453513581, 6453576092):
@@ -1532,16 +1535,42 @@ function claimValueSupportedByEvidence(
   field: string,
 ): boolean {
   if (!evaluateValueSupport(value, evidence, blocks, field)) return false;
-  const supportEvidence = evidence.map((ref) => ({
-    ...ref,
-    quote: supportTextForRef(ref, blocks),
-  }));
+  // Expand each quote to its enclosing statement and carry the
+  // original quote's character span into the governing-context
+  // evaluation so that an occurrence outside the cited text is
+  // never certified (review PRR_kwDOVcqe488AAAABh2YvgA): a
+  // shortened quote that omits the wrong-field label must not be
+  // validated by a later, correctly governed occurrence of the
+  // same words elsewhere in the same statement.
+  const supportEvidence: (EvidenceReference & { _quoteTokenSpan?: { start: number; end: number } })[] = [];
+  for (const ref of evidence) {
+    const expanded = supportTextForRef(ref, blocks);
+    const evRef: EvidenceReference & { _quoteTokenSpan?: { start: number; end: number } } = { ...ref, quote: expanded.text };
+    if (!(expanded.quoteLocalStart === 0 && expanded.quoteLocalEnd === expanded.text.length)) {
+      const prefix = normalizeForValueSupport(expanded.text.slice(0, expanded.quoteLocalStart));
+      const quoteToks = normalizeForValueSupport(expanded.text.slice(expanded.quoteLocalStart, expanded.quoteLocalEnd));
+      evRef._quoteTokenSpan = { start: prefix.length, end: prefix.length + quoteToks.length };
+    }
+    supportEvidence.push(evRef);
+  }
   return evaluateValueSupport(value, supportEvidence, blocks, field);
+}
+
+// Returns true when tokenSpan is undefined (no constraint) or when
+// the token range [matchStart, matchStart + matchLength) is fully
+// inside the span [tokenSpan.start, tokenSpan.end).
+function tokenRangeInsideSpan(
+  matchStart: number,
+  matchLength: number,
+  tokenSpan: { start: number; end: number } | undefined,
+): boolean {
+  if (tokenSpan === undefined) return true;
+  return matchStart >= tokenSpan.start && matchStart + matchLength <= tokenSpan.end;
 }
 
 function evaluateValueSupport(
   value: string,
-  evidence: EvidenceReference[],
+  evidence: (EvidenceReference & { _quoteTokenSpan?: { start: number; end: number } })[],
   blocks: BlockIndex,
   field: string,
 ): boolean {
@@ -1628,7 +1657,58 @@ function evaluateValueSupport(
     };
     return evidence.some((ref) => {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) return false;
-      return occursBounded(ref.quote);
+      const span = ref._quoteTokenSpan;
+      if (!span) return occursBounded(ref.quote);
+      // With a quote-span constraint (review
+      // PRR_kwDOVcqe488AAAABh2YvgA), the matched contact
+      // occurrence must fall inside the original quote's token
+      // range.  We search manually instead of calling occursBounded
+      // so we can stop at the span-valid occurrence.
+      const haystack = ref.quote.toLowerCase();
+      let pos = 0;
+      for (;;) {
+        const at = haystack.indexOf(needle, pos);
+        if (at < 0) return false;
+        const tokIdx = normalizeForValueSupport(haystack.slice(0, at)).length;
+        const tokLen = normalizeForValueSupport(needle).length;
+        if (tokIdx >= span.start && tokIdx + tokLen <= span.end) {
+          // Character match found — now run the full occursBounded
+          // checks (boundary, party label, negation) starting from
+          // this position.  We reproduce the critical checks inline
+          // so we can restrict to the span.
+          const before = at > 0 ? haystack[at - 1]! : "";
+          const after = at + needle.length < haystack.length ? haystack[at + needle.length]! : "";
+          const afterPeriod =
+            after === "." &&
+            (at + needle.length + 1 >= haystack.length ||
+              !/[a-z0-9]/.test(haystack[at + needle.length + 1]!));
+          if (!/[a-z0-9._%+-]/.test(before) &&
+              (afterPeriod || !/[a-z0-9.-]/.test(after))) {
+            const tokenIndex = normalizeForValueSupport(haystack.slice(0, at)).length;
+            let segStart = 0;
+            let ok = false;
+            for (const seg of abbreviationMergedSegmentsWithLabels(ref.quote)) {
+              if (tokenIndex < segStart + seg.tokens.length) {
+                const local = tokenIndex - segStart;
+                let governing: string | undefined;
+                for (const li of seg.labelIndices) {
+                  if (li < local) governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                }
+                const partyOk =
+                  contactPartyField === undefined ||
+                  governing === undefined ||
+                  governing === contactPartyField;
+                const negated = local > 0 && isNegatedAt(seg.tokens, local);
+                ok = partyOk && !negated;
+                break;
+              }
+              segStart += seg.tokens.length;
+            }
+            if (ok) return true;
+          }
+        }
+        pos = at + 1;
+      }
     });
   }
 
@@ -1727,6 +1807,11 @@ function evaluateValueSupport(
           // hard delimiter, so "Co Customer" across "Seller: Co;
           // Customer: Mug" stays a splice, not a name.
           const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
+          // Running token offset for quote-span validation
+          // (review PRR_kwDOVcqe488AAAABh2YvgA): an occurrence
+          // must fall inside the original quote's token range
+          // within the expanded statement.
+          let segOffset = 0;
           for (let si = 0; si < segments.length; si++) {
             const { tokens: segment, labelIndices, conceptLabelIndices } = segments[si]!;
             // Address continuation lines (review 6457921384): a
@@ -1829,10 +1914,36 @@ function evaluateValueSupport(
                   monetaryLabelAfterNumeric(effectiveSegment, start);
                 if (labelField !== undefined && labelField !== field) continue;
               }
+              // Quote-span validation (review
+              // PRR_kwDOVcqe488AAAABh2YvgA): only occurrences
+              // whose tokens fall inside the original selected
+              // quote's token range are valid governing-context
+              // support.  An occurrence in another part of the
+              // expanded statement certifies the WRONG cited text.
+              if (ref._quoteTokenSpan) {
+                if (!tokenRangeInsideSpan(segOffset + start, valueWords.length, ref._quoteTokenSpan)) continue;
+              }
               occurrenceOk = true;
               break;
             }
-            if (!occurrenceOk) continue;
+            if (!occurrenceOk) {
+              segOffset += effectiveSegment.length;
+              // Skip over merged address-continuation segments so the
+              // outer loop advances correctly.
+              if (ADDRESS_LIKE_FIELDS.has(field)) {
+                let j = si + 1;
+                while (j < segments.length) {
+                  const next = segments[j]!;
+                  if (next.boundaryBefore !== "newline") break;
+                  if (next.labelIndices.size > 0 || segmentStartsWithFieldLabel(next.tokens)) break;
+                  if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
+                  segOffset += next.tokens.length;
+                  j++;
+                }
+                if (j > si + 1) si = j - 1; // outer for will increment past merged
+              }
+              continue;
+            }
             segmentMatchOk = true;
             break;
           }
@@ -1888,10 +1999,18 @@ function evaluateValueSupport(
       // the co-occurrence check below still applies to them.
       for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+        let segOffsetFallback = 0;
         for (const seg of abbreviationMergedSegments(ref.quote)) {
           const at = findContiguousSubsequence(seg, valueTokens);
-          if (at < 0) continue;
-          if (at > 0 && isNegatedAt(seg, at)) continue;
+          if (at < 0) { segOffsetFallback += seg.length; continue; }
+          if (at > 0 && isNegatedAt(seg, at)) { segOffsetFallback += seg.length; continue; }
+          // Quote-span validation (review
+          // PRR_kwDOVcqe488AAAABh2YvgA).
+          if (ref._quoteTokenSpan &&
+              !tokenRangeInsideSpan(segOffsetFallback + at, valueTokens.length, ref._quoteTokenSpan)) {
+            segOffsetFallback += seg.length;
+            continue;
+          }
           segmentOk = true;
           break;
         }
@@ -1908,6 +2027,7 @@ function evaluateValueSupport(
         // delimiter, so the cross-statement protection is unchanged.
         // The segment text for short-token containment is the merged
         // segment's tokens rejoined.
+        let segOffsetFallback2 = 0;
         for (const segment of abbreviationMergedSegments(ref.quote)) {
           const segmentText = segment.join(" ");
           let allInSegment = true;
@@ -1917,6 +2037,11 @@ function evaluateValueSupport(
               for (let i = 0; i < segment.length; i++) {
                 if (segment[i] !== word) continue;
                 if (i > 0 && isNegatedAt(segment, i)) continue;
+                // Quote-span validation (review
+                // PRR_kwDOVcqe488AAAABh2YvgA): each word must
+                // fall inside the original quote's token range.
+                if (ref._quoteTokenSpan &&
+                    !tokenRangeInsideSpan(segOffsetFallback2 + i, 1, ref._quoteTokenSpan)) continue;
                 wordOk = true;
                 break;
               }
@@ -1928,6 +2053,7 @@ function evaluateValueSupport(
             }
           }
           if (allInSegment) { segmentOk = true; break; }
+          segOffsetFallback2 += segment.length;
         }
         if (segmentOk) break;
       }
@@ -1999,6 +2125,9 @@ function evaluateValueSupport(
       for (const ref of supportEvidence) {
         if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
         const segments = abbreviationMergedSegmentsWithLabels(ref.quote);
+        // Running token offset for quote-span validation
+        // (review PRR_kwDOVcqe488AAAABh2YvgA).
+        let segOffsetNumeric = 0;
         for (let si = 0; si < segments.length; si++) {
           const { tokens: seg, labelIndices, conceptLabelIndices, boundaryBefore: _bnd } = segments[si]!;
           // Address continuation lines for numeric-bearing values
@@ -2062,8 +2191,50 @@ function evaluateValueSupport(
             conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels, effLabels) &&
             monetaryRunOk(effSeg, verbatimAt)
           ) {
-            jointOk = true;
-            break;
+            // Quote-span validation (review
+            // PRR_kwDOVcqe488AAAABh2YvgA): verify the match
+            // falls inside the original selected quote's token
+            // range in the expanded statement.
+            if (ref._quoteTokenSpan) {
+              if (!tokenRangeInsideSpan(segOffsetNumeric + verbatimAt, valueTokens.length, ref._quoteTokenSpan)) {
+                // Continue scanning this segment for another
+                // occurrence that does land inside the span.
+                for (let retryAt = verbatimAt + 1; retryAt + valueTokens.length <= effSeg.length; retryAt++) {
+                  if (effSeg[retryAt] !== valueTokens[0]) continue;
+                  let run = true;
+                  for (let k = 1; k < valueTokens.length; k++) {
+                    if (effSeg[retryAt + k] !== valueTokens[k]) { run = false; break; }
+                  }
+                  if (!run) continue;
+                  if (retryAt > 0 && isNegatedAt(effSeg, retryAt)) continue;
+                  if (!tokenRangeInsideSpan(segOffsetNumeric + retryAt, valueTokens.length, ref._quoteTokenSpan)) continue;
+                  if (!partyOccurrenceOk(field, effSeg, effLabels, retryAt, valueTokens.length)) continue;
+                  if (!conceptOk(field, effSeg, retryAt, valueTokens.length, effConceptLabels, effLabels)) continue;
+                  if (!monetaryRunOk(effSeg, retryAt)) continue;
+                  jointOk = true;
+                  break;
+                }
+              } else {
+                jointOk = true;
+              }
+            } else {
+              jointOk = true;
+            }
+            if (jointOk) break;
+          }
+          // Advance segment offset.
+          segOffsetNumeric += effSeg.length;
+          if (ADDRESS_LIKE_FIELDS.has(field)) {
+            let j = si + 1;
+            while (j < segments.length) {
+              const next = segments[j]!;
+              if (next.boundaryBefore !== "newline") break;
+              if (next.labelIndices.size > 0 || segmentStartsWithFieldLabel(next.tokens)) break;
+              if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
+              segOffsetNumeric += next.tokens.length;
+              j++;
+            }
+            if (j > si + 1) si = j - 1;
           }
         }
         if (jointOk) break;
@@ -2075,6 +2246,7 @@ function evaluateValueSupport(
       // item line containing "St." is one item line; merged segments
       // rejoin only abbreviation periods, never hard delimiters, so
       // cross-item splices stay rejected.
+      let segOffsetJoint = 0;
       for (const { tokens: segment, labelIndices, conceptLabelIndices } of abbreviationMergedSegmentsWithLabels(ref.quote)) {
         // The value's COMPLETE token sequence — words and numerics
         // interleaved exactly as written — must occur as one contiguous,
@@ -2102,10 +2274,16 @@ function evaluateValueSupport(
           if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
           if (!conceptOk(field, segment, start, valueTokens.length, conceptLabelIndices, labelIndices)) continue;
           if (!monetaryRunOk(segment, start)) continue;
+          // Quote-span validation (review
+          // PRR_kwDOVcqe488AAAABh2YvgA).
+          if (ref._quoteTokenSpan) {
+            if (!tokenRangeInsideSpan(segOffsetJoint + start, valueTokens.length, ref._quoteTokenSpan)) continue;
+          }
           jointOk = true;
           break;
         }
         if (jointOk) break;
+        segOffsetJoint += segment.length;
       }
       if (jointOk) break;
     }
@@ -2124,6 +2302,7 @@ function evaluateValueSupport(
     let runOk = false;
     for (const ref of supportEvidence) {
       if (blocks.get(ref.evidence_id)?.get(ref.block_id) === undefined) continue;
+      let segOffsetItems = 0;
       for (const segment of abbreviationMergedSegments(ref.quote)) {
         for (let start = 0; start + valueTokens.length <= segment.length; start++) {
           if (segment[start] !== valueTokens[0]) continue;
@@ -2136,10 +2315,16 @@ function evaluateValueSupport(
           }
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
+          // Quote-span validation (review
+          // PRR_kwDOVcqe488AAAABh2YvgA).
+          if (ref._quoteTokenSpan) {
+            if (!tokenRangeInsideSpan(segOffsetItems + start, valueTokens.length, ref._quoteTokenSpan)) continue;
+          }
           runOk = true;
           break;
         }
         if (runOk) break;
+        segOffsetItems += segment.length;
       }
       if (runOk) break;
     }
@@ -2216,11 +2401,12 @@ function evaluateValueSupport(
         let qi = startQi;
         let matchedCount = 0;
         let firstQi = -1;
+        let firstFullIdx = -1;
         let lastMatchedFullIndex = -1;
         for (const n of valueNumerics) {
           while (qi < qn.tokens.length && qn.tokens[qi] !== n) qi++;
           if (qi >= qn.tokens.length) break;
-          if (firstQi < 0) firstQi = qi;
+          if (firstQi < 0) { firstQi = qi; firstFullIdx = qn.fullIndices[qi]!; }
           lastMatchedFullIndex = qn.fullIndices[qi]!;
           qi++;
           matchedCount++;
@@ -2350,7 +2536,6 @@ function evaluateValueSupport(
             // occurrence immediately preceded by a "-" token.
             {
               const firstValueNumeric = valueNumerics[0]!;
-              const firstFullIdx = qn.fullIndices[firstQi]!;
               // A sign RETAINED in the value's own tokens ("-"
               // as its own token before the first numeric, or
               // attached) is a faithful signed transcription
@@ -2367,6 +2552,17 @@ function evaluateValueSupport(
                 startQi = firstQi; // for-loop increment moves past it
                 continue;
               }
+            }
+          }
+          // Quote-span validation (review
+          // PRR_kwDOVcqe488AAAABh2YvgA): the matched numeric
+          // subsequence must fall inside the original selected
+          // quote's token range within the expanded statement.
+          {
+            const spanRef = supportEvidence[qnIdx];
+            if (spanRef?._quoteTokenSpan && !tokenRangeInsideSpan(firstFullIdx, 1, spanRef._quoteTokenSpan)) {
+              startQi = firstQi; // for-loop increment moves past it
+              continue;
             }
           }
           subseqOk = true;

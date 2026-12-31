@@ -3059,6 +3059,83 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Context expansion must not validate a different occurrence
+  // than the cited quote (review PRR_kwDOVcqe488AAAABh2YvgA).
+  // A shortened quote that omits the wrong-field label must not
+  // be certified by a later, correctly governed occurrence of
+  // the same value in the same expanded statement.
+
+  // Example 1: "Seller address: Main Street, Delivery address: Main Street."
+  // The quote "Main Street," (with trailing comma) is unique and
+  // belongs to the Seller address occurrence.
+  it("rejects a delivery_address claim whose unique quote cites a seller-address occurrence", async () => {
+    const text = "Seller address: Main Street, Delivery address: Main Street.";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // The shortened quote cites the seller-address occurrence
+    // (the first "Main Street," with trailing comma — unique).
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street", { evidence: [ref("Main Street,")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: a quote that cites the correct (delivery)
+  // occurrence must still be accepted.
+  it("accepts the delivery-address occurrence when the quote cites the delivery label", async () => {
+    const text = "Seller address: Main Street, Delivery address: Main Street.";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // Quote cites the delivery-address occurrence directly.
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Main Street", { evidence: [ref("Delivery address: Main Street.")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // Example 2: "Subtotal: $60.00, Total: $60.00."
+  // The quote "$60.00," (with trailing comma) is unique and
+  // belongs to the Subtotal occurrence.
+  it("rejects a total_amount claim whose unique quote cites a subtotal occurrence", async () => {
+    const text = "Subtotal: $60.00, Total: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // The shortened quote cites the subtotal occurrence.
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("$60.00,")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: a quote that cites the correct (total)
+  // occurrence must still be accepted.
+  it("accepts the total-amount occurrence when the quote cites the total label", async () => {
+    const text = "Subtotal: $60.00, Total: $60.00.";
+    const input = orderInput({
+      requested_fields: ["total_amount"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // Quote cites the total occurrence directly.
+    const output = orderOutput({
+      claims: [claim("c1", "total_amount", "$60.00", { evidence: [ref("Total: $60.00.")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
