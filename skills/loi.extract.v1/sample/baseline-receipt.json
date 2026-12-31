@@ -1,0 +1,281 @@
+{
+  "skill": "loi.extract.v1",
+  "model": "gpt-4.1-mini",
+  "baseUrl": "https://bpagelsminor-6836-resource.services.ai.azure.com/openai/v1",
+  "route": "Azure OpenAI / gpt-4.1-mini",
+  "timestamp": "2026-12-31T03:03:27.565Z",
+  "revision": null,
+  "program": "bun run skills/loi.extract.v1/run.ts --adapter live",
+  "runtimeMs": 6224,
+  "mock": false,
+  "status": "ok",
+  "failureCode": null,
+  "exitCode": 0,
+  "testSuite": {
+    "command": "bun test tests/loi-extract/",
+    "testFilesPassed": 5,
+    "testFilesFailed": 0,
+    "testsPassed": 170,
+    "testsFailed": 0,
+    "failingTests": []
+  },
+  "typecheck": {
+    "command": "bun run typecheck",
+    "passed": false,
+    "notes": "2 TS errors in unrelated test files (checkin-extract), none in loi-extract",
+    "errors": [
+      "tests/checkin-extract/openai-compatible-adapter-schema-regression.test.ts(29,22): error TS2571",
+      "tests/checkin-extract/openai-compatible-adapter-schema-regression.test.ts(129,5): error TS2578"
+    ]
+  },
+  "liveQualification": {
+    "model": "gpt-4.1-mini",
+    "baseUrl": "https://bpagelsminor-6836-resource.services.ai.azure.com/openai/v1",
+    "route": "Azure OpenAI / bpm-goose-writer swarm sandbox",
+    "timestamp": "2026-12-31T03:03:27.565Z",
+    "latencyMs": 6224,
+    "status": "ok",
+    "failureCode": null,
+    "transports": "SSE streaming (chat/completions with stream:true)",
+    "schemaTransport": "providerStrictSchema (allOf stripped, null-enum properties removed, required synced)",
+    "postProcess": "abstention_reason defaulted to null when absent and outcome=extracted"
+  },
+  "result": {
+    "status": "ok",
+    "data": {
+      "contract_version": "1.0",
+      "task": "loi.extract.v1",
+      "request_id": "example-req-loi-0001",
+      "outcome": "extracted",
+      "abstention_reason": null,
+      "claims": [
+        {
+          "claim_id": "c1",
+          "field": "applicant_organization",
+          "value": "Harborlight Youth Alliance",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b1",
+              "quote": "Harborlight Youth Alliance submits this letter of intent for the Weekend Makers Studio project.",
+              "span": {
+                "start": 0,
+                "end": 95,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c2",
+          "field": "project_title",
+          "value": "Weekend Makers Studio",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b1",
+              "quote": "Harborlight Youth Alliance submits this letter of intent for the Weekend Makers Studio project.",
+              "span": {
+                "start": 0,
+                "end": 95,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c3",
+          "field": "amount_requested",
+          "value": "$48,500",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b1",
+              "quote": "We request $48,500 to run the project from March 2027 through February 2028.",
+              "span": {
+                "start": 96,
+                "end": 172,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c4",
+          "field": "project_period",
+          "value": "March 2027 through February 2028",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b1",
+              "quote": "We request $48,500 to run the project from March 2027 through February 2028.",
+              "span": {
+                "start": 96,
+                "end": 172,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c5",
+          "field": "need_statement",
+          "value": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home, and the nearest public makerspace is two bus rides away.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b2",
+              "quote": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home, and the nearest public makerspace is two bus rides away.",
+              "span": {
+                "start": 0,
+                "end": 194,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c6",
+          "field": "project_description",
+          "value": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8, led by trained volunteer mentors at the Portside Community Center.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b3",
+              "quote": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8, led by trained volunteer mentors at the Portside Community Center.",
+              "span": {
+                "start": 0,
+                "end": 194,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c7",
+          "field": "expected_outcomes",
+          "value": "By the end of the project period, at least 240 students will complete a portfolio of three maker projects, and 90 percent of participants will report increased confidence in science classes.",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b4",
+              "quote": "By the end of the project period, at least 240 students will complete a portfolio of three maker projects, and 90 percent of participants will report increased confidence in science classes.",
+              "span": {
+                "start": 92,
+                "end": 282,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c8",
+          "field": "population_served",
+          "value": "middle-school students living in the Bayview and Portside neighborhoods",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b4",
+              "quote": "The program serves middle-school students living in the Bayview and Portside neighborhoods.",
+              "span": {
+                "start": 0,
+                "end": 91,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c9",
+          "field": "geographic_focus",
+          "value": "Bayview and Portside neighborhoods",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b4",
+              "quote": "The program serves middle-school students living in the Bayview and Portside neighborhoods.",
+              "span": {
+                "start": 0,
+                "end": 91,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        },
+        {
+          "claim_id": "c10",
+          "field": "contact",
+          "value": "Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470",
+          "assertion_kind": "source_statement",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b5",
+              "quote": "Questions may be directed to Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470.",
+              "span": {
+                "start": 0,
+                "end": 118,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        }
+      ],
+      "unknown_fields": [],
+      "conflicts": [],
+      "review_flags": [
+        {
+          "code": "possible_personal_data",
+          "evidence": [
+            {
+              "evidence_id": "ev-0001",
+              "block_id": "b5",
+              "quote": "Questions may be directed to Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470.",
+              "span": {
+                "start": 0,
+                "end": 118,
+                "unit": "utf16_code_unit"
+              }
+            }
+          ]
+        }
+      ],
+      "receipt": {
+        "prompt_package": "loi.extract.v1@1.0.0",
+        "prompt_digest": "f5f0d9ba3b2ce7862835ff1d53dcc8d2f90f902b755cf3bdf380725e0a5b7c24",
+        "input_schema_digest": "44f303d0836f137d1f98664ae26f85b383d59c1913ca61f28d035d210a7710d5",
+        "output_schema_digest": "93bff291ed9a8b9c9c3b16479cc0f6a245a07d611df912c067338cf0a3d39eba",
+        "input_digest": "9e5413594c3b633678d8b898ce9d1194a158d03a6a0c60abc269c82592cab607",
+        "adapter": {
+          "adapter_id": "openai-compatible-chat@1",
+          "model_ref": "gpt-4.1-mini",
+          "mock": false
+        },
+        "finish_reason": "stop",
+        "attempts": 1,
+        "usage": {
+          "input_tokens": 1450,
+          "output_tokens": 956
+        },
+        "validation": {
+          "input_schema": "passed",
+          "output_schema": "passed",
+          "evidence_references": "passed",
+          "evidence_quotes": "passed",
+          "evidence_value": "passed",
+          "field_coverage": "passed",
+          "claim_integrity": "passed"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "contract_version": "1.0",
+  "request_id": "example-req-loi-0001",
+  "target": {
+    "mode": "new_submission",
+    "name_hint": "Weekend Makers Studio"
+  },
+  "requested_fields": [
+    "applicant_organization",
+    "project_title",
+    "amount_requested",
+    "project_period",
+    "need_statement",
+    "project_description",
+    "expected_outcomes",
+    "population_served",
+    "geographic_focus",
+    "contact"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "ev-0001",
+      "source_ref": "suzi-synthetic:source/harborlight-loi",
+      "source_kind": "provider_material",
+      "retrieved_at": "2026-12-21T12:00:00Z",
+      "language_hint": "en",
+      "content_sha256": "f6bcf1bb8e40acc9abf0fd527162a884b4aa95ecf29b146ee3281c346e691935",
+      "blocks": [
+        {
+          "block_id": "b1",
+          "text": "Harborlight Youth Alliance submits this letter of intent for the Weekend Makers Studio project. We request $48,500 to run the project from March 2027 through February 2028."
+        },
+        {
+          "block_id": "b2",
+          "text": "In the Bayview neighborhood, 62 percent of middle-school students have no free after-school STEM program within walking distance of home, and the nearest public makerspace is two bus rides away."
+        },
+        {
+          "block_id": "b3",
+          "text": "Weekend Makers Studio will offer Saturday workshops in electronics, sewing, and woodworking for students in grades 6 through 8, led by trained volunteer mentors at the Portside Community Center."
+        },
+        {
+          "block_id": "b4",
+          "text": "The program serves middle-school students living in the Bayview and Portside neighborhoods. By the end of the project period, at least 240 students will complete a portfolio of three maker projects, and 90 percent of participants will report increased confidence in science classes."
+        },
+        {
+          "block_id": "b5",
+          "text": "Questions may be directed to Dana Whitfield, Program Director, at programs@harborlightyouth.example or (555) 013-4470."
+        }
+      ],
+      "provenance": {
+        "record_ref": "suzi-synthetic:record/loi-0001",
+        "origin_kind": "provider_publication",
+        "collected_by_ref": "suzi-synthetic:collector/example",
+        "collection_method": "manual_entry",
+        "verification_state": "unreviewed",
+        "rights_record_ref": "suzi-synthetic:rights/synthetic-example",
+        "handling_policy_ref": "suzi-synthetic:policy/public-synthetic",
+        "preparation": []
+      }
+    }
+  ],
+  "governance": {
+    "provider_ref": "suzi-synthetic:org/harborlight-youth-alliance",
+    "subject_refs": [
+      "suzi-synthetic:community/bayview-portside-students"
+    ],
+    "viewer_refs": [
+      "suzi-synthetic:org/harborlight-youth-alliance",
+      "suzi-synthetic:team/grant-reviewers"
+    ],
+    "consent": {
+      "basis": "provider_consent",
+      "disclosed_use": "Extract the letter's stated fields for grant review and applicant summaries."
+    }
+  }
+}
