@@ -535,4 +535,40 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
   });
+
+  // review PRR_kwDOVcqe488AAAABh5y-bg: shortened address-continuation
+  // quote must expand past newlines to recover the governing label.
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label across a newline (packaged copy)", async () => {
+    const text = "Seller address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Springfield", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label across a newline (packaged copy)", async () => {
+    const text = "Delivery address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Springfield", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });

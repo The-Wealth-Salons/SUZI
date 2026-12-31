@@ -1492,15 +1492,39 @@ function normalizeForContainmentFallback(text: string): string {
 function supportTextForRef(
   ref: EvidenceReference,
   blocks: BlockIndex,
+  field: string,
 ): { text: string; quoteLocalStart: number; quoteLocalEnd: number } {
   const block = blocks.get(ref.evidence_id)?.get(ref.block_id);
   if (block === undefined) return { text: ref.quote, quoteLocalStart: 0, quoteLocalEnd: ref.quote.length };
   const at = block.indexOf(ref.quote);
   if (at < 0) return { text: ref.quote, quoteLocalStart: 0, quoteLocalEnd: ref.quote.length };
   const quoteEnd = at + ref.quote.length;
+  // When the field is address-like, a newline is NOT a hard
+  // boundary if the line after it is an unlabeled continuation
+  // (no party label, concept label, or other field label at its
+  // start).  Otherwise the governing label is dropped and a
+  // seller-address continuation can be certified as a delivery
+  // address (review PRR_kwDOVcqe488AAAABh5y-bg).
+  const addressLike = ADDRESS_LIKE_FIELDS.has(field);
+  const newlineIsContinuationBoundary = (nlIdx: number): boolean => {
+    // nlIdx is the position of the \n.  Look at the line after it.
+    const lineStart = nlIdx + 1;
+    // Skip leading whitespace.
+    let p = lineStart;
+    while (p < block.length && (block[p] === " " || block[p] === "\t")) p++;
+    const lineAfter = block.slice(p, Math.min(p + 120, block.length));
+    const tokens = normalizeForValueSupport(lineAfter);
+    // If the line starts with a field label, the newline IS a
+    // boundary — we must not cross into a different field's text.
+    return segmentStartsWithFieldLabel(tokens);
+  };
   const isBoundary = (i: number): boolean => {
     const ch = block[i]!;
-    if (ch === ";" || ch === "\n" || ch === "\r") return true;
+    if (ch === ";") return true;
+    if (ch === "\n" || ch === "\r") {
+      if (addressLike && !newlineIsContinuationBoundary(i)) return false;
+      return true;
+    }
     if (ch === "." || ch === "!" || ch === "?") {
       if (!(i + 1 >= block.length || /\s/.test(block[i + 1]!))) return false;
       // Abbreviation periods are not boundaries (review
@@ -1562,7 +1586,7 @@ function claimValueSupportedByEvidence(
   // same words elsewhere in the same statement.
   const supportEvidence: (EvidenceReference & { _quoteTokenSpan?: { start: number; end: number } })[] = [];
   for (const ref of evidence) {
-    const expanded = supportTextForRef(ref, blocks);
+    const expanded = supportTextForRef(ref, blocks, field);
     const evRef: EvidenceReference & { _quoteTokenSpan?: { start: number; end: number } } = { ...ref, quote: expanded.text };
     if (!(expanded.quoteLocalStart === 0 && expanded.quoteLocalEnd === expanded.text.length)) {
       const prefix = normalizeForValueSupport(expanded.text.slice(0, expanded.quoteLocalStart));

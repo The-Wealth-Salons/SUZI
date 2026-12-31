@@ -3264,6 +3264,59 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Example 5 (review PRR_kwDOVcqe488AAAABh5y-bg): a shortened
+  // quote that omits the governing address-field label must
+  // expand back through address-continuation newlines so the
+  // label is not dropped.  "Seller address: 12 Main
+  // Street\nSpringfield" — quoting only "Springfield" drops the
+  // seller-address label and must not certify it as a
+  // delivery_address.
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label across a newline", async () => {
+    const text = "Seller address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Springfield")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: the same continuation quote under a
+  // delivery-address label must be accepted.
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label across a newline", async () => {
+    const text = "Delivery address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Springfield")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // Negative control: a shortened billing-address continuation
+  // claimed as delivery_address must be rejected.
+  it("rejects a delivery_address claim whose shortened quote drops a billing-address label across a newline", async () => {
+    const text = "Billing address: 99 Elm Street\nPortland";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Portland", { evidence: [ref("Portland")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
