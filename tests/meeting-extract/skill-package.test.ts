@@ -358,6 +358,29 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     if (advisoryReject.status === "failed") {
       expect(advisoryReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
     }
+
+    // Curly-apostrophe elided auxiliary must split (review 6579308288).
+    const curlyElidedReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and won’t draft the schedule.",
+      "won’t draft the schedule",
+      "Marcus Bell",
+      "Draft the schedule",
+    );
+    expect(curlyElidedReject.status).toBe("failed");
+    if (curlyElidedReject.status === "failed") {
+      expect(curlyElidedReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    const curlyElidedContinuationReject = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and won’t draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(curlyElidedContinuationReject.status).toBe("failed");
+    if (curlyElidedContinuationReject.status === "failed") {
+      expect(curlyElidedContinuationReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
   });
 
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {

@@ -3046,6 +3046,47 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("normalizes curly apostrophes in the elided-auxiliary split gate (review 6579308288)", async () => {
+    // An elided clause with a curly-apostrophe contraction must split
+    // off from a prior affirmative clause, so the negated task and any
+    // following bare-verb continuation are not owned by the earlier
+    // named assignee.
+    const cases: { text: string; quote: string; action: string; owner: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and won’t draft the schedule.",
+        quote: "won’t draft the schedule",
+        action: "Draft the schedule",
+        owner: "Marcus Bell",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will order bins and won’t draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Marcus Bell",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("detects 'in no way' and 'at no point' as negated commitments in both third-person and first-person scans (review 6468794)", async () => {
     const cases: { text: string; quote: string; owner: string }[] = [
       {

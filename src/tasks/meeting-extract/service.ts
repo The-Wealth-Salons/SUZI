@@ -981,7 +981,9 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // split BEFORE the verbLike/ownDeadline gate, then apply
       // polarity — the negated form rejects the assignment.
       const spanWords = span.split(/\s+/).filter(Boolean);
-      const firstWord = (spanWords[0] ?? "").toLowerCase();
+      // Normalize curly apostrophes to ASCII before testing against
+      // the ASCII-only contraction regex (review 6579308288).
+      const firstWord = (spanWords[0] ?? "").toLowerCase().replace(/[\u2019’]/g, "'");
       // Include advisory auxiliaries in the elided split gate.
       // "Should", "might/may/could/would" and contracted negatives
       // all start non-committal elided clauses (review 6577231518
