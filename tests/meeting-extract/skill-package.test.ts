@@ -381,6 +381,27 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     if (curlyElidedContinuationReject.status === "failed") {
       expect(curlyElidedContinuationReject.error.code).toBe("CLAIM_INTEGRITY_INVALID");
     }
+
+    // Subordinate negation must not deny main-commitment ownership
+    // (SUZI#54 subordinate-negation fix).
+    const subNegAccept = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and will ensure volunteers at no point enter the venue.",
+      "ensure volunteers at no point enter the venue",
+      "Marcus Bell",
+      "Ensure volunteers at no point enter the venue",
+    );
+    expect(subNegAccept.status).toBe("ok");
+
+    const subNegControl = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and will at no point draft the schedule.",
+      "draft the schedule",
+      "Marcus Bell",
+      "Draft the schedule",
+    );
+    expect(subNegControl.status).toBe("failed");
+    if (subNegControl.status === "failed") {
+      expect(subNegControl.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
   });
 
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {

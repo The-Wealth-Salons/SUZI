@@ -2444,6 +2444,71 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("keeps subordinate negation separate from elided-clause commitment polarity (SUZI#54 subordinate-negation fix)", async () => {
+    // An elided clause whose negator sits in a subordinate complement
+    // ("ensure volunteers at no point enter") is still an affirmative
+    // commitment by the subject. The negator in the subordinate clause
+    // must not deny ownership of the main action.
+    const affirmCases: { text: string; quote: string; owner: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and will ensure volunteers at no point enter the venue.",
+        quote: "ensure volunteers at no point enter the venue",
+        owner: "Marcus Bell",
+        action: "Ensure volunteers at no point enter the venue",
+      },
+    ];
+    for (const c of affirmCases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+    // Control: negation in the adverb stack of an elided clause still
+    // denies ownership ("will at no point draft" is negated).
+    const negCases: { text: string; quote: string; owner: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will order bins and will at no point draft the schedule.",
+        quote: "draft the schedule",
+        owner: "Marcus Bell",
+        action: "Draft the schedule",
+      },
+    ];
+    for (const c of negCases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("affirmatively inherits an owner into an elided clause with a plain 'in' phrase (P1 control)", async () => {
     // Control: "in good time" is a temporal phrase, not a negator, so
     // the elided clause should still inherit the prior named owner.

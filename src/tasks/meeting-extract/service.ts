@@ -1242,14 +1242,29 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // multi-word names do not escape detection.
       let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(text);
       if (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "")) {
+        // Scan the adverb prefix for negation, stopping at the
+        // main verb — the first non-adverb word (review 6456463517).
+        // This keeps subordinate negation ("ensure … at no point")
+        // separate from the commitment polarity of the elided
+        // clause itself (SUZI#54 review 6579308288 follow-through).
+        const NON_LY_ADVERBS_EC = new Set([
+          "then", "now", "already", "just", "fully", "still", "yet",
+          "almost", "quite", "rather", "even", "also", "too", "very",
+          "most", "more", "less", "least", "much", "far", "so", "indeed",
+        ]);
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
           if (isNegatorPhrase(clauseWords, wi)) {
             clauseNegated = true;
             break;
           }
-          if (w === "the" || w === "a" || w === "an") break;
-          if (ELIDED_TASK_VERBS.has(w)) break;
+          if (w === "in" && clauseWords[wi + 1] === "fact") {
+            wi++;
+            continue;
+          }
+          // Stop at the first non-adverb word: it is the main verb
+          // or its object — polarity is decided by then.
+          if (!/(?:ly)$/.test(w) && !NON_LY_ADVERBS_EC.has(w)) break;
         }
       }
       // A tentative-modal elided clause ("and might draft the schedule")
