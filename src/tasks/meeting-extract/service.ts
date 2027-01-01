@@ -1145,15 +1145,16 @@ function clausesForSegment(segment: string): SegmentClause[] {
       const auxIndex = anchorWords.findIndex((w) =>
         /^(?:will|shall|would|can|could|may|might|must|should)$/.test(w),
       );
-      // Seed negative inheritance from the actual subject match,
-      // not just the first three words, so multi-word names are not
-      // cut off before the contraction (review 6577231518 finding 2).
-      // Contracted negatives are auxiliaries — restrict detection to
-      // the governing prefix (stop at the main verb) so a subordinate
-      // "won't" does not poison ownership inherited from an explicitly
-      // affirmative anchor (review 6580742203).
-      let anchorNegated = false;
-      let anchorTentative = false;
+      // The explicit subject match inside this clause already carries
+      // the correct negated/tentative classification from
+      // assignmentMatches, including contracted negatives and multi-word
+      // names. Seed anchor state from it so a negated named anchor never
+      // passes itself off as affirmative (SUZI#54 review 6580807498).
+      const governingMatch =
+        matches.find((match) => match.start === 0) ??
+        matches.find((match) => match.start >= start && match.start < end);
+      let anchorNegated = governingMatch?.negated ?? false;
+      let anchorTentative = governingMatch?.tentative ?? false;
       if (auxIndex >= 0) {
         if (CONTRACTED_NEGATIVES.has(anchorWords[auxIndex]!)) {
           anchorNegated = true;

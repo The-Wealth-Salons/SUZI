@@ -3151,6 +3151,15 @@ describe("meeting.extract.v1 service: model output failures", () => {
         owner: "Sofia Maria Reyes",
       },
       {
+        // Seed anchor polarity from the governing assignment match so
+        // a contracted negative named anchor poisons its own
+        // continuation, not just the named task (review 6580807498).
+        text: "Priya Nair: Marcus Bell will order bins and Sofia Reyes won't draft the schedule and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Sofia Reyes",
+      },
+      {
         // Advisory "should" must split after the auxiliary in a bare
         // elided clause, not remain inside the affirmative clause
         // (review 6577231518 finding 3).
