@@ -2354,6 +2354,53 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(good.result.status).toBe("ok");
   });
 
+  // P1 (review PRRT_kwDOVcqe487LGie5): non-party field labels are
+  // boundaries for party-name fields too. A value after "Notes:"
+  // belongs to notes, not to a party name.
+  it("rejects a seller_name claiming text after a Notes label (word-only path)", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref("Mug Club", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("rejects a seller_name that crosses a Notes label", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market Notes Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result, adapter } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    expect(adapter.calls).toBe(1);
+  });
+
+  it("accepts the faithful seller_name before a Notes label", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref("Blue Market", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects an affirmative payment status negated as 'not quite paid' (review 6453057363)", async () => {
     const text = "Payment status: not quite paid";
     const input = orderInput({

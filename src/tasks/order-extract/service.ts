@@ -1210,27 +1210,40 @@ function partyOccurrenceOk(
   field: string,
   tokens: string[],
   labelIndices: Set<number>,
+  conceptLabelIndices: Set<number>,
   runStart: number,
   runLength = 1,
 ): boolean {
   if (!PARTY_FIELDS.has(field)) return true;
   // Governing label: the nearest LABEL position before the run.
+  // Party labels bind to their party field, but non-party field
+  // labels (Notes, Payment status, Currency, etc.) are boundaries
+  // too — a party name claimed from text after such a label is
+  // reading from the wrong field (review PRRT_kwDOVcqe487LGie5).
   let governing: string | undefined;
+  let governingIsParty = false;
   for (let i = runStart - 1; i >= 0; i--) {
     if (labelIndices.has(i)) {
       governing = PARTY_FIELD_FOR_LABEL.get(tokens[i]!);
+      governingIsParty = true;
+      break;
+    }
+    if (conceptLabelIndices.has(i)) {
+      governing = "__nonparty__";
       break;
     }
   }
-  if (governing !== undefined && governing !== field) return false;
+  if (governing !== undefined && (!governingIsParty || governing !== field)) return false;
   // The run itself may not CROSS another party's label (review
   // 6453217761): "Blue Market, Customer: Mug Club" claimed as one
   // seller name starts under the Seller label but consumes the
   // customer's name across the Customer label inside the run.
   for (let k = runStart; k < runStart + runLength && k < tokens.length; k++) {
-    if (!labelIndices.has(k)) continue;
-    const inner = PARTY_FIELD_FOR_LABEL.get(tokens[k]!);
-    if (inner !== undefined && inner !== field) return false;
+    if (labelIndices.has(k)) {
+      const inner = PARTY_FIELD_FOR_LABEL.get(tokens[k]!);
+      if (inner !== undefined && inner !== field) return false;
+    }
+    if (conceptLabelIndices.has(k)) return false;
   }
   return true;
 }
@@ -1997,7 +2010,7 @@ function evaluateValueSupport(
               if (start > 0 && isNegatedAt(effectiveSegment, start)) continue;
               const labels = effLabelIndices ?? labelIndices;
               const conceptLabels = effConceptLabelIndices ?? conceptLabelIndices;
-              if (!partyOccurrenceOk(field, effectiveSegment, labels, start, valueWords.length)) continue;
+              if (!partyOccurrenceOk(field, effectiveSegment, labels, conceptLabels, start, valueWords.length)) continue;
               if (!conceptOk(field, effectiveSegment, start, valueWords.length, conceptLabels, labels)) continue;
               // Textual monetary values bind to their governing
               // label too (review 6455121378): "Free" is a stated
@@ -2289,7 +2302,7 @@ function evaluateValueSupport(
           if (
             verbatimAt >= 0 &&
             !(verbatimAt > 0 && isNegatedAt(effSeg, verbatimAt)) &&
-            partyOccurrenceOk(field, effSeg, effLabels, verbatimAt, valueTokens.length) &&
+            partyOccurrenceOk(field, effSeg, effLabels, effConceptLabels, verbatimAt, valueTokens.length) &&
             conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels, effLabels) &&
             monetaryRunOk(effSeg, verbatimAt)
           ) {
@@ -2310,7 +2323,7 @@ function evaluateValueSupport(
                   if (!run) continue;
                   if (retryAt > 0 && isNegatedAt(effSeg, retryAt)) continue;
                   if (!tokenRangeInsideSpan(segOffsetNumeric + retryAt, valueTokens.length, ref._quoteTokenSpan)) continue;
-                  if (!partyOccurrenceOk(field, effSeg, effLabels, retryAt, valueTokens.length)) continue;
+                  if (!partyOccurrenceOk(field, effSeg, effLabels, effConceptLabels, retryAt, valueTokens.length)) continue;
                   if (!conceptOk(field, effSeg, retryAt, valueTokens.length, effConceptLabels, effLabels)) continue;
                   if (!monetaryRunOk(effSeg, retryAt)) continue;
                   jointOk = true;
@@ -2373,7 +2386,7 @@ function evaluateValueSupport(
           }
           if (!run) continue;
           if (start > 0 && isNegatedAt(segment, start)) continue;
-          if (!partyOccurrenceOk(field, segment, labelIndices, start, valueTokens.length)) continue;
+          if (!partyOccurrenceOk(field, segment, labelIndices, conceptLabelIndices, start, valueTokens.length)) continue;
           if (!conceptOk(field, segment, start, valueTokens.length, conceptLabelIndices, labelIndices)) continue;
           if (!monetaryRunOk(segment, start)) continue;
           // Quote-span validation (review

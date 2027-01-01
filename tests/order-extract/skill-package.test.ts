@@ -500,6 +500,59 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result.status).toBe("ok");
   });
 
+  // P1 (review PRRT_kwDOVcqe487LGie5): non-party field labels are
+  // boundaries for party-name fields in the packaged copy too.
+  it("rejects a seller_name value that starts after a Notes label (packaged copy, word-only path)", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Mug Club", { evidence: [ref("Mug Club", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a seller_name that crosses a Notes label (packaged copy)", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market Notes Mug Club", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts a faithful seller_name before a Notes label (packaged copy, positive control)", async () => {
+    const text = "Seller: Blue Market, Notes: Mug Club";
+    const input = orderInput({
+      requested_fields: ["seller_name"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "seller_name", "Blue Market", { evidence: [ref("Blue Market", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   // P1 (review 6565792970): party labels are field boundaries in
   // the packaged copy too.
   it("rejects a delivery_address value that starts after a Customer label (packaged copy, word-only path)", async () => {
