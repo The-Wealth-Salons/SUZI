@@ -216,6 +216,7 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
       "Payment status: not declared as paid.",
       "Payment status: not described as paid.",
       "Payment status: not listed as paid.",
+      "Payment status: not classified as paid.",
     ]) {
       const input = orderInput({
         requested_fields: ["payment_status"],
@@ -236,6 +237,7 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
       "not confirmed as paid",
       "not believed to be paid",
       "not believed paid",
+      "not classified as paid",
     ]) {
       const text = `Payment status: ${value}.`;
       const input = orderInput({

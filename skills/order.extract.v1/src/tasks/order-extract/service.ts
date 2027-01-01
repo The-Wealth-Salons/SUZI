@@ -712,6 +712,10 @@ const NEGATION_INTERVENING_MODIFIERS = new Set([
   "confirmed", "believed", "believe", "thought", "known", "found",
   "shown", "determined", "established", "certified", "verified",
   "reported", "stated", "declared", "described", "listed",
+  // Ordinary predicate verbs that carry negation (review at head 9836a965):
+  // "not classified as paid" — "classified" is an ordinary passive
+  // predicate verb; the negator's scope runs through it to the value.
+  "classified",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement

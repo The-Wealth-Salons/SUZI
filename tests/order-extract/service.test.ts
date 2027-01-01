@@ -1337,6 +1337,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       "Payment status: not declared as paid.",
       "Payment status: not described as paid.",
       "Payment status: not listed as paid.",
+      "Payment status: not classified as paid.",
     ]) {
       const input = orderInput({
         requested_fields: ["payment_status"],
@@ -1354,6 +1355,7 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
       "not confirmed as paid",
       "not believed to be paid",
       "not believed paid",
+      "not classified as paid",
     ]) {
       const text = `Payment status: ${value}.`;
       const negInput = orderInput({
