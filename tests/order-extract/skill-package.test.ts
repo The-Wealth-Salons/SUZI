@@ -198,6 +198,77 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(aff.status).toBe("ok");
   });
 
+  it("rejects an affirmative payment status negated through ordinary predicate verbs (packaged copy)", async () => {
+    for (const text of [
+      "Payment status: not confirmed as paid.",
+      "Payment status: not believed to be paid.",
+      "Payment status: not believed paid.",
+      "Payment status: not thought to be paid.",
+      "Payment status: not known to be paid.",
+      "Payment status: not found to be paid.",
+      "Payment status: not shown to be paid.",
+      "Payment status: not determined to be paid.",
+      "Payment status: not established as paid.",
+      "Payment status: not certified as paid.",
+      "Payment status: not verified as paid.",
+      "Payment status: not reported as paid.",
+      "Payment status: not stated as paid.",
+      "Payment status: not declared as paid.",
+      "Payment status: not described as paid.",
+      "Payment status: not listed as paid.",
+    ]) {
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", "paid", { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+    }
+    // The faithfully negated transcription still passes in each case.
+    for (const value of [
+      "not confirmed as paid",
+      "not believed to be paid",
+      "not believed paid",
+    ]) {
+      const text = `Payment status: ${value}.`;
+      const input = orderInput({
+        requested_fields: ["payment_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = orderOutput({
+        claims: [claim("c1", "payment_status", value, { evidence: [ref(text)] })],
+        unknown_fields: [],
+      });
+      const negService = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const neg = await negService.execute(input);
+      expect(neg.status).toBe("ok");
+    }
+    // Affirmative control: source that genuinely states paid passes.
+    const affText = "Payment status: confirmed as paid.";
+    const affInput = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text: affText }])],
+    });
+    const affOutput = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref(affText)] })],
+      unknown_fields: [],
+    });
+    const affService = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(affOutput) }),
+    });
+    const aff = await affService.execute(affInput);
+    expect(aff.status).toBe("ok");
+  });
+
   it("rejects a shipping_amount supported only by a tax label", async () => {
     const input = orderInput({
       requested_fields: ["shipping_amount"],

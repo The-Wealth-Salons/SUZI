@@ -706,6 +706,12 @@ const NEGATION_INTERVENING_MODIFIERS = new Set([
   // as paid" — these linking words form predicate constructions that
   // carry negation to the status value without breaking its scope.
   "to", "be", "recorded", "treated",
+  // Ordinary predicate verbs that carry negation (review at head 53e5935):
+  // "not confirmed as paid", "not believed to be paid" — the predicate
+  // verb sits between the negator and the value without breaking scope.
+  "confirmed", "believed", "believe", "thought", "known", "found",
+  "shown", "determined", "established", "certified", "verified",
+  "reported", "stated", "declared", "described", "listed",
 ]);
 
 // Tokens whose trailing period is an abbreviation, not a statement
