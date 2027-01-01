@@ -998,6 +998,19 @@ function clausesForSegment(segment: string): SegmentClause[] {
         elidedStarts.add(verbStart);
         continue;
       }
+      // A negator-led coordinated task (SUZI#54 review 6583229468):
+      // "and not draft the schedule" directly denies the second
+      // coordinated action. It must split off so the negated clause
+      // rejects ownership — without the split the negator stays
+      // inside the anchor clause, whose affirmative auxiliary
+      // certifies the denied task.
+      const negatorLed = /^(?:not|never)$/.test(firstWord);
+      if (negatorLed) {
+        if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
+        splitStarts.push(verbStart);
+        elidedStarts.add(verbStart);
+        continue;
+      }
       // The coordinated span must read as a TASK, with or without
       // its own deadline (review 6453718289): "and draft the
       // schedule" is a second task even when only the first task
@@ -1380,14 +1393,23 @@ function clausesForSegment(segment: string): SegmentClause[] {
           .replace(/[^a-z'-]/g, ""),
       );
       // Contracted negatives (won't/wouldn't/couldn't/…) are
-      // auxiliaries themselves. Classify only the governing
-      // auxiliary / adverb prefix, stopping at the main verb,
-      // so a subordinate "won't" does not negate an otherwise
-      // affirmative governing clause (SUZI#54 review 6580169829).
-      let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "");
+      // auxiliaries themselves. A bare "not"/"never" opener
+      // ("and not draft the schedule") is a direct denial of
+      // the coordinated task and carries no named assignee
+      // (SUZI#54 review 6583229468).
+      let clauseNegated =
+        /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "") ||
+        /^(?:not|never)$/.test(clauseWords[0] ?? "");
+      // Classify only the governing auxiliary / adverb prefix,
+      // stopping at the main verb, so a subordinate "won't"
+      // does not negate an otherwise affirmative governing
+      // clause (SUZI#54 review 6580169829). Skip the scan for
+      // bare negator openers — the clause starts with the negator
+      // itself, so polarity is already decided.
       if (
-        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
-        /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "")
+        !/^(?:not|never)$/.test(clauseWords[0] ?? "") &&
+        (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
+          /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? ""))
       ) {
         // Scan the adverb prefix for negation, stopping at the
         // main verb — the first non-adverb word (review 6456463517).
@@ -1446,10 +1468,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // bare-verb elided clauses (SUZI#54 P1 round 2). Its own
       // auxiliary wins; otherwise the inherited state from a previous
       // auxiliary-led elided clause remains in force.
+      // A bare-negator clause ("and not draft the schedule") is a
+      // clause-local denial without a governing auxiliary — its
+      // negation does not propagate across clause boundaries to
+      // subsequent clauses (SUZI#54 review 6583229468).
       if (tentativeModalLed) {
         inheritedTentative = true;
         inheritedNegative = false;
-      } else if (clauseNegated) {
+      } else if (clauseNegated && !/^(?:not|never)$/.test(clauseWords[0] ?? "")) {
         inheritedNegative = true;
         inheritedTentative = false;
       } else if (/^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")) {
