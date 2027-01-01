@@ -1091,11 +1091,12 @@ function conceptOk(
       }
       // Non-concept field labels (and concept labels not in
       // STATEMENT_CONCEPTS) that appear inside a concept-governed
-      // value's run are always a boundary: the value has crossed
-      // into a different field.
-      // (review PRR_kwDOVcqe488AAAABhxDZnA)
-      for (const { head: labelHead } of FIELD_LABEL_WORD_PATTERNS) {
-        if (head === labelHead) return false;
+      // value's run are always a boundary — unless the label
+      // belongs to the claimed field itself, in which case a
+      // faithful value transcription under its own governing
+      // label is preserved (review PRR_kwDOVcqe488AAAABiG0fLA).
+      for (const { head: labelHead, concept: labelConcept } of FIELD_LABEL_WORD_PATTERNS) {
+        if (head === labelHead && labelConcept !== field) return false;
       }
     }
   }

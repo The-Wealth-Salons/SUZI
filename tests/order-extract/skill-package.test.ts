@@ -806,4 +806,43 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
   });
+
+  // Same-field label preservation (review PRR_kwDOVcqe488AAAABiG0fLA):
+  // a faithfully transcribed value that includes its own field label
+  // must not be rejected as a cross-field boundary.
+  it("accepts a payment_status claim whose value and quote carry the governing Payment status label (packaged copy)", async () => {
+    const text = "Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "Payment status: paid", { evidence: [ref("Payment status: paid", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
+  // Positive control: a labeled value from a DIFFERENT concept field
+  // label must still be rejected.
+  it("rejects a delivery_address claim whose value carries a Payment status label (packaged copy)", async () => {
+    const text = "Delivery address: 12 Main Street, Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Payment status paid", { evidence: [ref("12 Main Street, Payment status: paid", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
 });

@@ -3544,6 +3544,40 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // Same-field label preservation (review PRR_kwDOVcqe488AAAABiG0fLA):
+  // a faithfully transcribed value that includes its own field label
+  // must not be rejected as a cross-field boundary.
+  it("accepts a payment_status claim whose value and quote carry the governing Payment status label", async () => {
+    const text = "Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "Payment status: paid", { evidence: [ref("Payment status: paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  // Positive control: a labeled value from a DIFFERENT concept field
+  // label must still be rejected (e.g., delivery_address carrying
+  // "Payment status: paid").
+  it("rejects a delivery_address claim whose value carries a Payment status label", async () => {
+    const text = "Delivery address: 12 Main Street, Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street Payment status paid", { evidence: [ref("12 Main Street, Payment status: paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
