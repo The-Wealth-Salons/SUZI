@@ -2511,6 +2511,38 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a customer_contact that consumes another party's labeled contact (review PRR_kwDOVcqe488AAAABiIa9-g)", async () => {
+    const text = "Customer contact: ann@example.com, Seller: bob@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // Full contaminated value must be rejected — it includes the seller's
+    // separately labeled contact inside the claimed customer value.
+    const contaminatedOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com, Seller: bob@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result: contaminated } = await run(input, contaminatedOutput);
+    expect(code(contaminated)).toBe("CLAIM_INTEGRITY_INVALID");
+
+    // Shortened quote for the customer contact alone still passes.
+    const cleanOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result: clean } = await run(input, cleanOutput);
+    expect(clean.status).toBe("ok");
+
+    // The seller contact itself is not accepted as the customer contact.
+    const sellerOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "bob@example.com", { evidence: [ref("bob@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result: seller } = await run(input, sellerOutput);
+    expect(code(seller)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("rejects an affirmative payment status negated as 'not quite paid' (review 6453057363)", async () => {
     const text = "Payment status: not quite paid";
     const input = orderInput({

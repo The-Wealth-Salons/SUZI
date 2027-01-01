@@ -1766,14 +1766,19 @@ function evaluateValueSupport(
                 (governingIsParty &&
                   (contactPartyField === undefined ||
                     governing === contactPartyField));
-              // The contact occurrence must not CROSS a non-party
-              // field label inside the run.
+              // The contact occurrence must not CROSS any field
+              // label inside the matched value.  Non-party labels
+              // are boundaries as before, and a different party's
+              // label inside the value would absorb that party's
+              // separately labeled contact
+              // (review PRR_kwDOVcqe488AAAABiIa9-g).
               const localEnd = local + needleTokens.length;
               let crossOk = true;
-              if (governingIsParty) {
-                // Already under a party label; still reject if the
-                // run crosses a non-party label inside itself.
-                for (const li of seg.conceptLabelIndices) {
+              for (const li of seg.conceptLabelIndices) {
+                if (li >= local && li < localEnd) { crossOk = false; break; }
+              }
+              if (crossOk) {
+                for (const li of seg.labelIndices) {
                   if (li >= local && li < localEnd) { crossOk = false; break; }
                 }
               }
@@ -1848,11 +1853,16 @@ function evaluateValueSupport(
                   (governingIsParty &&
                     (contactPartyField === undefined ||
                       governing === contactPartyField));
-                // Reject a run crossing a non-party label.
+                // Reject a run crossing any field label inside the
+                // matched value, including another party's label
+                // (review PRR_kwDOVcqe488AAAABiIa9-g).
                 const localEnd = local + needleTokens.length;
                 let crossOk = true;
-                if (governingIsParty) {
-                  for (const li of seg.conceptLabelIndices) {
+                for (const li of seg.conceptLabelIndices) {
+                  if (li >= local && li < localEnd) { crossOk = false; break; }
+                }
+                if (crossOk) {
+                  for (const li of seg.labelIndices) {
                     if (li >= local && li < localEnd) { crossOk = false; break; }
                   }
                 }

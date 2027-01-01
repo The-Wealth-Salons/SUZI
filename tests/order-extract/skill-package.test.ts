@@ -679,6 +679,44 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("rejects a customer_contact that consumes another party's labeled contact (packaged copy, review PRR_kwDOVcqe488AAAABiIa9-g)", async () => {
+    const text = "Customer contact: ann@example.com, Seller: bob@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+
+    const contaminatedOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com, Seller: bob@example.com", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const contaminatedService = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(contaminatedOutput) }),
+    });
+    const contaminated = await contaminatedService.execute(input);
+    expect(contaminated).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+
+    const cleanOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const cleanService = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(cleanOutput) }),
+    });
+    const clean = await cleanService.execute(input);
+    expect(clean.status).toBe("ok");
+
+    const sellerOutput = orderOutput({
+      claims: [claim("c1", "customer_contact", "bob@example.com", { evidence: [ref("bob@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const sellerService = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(sellerOutput) }),
+    });
+    const seller = await sellerService.execute(input);
+    expect(seller).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
   // P1 (review 6565792970): party labels are field boundaries in
   // the packaged copy too.
   it("rejects a delivery_address value that starts after a Customer label (packaged copy, word-only path)", async () => {
