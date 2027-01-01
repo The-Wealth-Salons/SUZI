@@ -3511,6 +3511,39 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // payment_status field-label governance (review PRR_kwDOVcqe488AAAABiGhpGg):
+  // a payment_status claim must not harvest its value from a
+  // different field label (e.g. Notes).
+  it("rejects a payment_status claim whose value comes from a Notes label (cross-field boundary)", async () => {
+    const text = "Payment status: Pending, Notes: paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: a faithful payment_status claim from its own
+  // field label must still be accepted.
+  it("accepts a payment_status claim whose value comes from its own Payment status label", async () => {
+    const text = "Payment status: paid";
+    const input = orderInput({
+      requested_fields: ["payment_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "payment_status", "paid", { evidence: [ref("paid")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

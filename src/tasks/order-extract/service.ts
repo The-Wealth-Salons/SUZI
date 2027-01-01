@@ -901,6 +901,7 @@ const STATEMENT_CONCEPTS: { pattern: RegExp; concept: string }[] = [
   { pattern: /^payment method$/, concept: "payment_method" },
   { pattern: /^fulfillment method$/, concept: "fulfillment_method" },
   { pattern: /^delivery method$/, concept: "delivery_method" },
+  { pattern: /^payment status$/, concept: "payment_status" },
 ];
 const CONCEPT_GOVERNED_FIELDS = new Set(
   STATEMENT_CONCEPTS.map((c) => c.concept),
