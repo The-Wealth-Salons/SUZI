@@ -571,4 +571,42 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
   });
+
+  // P1: label-word-as-street-name not misread as field label
+  // (review PRR_kwDOVcqe488AAAABh6MRYA, packaged copy).
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label when the continuation line contains a label word (packaged copy)", async () => {
+    const text = "Seller address: 12 Main Street\nTotal Street";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  // Positive control: label-word-as-street-name under genuine
+  // delivery-address label (packaged copy).
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label when the continuation line contains a label word (packaged copy)", async () => {
+    const text = "Delivery address: 12 Main Street\nTotal Street";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });

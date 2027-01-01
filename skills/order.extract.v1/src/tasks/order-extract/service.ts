@@ -973,6 +973,16 @@ function statementConceptForSegment(tokens: string[]): string | undefined {
   return undefined;
 }
 
+// Returns true when the token sequence starts with a statement
+// concept (e.g. "seller address", "delivery address").  This is
+// stricter than segmentStartsWithFieldLabel: it does NOT match
+// bare monetary label words like "total" or "shipping", so an
+// ordinary address continuation ("Total Street") is not mistaken
+// for a field label (review PRR_kwDOVcqe488AAAABh6MRYA).
+function segmentStartsWithStatementConcept(tokens: string[]): boolean {
+  return statementConceptForSegment(tokens) !== undefined;
+}
+
 // The concept governing an OCCURRENCE (review 6457437179): the
 // nearest concept label at or before the occurrence — a statement
 // can carry several labeled fields ("Payment method: Cash,
@@ -1145,6 +1155,17 @@ function partyLabelIndicesForQuote(quote: string): Set<number> {
 // part of the address value. Mirrors partyLabelIndicesForQuote.
 const CONCEPT_LABEL_RE =
   /\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:|\b(?:shipping|subtotal|sub-total|sub_total|tax|handling|discount|deposit|balance|adjustment|credit|total)(?:\s+(?:amount|due|is|the|of))*\s*:/gi;
+
+// Extended regex for checking whether a raw continuation line
+// starts with a field label (requires label punctuation such as
+// a colon).  The token-based segmentStartsWithFieldLabel matches
+// bare words like "total" that are ordinary address content
+// ("Total Street"), not field labels.  Raw-text detection with
+// mandatory colon punctuation distinguishes actual field labels
+// from label words inside address values (review
+// PRR_kwDOVcqe488AAAABh6MRYA).
+const RAW_FIELD_LABEL_RE =
+  /(?:seller|vendor|customer|buyer|client)(?:\s+(?:name|contact|email|phone|address))?\s*:|\b(?:seller|vendor|delivery|shipping|billing)\s+address\s*:|\b(?:order|delivery|shipping)\s+date\s*:|\b(?:payment|fulfillment|delivery)\s+method\s*:|\bnotes\s*:|\bpayment\s+status\s*:|\bcurrency\s*:|\bitems\s*:|\bgift\s+wrap\s*:|\b(?:shipping|subtotal|sub-total|sub_total|tax|handling|discount|deposit|balance|adjustment|credit|total)(?:\s+(?:amount|due|is|the|of))*\s*:/i;
 
 function conceptLabelIndicesForQuote(quote: string): Set<number> {
   const indices = new Set<number>();
@@ -1516,7 +1537,14 @@ function supportTextForRef(
     const tokens = normalizeForValueSupport(lineAfter);
     // If the line starts with a field label, the newline IS a
     // boundary — we must not cross into a different field's text.
-    return segmentStartsWithFieldLabel(tokens);
+    // Require raw-text confirmation (colon) for labels that are
+    // bare label words, otherwise ordinary address content like
+    // "Total Street" is mistaken for a field label.  Statement
+    // concepts ("seller address") are detected from tokens alone
+    // because they are multi-word and unlikely to be street names
+    // (review PRR_kwDOVcqe488AAAABh6MRYA).
+    return RAW_FIELD_LABEL_RE.test(lineAfter.trimStart()) ||
+      segmentStartsWithStatementConcept(tokens);
   };
   const isBoundary = (i: number): boolean => {
     const ch = block[i]!;
@@ -1900,7 +1928,8 @@ function evaluateValueSupport(
                 if (next.boundaryBefore !== "newline") break;
                 if (
                   next.labelIndices.size > 0 ||
-                  segmentStartsWithFieldLabel(next.tokens)
+                  next.conceptLabelIndices.size > 0 ||
+                  segmentStartsWithStatementConcept(next.tokens)
                 ) {
                   break;
                 }
@@ -1999,7 +2028,7 @@ function evaluateValueSupport(
                 while (j < segments.length) {
                   const next = segments[j]!;
                   if (next.boundaryBefore !== "newline") break;
-                  if (next.labelIndices.size > 0 || segmentStartsWithFieldLabel(next.tokens)) break;
+                  if (next.labelIndices.size > 0 || next.conceptLabelIndices.size > 0 || segmentStartsWithStatementConcept(next.tokens)) break;
                   if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
                   segOffset += next.tokens.length;
                   j++;
@@ -2214,7 +2243,8 @@ function evaluateValueSupport(
               if (next.boundaryBefore !== "newline") break;
               if (
                 next.labelIndices.size > 0 ||
-                segmentStartsWithFieldLabel(next.tokens)
+                next.conceptLabelIndices.size > 0 ||
+                segmentStartsWithStatementConcept(next.tokens)
               ) {
                 break;
               }
@@ -2293,7 +2323,7 @@ function evaluateValueSupport(
             while (j < segments.length) {
               const next = segments[j]!;
               if (next.boundaryBefore !== "newline") break;
-              if (next.labelIndices.size > 0 || segmentStartsWithFieldLabel(next.tokens)) break;
+              if (next.labelIndices.size > 0 || next.conceptLabelIndices.size > 0 || segmentStartsWithStatementConcept(next.tokens)) break;
               if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
               segOffsetNumeric += next.tokens.length;
               j++;

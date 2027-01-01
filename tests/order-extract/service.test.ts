@@ -3317,6 +3317,57 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
+
+  // P1: an unlabeled address continuation whose street name
+  // contains a label word ("Total Street") must not discard the
+  // governing seller-address label.  The raw line has no colon,
+  // so "Total" is ordinary address content, not a field label
+  // (review PRR_kwDOVcqe488AAAABh6MRYA).
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label across a newline when the continuation line contains a label word", async () => {
+    const text = "Seller address: 12 Main Street\nTotal Street";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Negative control: billing-address continuation whose street
+  // name contains a label word, claimed as delivery_address.
+  it("rejects a delivery_address claim whose shortened quote drops a billing-address label across a newline when the continuation line contains a label word", async () => {
+    const text = "Billing address: 99 Elm Street\nTax Lane";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Tax Lane", { evidence: [ref("Tax Lane")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: a delivery-address continuation whose street
+  // name contains a label word, under a genuine delivery-address label.
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label when the continuation line contains a label word", async () => {
+    const text = "Delivery address: 12 Main Street\nTotal Street";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {
