@@ -2990,6 +2990,84 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("keeps subordinate negation in an anchor separate from the anchor's polarity (SUZI#54 review 6580742203 follow-through)", async () => {
+    // An anchor whose main verb is not in ELIDED_TASK_VERBS
+    // ("Marcus Bell will ensure volunteers at no point enter")
+    // must still stop the anchor-polarity scan at the main verb.
+    // Subordinate "at no point enter" concerns volunteers, not
+    // Marcus Bell's commitment; a bare-verb continuation then
+    // correctly inherits the affirmative owner.
+    const affirm: { text: string; quote: string; owner: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will ensure volunteers at no point enter the venue and send the report.",
+        quote: "send the report",
+        owner: "Marcus Bell",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will ensure volunteers won't enter the venue and send the report.",
+        quote: "send the report",
+        owner: "Marcus Bell",
+        action: "Send the report",
+      },
+    ];
+    for (const c of affirm) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+    // Control: genuinely negated anchor still rejects the owner.
+    const neg: { text: string; quote: string; owner: string; action: string }[] = [
+      {
+        text: "Priya Nair: Marcus Bell will not ensure volunteers do not enter the venue and send the report.",
+        quote: "send the report",
+        owner: "Marcus Bell",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: Marcus Bell will at no point ensure volunteers enter the venue and send the report.",
+        quote: "send the report",
+        owner: "Marcus Bell",
+        action: "Send the report",
+      },
+    ];
+    for (const c of neg) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("does not treat a negated assignment as ownership (review 6454216541)", async () => {
     const text = "Priya Nair: Marcus Bell will not order bins by January 20, 2027.";
     const input = meetingInput({

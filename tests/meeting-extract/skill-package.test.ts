@@ -404,6 +404,72 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     }
   });
 
+  it("keeps subordinate negation in an anchor separate from the anchor's polarity (SUZI#54 review 6580742203 follow-through)", async () => {
+    const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", action, {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+
+    // Affirmative anchor with subordinate negation: bare-verb
+    // continuation inherits the owner.
+    const subNegAnchorAffirm = await runPackaged(
+      "Priya Nair: Marcus Bell will ensure volunteers at no point enter the venue and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(subNegAnchorAffirm.status).toBe("ok");
+
+    const subNegWontAffirm = await runPackaged(
+      "Priya Nair: Marcus Bell will ensure volunteers won't enter the venue and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(subNegWontAffirm.status).toBe("ok");
+
+    // Control: genuinely negated anchor still rejects the owner.
+    const negControl = await runPackaged(
+      "Priya Nair: Marcus Bell will not ensure volunteers enter the venue and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(negControl.status).toBe("failed");
+    if (negControl.status === "failed") {
+      expect(negControl.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    const negControl2 = await runPackaged(
+      "Priya Nair: Marcus Bell will at no point ensure volunteers enter the venue and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(negControl2.status).toBe("failed");
+    if (negControl2.status === "failed") {
+      expect(negControl2.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");

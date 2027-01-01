@@ -1162,6 +1162,16 @@ function clausesForSegment(segment: string): SegmentClause[] {
           anchorTentative = true;
         }
         if (!anchorNegated) {
+          // Scan the adverb prefix for negation, stopping at the
+          // main verb — the first non-adverb word (review 6456463517).
+          // This keeps subordinate negation ("ensure volunteers at
+          // no point enter") separate from anchor polarity (SUZI#54
+          // review 6580742203 follow-through).
+          const NON_LY_ADVERBS_ANCHOR = new Set([
+            "then", "now", "already", "just", "fully", "still", "yet",
+            "almost", "quite", "rather", "even", "also", "too", "very",
+            "most", "more", "less", "least", "much", "far", "so", "indeed",
+          ]);
           for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
             if (isNegatorPhrase(anchorWords, wi)) {
               anchorNegated = true;
@@ -1171,9 +1181,17 @@ function clausesForSegment(segment: string): SegmentClause[] {
               anchorNegated = true;
               break;
             }
-            if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an")
+            if (anchorWords[wi] === "in" && anchorWords[wi + 1] === "fact") {
+              wi++;
+              continue;
+            }
+            // Stop at the first non-adverb word: it is the main verb
+            // or its object — polarity is decided by then.
+            if (
+              !/(?:ly)$/.test(anchorWords[wi]!) &&
+              !NON_LY_ADVERBS_ANCHOR.has(anchorWords[wi]!)
+            )
               break;
-            if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
           }
         }
       } else if (/^i\b/i.test(text)) {
@@ -1199,9 +1217,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
       }
       if (!anchorNegated && auxIndex < 0) {
         // Scan the anchor prefix for a negator or contracted
-        // negative; stop at the main verb so subordinate
-        // negation does not leak into the anchor state (review
-        // 6580742203).
+        // negative; stop at the main verb — the first non-adverb
+        // word — so subordinate negation does not leak into the
+        // anchor state (SUZI#54 review 6580742203 follow-through).
+        const NON_LY_ADVERBS_ANCHOR_FB = new Set([
+          "then", "now", "already", "just", "fully", "still", "yet",
+          "almost", "quite", "rather", "even", "also", "too", "very",
+          "most", "more", "less", "least", "much", "far", "so", "indeed",
+        ]);
         for (let wi = 0; wi < anchorWords.length; wi++) {
           if (isNegatorPhrase(anchorWords, wi)) {
             anchorNegated = true;
@@ -1211,9 +1234,17 @@ function clausesForSegment(segment: string): SegmentClause[] {
             anchorNegated = true;
             break;
           }
-          if (anchorWords[wi] === "the" || anchorWords[wi] === "a" || anchorWords[wi] === "an")
+          if (anchorWords[wi] === "in" && anchorWords[wi + 1] === "fact") {
+            wi++;
+            continue;
+          }
+          // Stop at the first non-adverb word: it is the main verb
+          // or its object — polarity is decided by then.
+          if (
+            !/(?:ly)$/.test(anchorWords[wi]!) &&
+            !NON_LY_ADVERBS_ANCHOR_FB.has(anchorWords[wi]!)
+          )
             break;
-          if (ELIDED_TASK_VERBS.has(anchorWords[wi]!)) break;
         }
       }
       inheritedTentative = anchorTentative;
