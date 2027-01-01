@@ -723,6 +723,13 @@ function whenClauseIsUnfulfilled(whenClause: string): boolean {
   if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
+  // A non-finite construction — "being" + participle, "to be" +
+  // participle, "getting"/"got"/"gotten" + participle — describes
+  // an ongoing or atemporal state, not a completed event (SUZI#52
+  // P1). The same check already guards upon clauses.
+  if (/\b(?:being|to\s+be|get|gets|getting|got|gotten)\s+(?:(?:[a-z]+ly|then|now|already|just|fully|still|yet)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
   // Coordinated events are evaluated independently (reviews
   // 6455907864, 6456973151): a completed first event does not
   // discharge a coordinated second one, whatever verb it uses —
@@ -768,6 +775,13 @@ function afterClauseIsUnfulfilled(afterClause: string): boolean {
     return true;
   }
   if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
+  // A non-finite construction — "being" + participle, "to be" +
+  // participle, "getting"/"got"/"gotten" + participle — describes
+  // an ongoing or atemporal state, not a completed event (SUZI#52
+  // P1). The same check already guards upon clauses.
+  if (/\b(?:being|to\s+be|get|gets|getting|got|gotten)\s+(?:(?:[a-z]+ly|then|now|already|just|fully|still|yet)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
   // Coordinated events are evaluated independently (reviews
@@ -853,6 +867,12 @@ function uponClauseIsUnfulfilled(uponClause: string): boolean {
   // review 6567527806). "having" + participle (perfect) is the
   // finite completed form and is NOT rejected here.
   if (/\b(?:being|to\s+be|get|gets|getting|got|gotten)\s+(?:(?:[a-z]+ly|then|now|already|just|fully|still|yet)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
+    return true;
+  }
+  // A present-passive event ("is signed", "is countersigned") is a
+  // state or ongoing requirement, not a recorded completed event
+  // (SUZI#52 P1). The same check already guards after/when clauses.
+  if (/\b(?:is|are)\s+(?:(?:[a-z]+ly|then|now|already|just|fully)\s+)*(?:countersigned|notarized|signed|approved|obtained|granted|executed|received|completed|recorded|filed|issued)\b/i.test(clause)) {
     return true;
   }
   // Coordinated "upon" clauses are evaluated independently: every

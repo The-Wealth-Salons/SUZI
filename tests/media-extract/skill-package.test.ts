@@ -165,6 +165,86 @@ describe("downloadable skill package (skills/media.extract.v1)", () => {
     });
   }
 
+  // SUZI#52 P1: the packaged copy must apply the same consistent,
+  // fail-closed completion check across after/when/upon prerequisite
+  // types.
+  for (const text of [
+    "Elena Ruiz granted consent for photos upon confirmation that the release is signed.",
+    "Consent records: Elena Ruiz — photo — granted upon confirmation that the release is signed.",
+  ]) {
+    it(`packaged copy rejects a present-passive upon prerequisite: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result.status).toBe("failed");
+      if (result.status === "failed") {
+        expect(result.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+      }
+    });
+  }
+
+  for (const text of [
+    "Elena Ruiz granted consent for photos after the release being signed.",
+    "Consent records: Elena Ruiz — photo — granted after the release being signed.",
+  ]) {
+    it(`packaged copy rejects a non-finite after prerequisite: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      const result = await service.execute(input);
+      expect(result.status).toBe("failed");
+      if (result.status === "failed") {
+        expect(result.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+      }
+    });
+  }
+
+  it("packaged copy accepts a completed when prerequisite as a positive control", async () => {
+    const text = "Elena Ruiz granted consent for photos when she signed the release.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+        claim("c2", "consent_media_type", text, { value: "photo" }),
+        claim("c3", "consent_status", text, { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");

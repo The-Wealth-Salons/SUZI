@@ -1185,6 +1185,71 @@ describe("media.extract.v1 service: consent evidence support (P1 regression, rev
       expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
     });
   }
+
+  // SUZI#52 P1: consistent completion check across prerequisite types.
+  // Present-passive and non-finite qualifications must be rejected for
+  // after/when/upon; genuinely completed past-event controls pass.
+  for (const text of [
+    "Elena Ruiz granted consent for photos upon confirmation that the release is signed.",
+    "Consent records: Elena Ruiz — photo — granted upon confirmation that the release is signed.",
+  ]) {
+    it(`rejects a present-passive upon prerequisite: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  for (const text of [
+    "Elena Ruiz granted consent for photos after the release being signed.",
+    "Consent records: Elena Ruiz — photo — granted after the release being signed.",
+  ]) {
+    it(`rejects a non-finite after prerequisite: ${text.slice(0, 52)}…`, async () => {
+      const input = mediaInput({
+        requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = mediaOutput({
+        claims: [
+          claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+          claim("c2", "consent_media_type", text, { value: "photo" }),
+          claim("c3", "consent_status", text, { value: "granted" }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    });
+  }
+
+  it("accepts a completed when prerequisite as a positive control", async () => {
+    const text = "Elena Ruiz granted consent for photos when she signed the release.";
+    const input = mediaInput({
+      requested_fields: ["consent_subject_name", "consent_media_type", "consent_status"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = mediaOutput({
+      claims: [
+        claim("c1", "consent_subject_name", text, { value: "Elena Ruiz" }),
+        claim("c2", "consent_media_type", text, { value: "photo" }),
+        claim("c3", "consent_status", text, { value: "granted" }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("media.extract.v1 service: prose consent statements (P2 regression, review 6450727410)", () => {
