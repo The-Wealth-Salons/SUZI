@@ -646,6 +646,82 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     }
   });
 
+  it("rejects ownership when perhaps shields a negator in the packaged service (SUZI#54 review 6584693767 follow-through F1)", async () => {
+    const runPackaged = async (text: string) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Order bins", {
+            evidence: [ref("Marcus Bell will perhaps not order bins")],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+    const result = await runPackaged(
+      "Priya Nair: Marcus Bell will perhaps not order bins.",
+    );
+    expect(result.status).toBe("failed");
+    if (result.status === "failed") {
+      expect(result.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("splits a sequencing-adverb-led elided task in the packaged service (SUZI#54 review 6584693767 follow-through F2)", async () => {
+    const runPackaged = async (text: string, quote: string, dueDate: string | null, unknownReason: string | null) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref(quote)],
+            owner: "Sofia Reyes",
+            due_date: dueDate,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: unknownReason,
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+    // Borrowed deadline — must fail.
+    const borrowed = await runPackaged(
+      "Sofia Reyes: I will order bins by January 20, 2027 and then draft the schedule.",
+      "draft the schedule",
+      "January 20, 2027",
+      null,
+    );
+    expect(borrowed.status).toBe("failed");
+    if (borrowed.status === "failed") {
+      expect(borrowed.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+    // No borrowed deadline — ok.
+    const noDeadline = await runPackaged(
+      "Sofia Reyes: I will order bins by January 20, 2027 and then draft the schedule.",
+      "draft the schedule",
+      null,
+      "not_stated",
+    );
+    expect(noDeadline.status).toBe("ok");
+  });
+
   it("runs standalone: the packaged copy reproduces the sample's expected output", async () => {
     const input: unknown = JSON.parse(readFileSync(join(SKILL, "sample", "input.json"), "utf8"));
     const canned = readFileSync(join(SKILL, "sample", "mock-model-output.json"), "utf8");

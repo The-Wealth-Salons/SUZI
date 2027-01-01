@@ -2376,6 +2376,146 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
 
+  it("rejects ownership when perhaps shields a negator in a named assignment (SUZI#54 review 6584693767 follow-through F1)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will perhaps not order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("Marcus Bell will perhaps not order bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects ownership when maybe shields a negator in a named assignment (SUZI#54 review 6584693767 follow-through F1 control)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will maybe not order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("Marcus Bell will maybe not order bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("keeps the owner of an affirmative task when perhaps precedes the main verb without a negator (SUZI#54 review 6584693767 follow-through F1 control)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will perhaps order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("Marcus Bell will perhaps order bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("splits a sequencing-adverb-led elided task and blocks borrowed deadlines (SUZI#54 review 6584693767 follow-through F2)", async () => {
+    const text =
+      "Sofia Reyes: I will order bins by January 20, 2027 and then draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // Claim the second task with the first task's date — must fail.
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("draft the schedule")],
+          owner: "Sofia Reyes",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a sequencing-adverb-led elided task with no borrowed deadline (SUZI#54 review 6584693767 follow-through F2 control)", async () => {
+    const text =
+      "Sofia Reyes: I will order bins by January 20, 2027 and then draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    // Claim the second task without a date — ok.
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("draft the schedule")],
+          owner: "Sofia Reyes",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("splits and rejects a deadline borrowed across an also-led elided task (SUZI#54 review 6584693767 follow-through F2)", async () => {
+    const text =
+      "Sofia Reyes: I will order bins by January 20, 2027 and also draft the schedule.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Draft the schedule", {
+          evidence: [ref("draft the schedule")],
+          owner: "Sofia Reyes",
+          due_date: "January 20, 2027",
+          owner_unknown_reason: null,
+          due_date_unknown_reason: null,
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
   it("keeps the owner of an affirmative task with a not-for-profit object (review 6455660335)", async () => {
     const text =
       "Priya Nair: Marcus Bell will order bins by January 20, 2027 and will draft the not-for-profit proposal by February 10, 2027.";

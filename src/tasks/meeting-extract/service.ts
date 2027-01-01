@@ -795,6 +795,8 @@ function assignmentMatches(
         "far",
         "so",
         "indeed",
+        "perhaps",
+        "maybe",
       ]);
       for (let wi = 0; wi < tailWords.length; wi++) {
         const w = tailWords[wi]!;
@@ -1104,7 +1106,9 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // with an object after it (review 6454391658): "bedding by
       // January 20" is an object noun, while "preparing the
       // venue" is a task.
-      const secondWord = (spanWords[1] ?? "").toLowerCase();
+      const contentStart = spanIndex;
+      const firstVerbWord = normalizedSpanWords[contentStart] ?? "";
+      const secondVerbWord = (spanWords[contentStart + 1] ?? "").toLowerCase();
       // The -ing/-ed opening must be a FORM OF A KNOWN VERB with
       // an object after it (reviews 6454452989, 6454516679,
       // 6454574512): "negotiating contracts" is a task (negotiate
@@ -1114,13 +1118,15 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // deadline marker after the opening is a modifier, not an
       // object.
       const suffixVerb =
-        ELIDED_TASK_VERB_FORMS.has(firstWord) &&
-        secondWord.length > 0 &&
-        !/^(?:for|with|in|on|at|to|from|of|by|before|until|due)$/.test(secondWord);
+        ELIDED_TASK_VERB_FORMS.has(firstVerbWord) &&
+        secondVerbWord.length > 0 &&
+        !/^(?:for|with|in|on|at|to|from|of|by|before|until|due)$/.test(secondVerbWord);
       const verbLike =
-        ELIDED_TASK_VERBS.has(firstWord) ||
+        ELIDED_TASK_VERBS.has(firstVerbWord) ||
         suffixVerb ||
-        /^[a-z]+\s+(?:the|a|an|this)\s+[a-z]+/i.test(span);
+        /^[a-z]+\s+(?:the|a|an|this)\s+[a-z]+/i.test(
+          spanWords.slice(contentStart).join(" "),
+        );
       // A span carrying its OWN explicit deadline is a separate
       // task whatever verb opens it (review 6453773002): the
       // date-based split the verb gate replaced must keep working
@@ -1287,6 +1293,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
           "far",
           "so",
           "indeed",
+          "perhaps",
+          "maybe",
         ]);
         for (let wi = 0; wi < tailWords.length; wi++) {
           if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
@@ -1351,6 +1359,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
               "far",
               "so",
               "indeed",
+              "perhaps",
+              "maybe",
             ]);
             for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
               if (isNegatorPhrase(anchorWords, wi)) {
@@ -1401,6 +1411,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
             "far",
             "so",
             "indeed",
+            "perhaps",
+            "maybe",
           ]);
           for (let wi = 0; wi < anchorWords.length; wi++) {
             if (isNegatorPhrase(anchorWords, wi)) {
@@ -1521,6 +1533,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
           "far",
           "so",
           "indeed",
+          "perhaps",
+          "maybe",
         ]);
         for (let wi = clauseIndex + 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
@@ -1695,6 +1709,8 @@ function segmentStatesFirstPersonCommitment(segment: string): boolean {
     "far",
     "so",
     "indeed",
+    "perhaps",
+    "maybe",
   ]);
   for (let ti = 0; ti < nextTokens.length; ti++) {
     const t = nextTokens[ti]!;
