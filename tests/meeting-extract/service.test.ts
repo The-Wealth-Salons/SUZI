@@ -3198,6 +3198,79 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("resets anchor polarity on explicit subject switch (SUZI#54 review 6580807498 follow-through)", async () => {
+    // A subject switch within a segment must seed polarity from the
+    // governing assignment in the current clause, not from the first
+    // subject.  When `matches.find(m => m.start === 0)` is evaluated
+    // for a later clause whose start > 0, it wrongly returns the
+    // first subject and inherits that subject's negation/tentativeness
+    // instead of the current clause's classification.
+    const cases: {
+      text: string;
+      quote: string;
+      action: string;
+      owner: string;
+      expected: string | undefined;
+    }[] = [
+      {
+        // Negative first subject → affirmative second subject:
+        // Sofia's continuation must inherit her AFFIRMATIVE polarity.
+        text: "Priya Nair: Marcus Bell won't draft the schedule and Sofia Reyes will order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Sofia Reyes",
+        expected: undefined, // VALID — Sofia's affirmative polarity carries.
+      },
+      {
+        // Affirmative first subject → negative second subject:
+        // Sofia's continuation must inherit her NEGATIVE polarity.
+        text: "Priya Nair: Marcus Bell will draft the schedule and Sofia Reyes won't order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Sofia Reyes",
+        expected: "CLAIM_INTEGRITY_INVALID",
+      },
+      {
+        // Tentative first subject → affirmative second subject:
+        // Sofia's continuation must inherit her AFFIRMATIVE polarity.
+        text: "Priya Nair: Marcus Bell might draft the schedule and Sofia Reyes will order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Sofia Reyes",
+        expected: undefined, // VALID — Sofia's affirmative polarity carries.
+      },
+      {
+        // Affirmative first subject → tentative second subject:
+        // Sofia's continuation must inherit her TENTATIVE polarity.
+        text: "Priya Nair: Marcus Bell will draft the schedule and Sofia Reyes might order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+        owner: "Sofia Reyes",
+        expected: "CLAIM_INTEGRITY_INVALID",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: c.owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe(c.expected);
+    }
+  });
+
   it("normalizes curly apostrophes in the elided-auxiliary split gate (review 6579308288)", async () => {
     // An elided clause with a curly-apostrophe contraction must split
     // off from a prior affirmative clause, so the negated task and any

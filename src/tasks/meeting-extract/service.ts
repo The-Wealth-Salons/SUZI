@@ -1150,8 +1150,13 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // assignmentMatches, including contracted negatives and multi-word
       // names. Seed anchor state from it so a negated named anchor never
       // passes itself off as affirmative (SUZI#54 review 6580807498).
+      // Position zero belongs to the first clause only; later
+      // explicit subjects within their own clause must use a
+      // range-local match so a subject switch resets polarity
+      // rather than inheriting the first subject's state
+      // (SUZI#54 review 6580807498 follow-through).
       const governingMatch =
-        matches.find((match) => match.start === 0) ??
+        (start === 0 ? matches.find((match) => match.start === 0) : undefined) ??
         matches.find((match) => match.start >= start && match.start < end);
       let anchorNegated = governingMatch?.negated ?? false;
       let anchorTentative = governingMatch?.tentative ?? false;
