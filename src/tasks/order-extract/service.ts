@@ -2100,7 +2100,10 @@ function evaluateValueSupport(
             if (!occurrenceOk) {
               segOffset += effectiveSegment.length;
               // Skip over merged address-continuation segments so the
-              // outer loop advances correctly.
+              // outer loop advances correctly.  Do NOT add
+              // next.tokens.length to segOffset: effectiveSegment
+              // already includes the merged continuation tokens
+              // (review PRR_kwDOVcqe487LKNxV).
               if (ADDRESS_LIKE_FIELDS.has(field)) {
                 let j = si + 1;
                 while (j < segments.length) {
@@ -2108,7 +2111,6 @@ function evaluateValueSupport(
                   if (next.boundaryBefore !== "newline") break;
                   if (next.labelIndices.size > 0 || next.conceptLabelIndices.size > 0 || segmentStartsWithStatementConcept(next.tokens)) break;
                   if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
-                  segOffset += next.tokens.length;
                   j++;
                 }
                 if (j > si + 1) si = j - 1; // outer for will increment past merged
@@ -2396,6 +2398,10 @@ function evaluateValueSupport(
           }
           // Advance segment offset.
           segOffsetNumeric += effSeg.length;
+          // Skip merged address-continuation segments past the outer
+          // loop.  Do NOT add next.tokens.length to segOffsetNumeric:
+          // effSeg already includes the merged continuation tokens
+          // (review PRR_kwDOVcqe487LKNxV).
           if (ADDRESS_LIKE_FIELDS.has(field)) {
             let j = si + 1;
             while (j < segments.length) {
@@ -2403,7 +2409,6 @@ function evaluateValueSupport(
               if (next.boundaryBefore !== "newline") break;
               if (next.labelIndices.size > 0 || next.conceptLabelIndices.size > 0 || segmentStartsWithStatementConcept(next.tokens)) break;
               if (NUMERIC_TOKEN_RE.test(next.tokens[0]!) && next.tokens.some((t) => !NUMERIC_TOKEN_RE.test(t))) break;
-              segOffsetNumeric += next.tokens.length;
               j++;
             }
             if (j > si + 1) si = j - 1;

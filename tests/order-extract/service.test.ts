@@ -3578,6 +3578,27 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
   });
+
+  // Address-continuation offset double-count (review
+  // PRR_kwDOVcqe487LKNxV): effectiveSegment already includes merged
+  // continuation tokens, so the skip loop must not add them to the
+  // offset a second time.  A shortened quote that omits a wrong
+  // seller-address label across a newline but includes a later
+  // correctly governed delivery-address occurrence must not have
+  // its valid occurrence displaced outside _quoteTokenSpan.
+  it("accepts a delivery_address shortened quote that omits a seller-address continuation but includes a later delivery-address occurrence", async () => {
+    const text = "Seller address: Main Street\nSpringfield; Delivery address: Springfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Main Street\nSpringfield; Delivery address: Springfield")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

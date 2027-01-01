@@ -845,4 +845,25 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
+
+  // Address-continuation offset double-count (review
+  // PRR_kwDOVcqe487LKNxV): effectiveSegment already includes merged
+  // continuation tokens, so the skip loop must not add them to the
+  // offset a second time.
+  it("accepts a delivery_address shortened quote that omits a seller-address continuation but includes a later delivery-address occurrence (packaged copy)", async () => {
+    const text = "Seller address: Main Street\nSpringfield; Delivery address: Springfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Springfield", { evidence: [ref("Main Street\nSpringfield; Delivery address: Springfield", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });
