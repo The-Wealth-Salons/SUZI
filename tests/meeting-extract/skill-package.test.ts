@@ -492,6 +492,94 @@ describe("downloadable skill package (skills/meeting.extract.v1)", () => {
     expect(fpContinuationControl.status).toBe("ok");
   });
 
+  it("rejects adverb-prefixed bare-negator coordinated tasks in the packaged copy (SUZI#54 review 6584693767)", async () => {
+    const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", action, {
+            evidence: [ref(quote)],
+            owner,
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const service = createSkillService({
+        adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+      });
+      return service.execute(input);
+    };
+
+    // Named-subject adverb-prefixed denials: rejected.
+    const namedThen = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and then not draft the schedule.",
+      "draft the schedule",
+      "Marcus Bell",
+      "Draft the schedule",
+    );
+    expect(namedThen.status).toBe("failed");
+    if (namedThen.status === "failed") {
+      expect(namedThen.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    const namedAlso = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and also not draft the schedule.",
+      "draft the schedule",
+      "Marcus Bell",
+      "Draft the schedule",
+    );
+    expect(namedAlso.status).toBe("failed");
+    if (namedAlso.status === "failed") {
+      expect(namedAlso.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // First-person adverb-prefixed denials: rejected.
+    const fpThen = await runPackaged(
+      "Priya Nair: I will order bins and then not draft the schedule.",
+      "draft the schedule",
+      "Priya Nair",
+      "Draft the schedule",
+    );
+    expect(fpThen.status).toBe("failed");
+    if (fpThen.status === "failed") {
+      expect(fpThen.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    const fpAlso = await runPackaged(
+      "Priya Nair: I will order bins and also not draft the schedule.",
+      "draft the schedule",
+      "Priya Nair",
+      "Draft the schedule",
+    );
+    expect(fpAlso.status).toBe("failed");
+    if (fpAlso.status === "failed") {
+      expect(fpAlso.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+
+    // Subsequent affirmative task still inherits the owner (control).
+    const namedContinuationControl = await runPackaged(
+      "Priya Nair: Marcus Bell will order bins and then not draft the schedule and send the report.",
+      "send the report",
+      "Marcus Bell",
+      "Send the report",
+    );
+    expect(namedContinuationControl.status).toBe("ok");
+
+    const fpContinuationControl = await runPackaged(
+      "Priya Nair: I will order bins and also not draft the schedule and send the report.",
+      "send the report",
+      "Priya Nair",
+      "Send the report",
+    );
+    expect(fpContinuationControl.status).toBe("ok");
+  });
+
   it("keeps subordinate negation in an anchor separate from the anchor's polarity (SUZI#54 review 6580742203 follow-through)", async () => {
     const runPackaged = async (text: string, quote: string, owner: string, action: string) => {
       const input = meetingInput({

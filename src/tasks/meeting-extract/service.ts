@@ -647,6 +647,63 @@ function isNegatorPhrase(words: string[], wi: number, opts?: { skipInFact?: bool
   return false;
 }
 
+// Adverbs that can precede the real auxiliary/negator in a
+// coordinated elided clause ("and then not draft…", "and also
+// never draft…"). Skipping this prefix lets the split and polarity
+// gates see the governing word (SUZI#54 review 6584693767).
+const COORDINATED_PREFIX_ADVERBS = new Set([
+  "then",
+  "also",
+  "now",
+  "next",
+  "finally",
+  "additionally",
+  "subsequently",
+  "afterwards",
+  "later",
+  "already",
+  "just",
+  "fully",
+  "still",
+  "yet",
+  "almost",
+  "quite",
+  "rather",
+  "even",
+  "too",
+  "very",
+  "most",
+  "more",
+  "less",
+  "least",
+  "much",
+  "far",
+  "so",
+  "indeed",
+  "perhaps",
+  "maybe",
+  "here",
+  "there",
+]);
+
+function skipAdverbPrefix(words: string[]): number {
+  let wi = 0;
+  while (wi < words.length) {
+    const w = words[wi]!;
+    if (w === "in" && words[wi + 1] === "fact") {
+      wi += 2;
+      continue;
+    }
+    if (isNegatorPhrase(words, wi)) break;
+    if (COORDINATED_PREFIX_ADVERBS.has(w) || /(?:ly)$/.test(w)) {
+      wi += 1;
+      continue;
+    }
+    break;
+  }
+  return wi;
+}
+
 // Auxiliaries that make a named-subject clause non-committal:
 // might/may/could/would are tentative; should is advisory and
 // likewise does not establish ownership (review 6576642484).
@@ -984,13 +1041,24 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // Normalize curly apostrophes to ASCII before testing against
       // the ASCII-only contraction regex (review 6579308288).
       const firstWord = (spanWords[0] ?? "").toLowerCase().replace(/[\u2019’]/g, "'");
+      const normalizedSpanWords = spanWords.map((w) =>
+        w
+          .toLowerCase()
+          .replace(/[\u2019’]/g, "'")
+          .replace(/[^a-z'-]/g, ""),
+      );
+      const spanIndex = skipAdverbPrefix(normalizedSpanWords);
+      const firstContentWord = normalizedSpanWords[spanIndex] ?? "";
       // Include advisory auxiliaries in the elided split gate.
       // "Should", "might/may/could/would" and contracted negatives
       // all start non-committal elided clauses (review 6577231518
-      // finding 3).
+      // finding 3).  The prefix may be sequencing adverbs ("and then
+      // will", "and also will") or ordinary adverbs ("and definitely
+      // will"); skip them so the real auxiliary/negator is classified
+      // (SUZI#54 review 6584693767).
       const auxiliaryLed =
         /^(?:will|shall|would|can|could|may|might|must|should|won't|wouldn't|couldn't|mightn't|shouldn't|shan't|can't)$/.test(
-          firstWord,
+          firstContentWord,
         );
       if (auxiliaryLed) {
         if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
@@ -1009,16 +1077,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // instead of borrowing the prior affirmative owner
       // (SUZI#54 review 3db29f77-f57f-495f-a115-9ff0d6ef7c26).
       const negatorLed =
-        /^(?:not|never)$/.test(firstWord) ||
-        isNegatorPhrase(
-          spanWords.map((w) =>
-            w
-              .toLowerCase()
-              .replace(/[\u2019’]/g, "'")
-              .replace(/[^a-z'-]/g, ""),
-          ),
-          0,
-        );
+        /^(?:not|never)$/.test(firstContentWord) ||
+        isNegatorPhrase(normalizedSpanWords, spanIndex);
       if (negatorLed) {
         if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
         splitStarts.push(verbStart);
@@ -1410,12 +1470,18 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // auxiliaries themselves. A bare negator opener
       // ("and not draft the schedule", "and in no way draft…",
       // "and at no point draft…") is a direct denial of the
-      // coordinated task and carries no named assignee
-      // (SUZI#54 reviews 6583229468 and 3db29f77-f57f-495f-a115-9ff0d6ef7c26).
-      const bareNegatorOpener = isNegatorPhrase(clauseWords, 0);
+      // coordinated task and carries no named assignee. The same
+      // applies when an adverb prefix precedes the negator
+      // ("and then not draft…", "and also never draft…") — the
+      // prefix is skipped so the real opener is classified
+      // (SUZI#54 reviews 6583229468, 3db29f77-f57f-495f-a115-9ff0d6ef7c26,
+      // and 6584693767).
+      const clauseIndex = skipAdverbPrefix(clauseWords);
+      const firstContentWord = clauseWords[clauseIndex] ?? "";
+      const bareNegatorOpener =
+        /^(?:not|never)$/.test(firstContentWord) || isNegatorPhrase(clauseWords, clauseIndex);
       let clauseNegated =
-        /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "") ||
-        bareNegatorOpener;
+        /\b\w+n['\u2019’t]t\b/i.test(firstContentWord) || bareNegatorOpener;
       // Classify only the governing auxiliary / adverb prefix,
       // stopping at the main verb, so a subordinate "won't"
       // does not negate an otherwise affirmative governing
@@ -1424,8 +1490,8 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // itself, so polarity is already decided.
       if (
         !bareNegatorOpener &&
-        (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
-          /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? ""))
+        (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(firstContentWord) ||
+          /\b\w+n['\u2019’t]t\b/i.test(firstContentWord))
       ) {
         // Scan the adverb prefix for negation, stopping at the
         // main verb — the first non-adverb word (review 6456463517).
@@ -1456,7 +1522,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
           "so",
           "indeed",
         ]);
-        for (let wi = 1; wi < clauseWords.length; wi++) {
+        for (let wi = clauseIndex + 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
           if (isNegatorPhrase(clauseWords, wi)) {
             clauseNegated = true;
@@ -1479,7 +1545,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // is not a committed assignment and must not inherit the prior
       // named assignee as if it were (SUZI#54 P1). "should" is also
       // advisory/non-committal.
-      const tentativeModalLed = /^(?:might|may|could|would|should)$/.test(clauseWords[0] ?? "");
+      const tentativeModalLed = /^(?:might|may|could|would|should)$/.test(firstContentWord);
       // Update the chain state for this clause and any following
       // bare-verb elided clauses (SUZI#54 P1 round 2). Its own
       // auxiliary wins; otherwise the inherited state from a previous
@@ -1494,7 +1560,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       } else if (clauseNegated && !bareNegatorOpener) {
         inheritedNegative = true;
         inheritedTentative = false;
-      } else if (/^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")) {
+      } else if (/^(?:will|shall|can|must)\b/i.test(firstContentWord)) {
         // An affirmative auxiliary-led clause (will/shall/can/must)
         // explicitly commits again, cancelling a previous tentative or
         // negative chain. "should" does not count as affirmative.

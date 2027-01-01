@@ -2222,6 +2222,87 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("rejects ownership of an adverb-prefixed bare-negator coordinated task in a named-subject chain (SUZI#54 review 6584693767)", async () => {
+    const cases = [
+      "Priya Nair: Marcus Bell will order bins and then not draft the schedule.",
+      "Priya Nair: Marcus Bell will order bins and also not draft the schedule.",
+    ];
+    for (const text of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref("draft the schedule")],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("rejects ownership of an adverb-prefixed bare-negator coordinated task in a first-person chain (SUZI#54 review 6584693767)", async () => {
+    const cases = [
+      "Priya Nair: I will order bins and then not draft the schedule.",
+      "Priya Nair: I will order bins and also not draft the schedule.",
+    ];
+    for (const text of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Draft the schedule", {
+            evidence: [ref("draft the schedule")],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps affirmative ownership of a non-negated coordinated task after an adverb-prefixed negator-led clause (SUZI#54 review 6584693767 control)", async () => {
+    const cases = [
+      "Priya Nair: Marcus Bell will order bins and then not draft the schedule and send the report.",
+      "Priya Nair: Marcus Bell will order bins and also not draft the schedule and send the report.",
+    ];
+    for (const text of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", "Send the report", {
+            evidence: [ref("send the report")],
+            owner: "Marcus Bell",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+  });
+
   it("keeps affirmative ownership of a non-negated coordinated task after a multi-word-negator-led clause (SUZI#54 review 3db29f77-f57f-495f-a115-9ff0d6ef7c26 control)", async () => {
     const cases = [
       "Priya Nair: Marcus Bell will order bins and in no way draft the schedule and send the report.",
