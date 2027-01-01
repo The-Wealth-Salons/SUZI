@@ -609,4 +609,59 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     const result = await service.execute(input);
     expect(result.status).toBe("ok");
   });
+
+  // P1: a later labeled line must not make an address continuation
+  // look like a field boundary (review PRR_kwDOVcqe488AAAABh6MRYA
+  // follow-up, packaged copy).
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label when a later line has a field label (packaged copy)", async () => {
+    const text = "Seller address: 12 Main Street\nTotal Street\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects a delivery_address claim whose shortened quote drops a billing-address label when a later line has a field label (packaged copy)", async () => {
+    const text = "Billing address: 99 Elm Street\nTax Lane\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Tax Lane", { evidence: [ref("Tax Lane", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  // Positive control: delivery-address with later labeled line.
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label when a later line has a field label (packaged copy)", async () => {
+    const text = "Delivery address: 12 Main Street\nTotal Street\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
 });

@@ -3368,6 +3368,56 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     const { result } = await run(input, output);
     expect(result.status).toBe("ok");
   });
+
+  // P1: a later labeled line ("Notes: Gift wrap") must not make an
+  // ordinary address continuation ("Total Street") look like a new
+  // field boundary.  The raw-text field-label check must inspect
+  // only the current continuation line, not subsequent lines
+  // (review PRR_kwDOVcqe488AAAABh6MRYA follow-up).
+  it("rejects a delivery_address claim whose shortened quote drops a seller-address label when a later line has a field label", async () => {
+    const text = "Seller address: 12 Main Street\nTotal Street\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects a delivery_address claim whose shortened quote drops a billing-address label when a later line has a field label", async () => {
+    const text = "Billing address: 99 Elm Street\nTax Lane\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Tax Lane", { evidence: [ref("Tax Lane")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  // Positive control: a delivery-address continuation with a later
+  // labeled line, under a genuine delivery-address label — the
+  // address must still be accepted.
+  it("accepts a delivery_address claim whose shortened quote expands into a delivery-address label when a later line has a field label", async () => {
+    const text = "Delivery address: 12 Main Street\nTotal Street\nNotes: Gift wrap";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "Total Street", { evidence: [ref("Total Street")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
 });
 
 describe("order.extract.v1 service: multiple sources", () => {

@@ -1534,6 +1534,14 @@ function supportTextForRef(
     let p = lineStart;
     while (p < block.length && (block[p] === " " || block[p] === "\t")) p++;
     const lineAfter = block.slice(p, Math.min(p + 120, block.length));
+    // Bound raw-text label detection to the first line only — a
+    // label on a later line must not make this continuation look
+    // like a field boundary (review PRR_kwDOVcqe488AAAABh6MRYA
+    // follow-up: "Total Street\nNotes: Gift wrap" — the "Notes:"
+    // on line 3 must not break the address continuation on line 2).
+    const firstLine = lineAfter.includes("\n")
+      ? lineAfter.slice(0, lineAfter.indexOf("\n"))
+      : lineAfter;
     const tokens = normalizeForValueSupport(lineAfter);
     // If the line starts with a field label, the newline IS a
     // boundary — we must not cross into a different field's text.
@@ -1543,7 +1551,7 @@ function supportTextForRef(
     // concepts ("seller address") are detected from tokens alone
     // because they are multi-word and unlikely to be street names
     // (review PRR_kwDOVcqe488AAAABh6MRYA).
-    return RAW_FIELD_LABEL_RE.test(lineAfter.trimStart()) ||
+    return RAW_FIELD_LABEL_RE.test(firstLine.trimStart()) ||
       segmentStartsWithStatementConcept(tokens);
   };
   const isBoundary = (i: number): boolean => {
