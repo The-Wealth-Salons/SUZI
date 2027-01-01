@@ -1237,11 +1237,14 @@ function clausesForSegment(segment: string): SegmentClause[] {
           .replace(/[\u2019’]/g, "'")
           .replace(/[^a-z'-]/g, ""),
       );
-      // Normalize apostrophes and scan the whole clause for a
-      // contracted negative, not just the first three words, so
-      // multi-word names do not escape detection.
-      let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(text);
-      if (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "")) {
+      // Contracted negatives (won't/wouldn't/couldn't/…) are
+      // auxiliaries themselves. Classify only the governing
+      // auxiliary / adverb prefix, stopping at the main verb,
+      // so a subordinate "won't" does not negate an otherwise
+      // affirmative governing clause (SUZI#54 review 6580169829).
+      let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "");
+      if (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
+          /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "")) {
         // Scan the adverb prefix for negation, stopping at the
         // main verb — the first non-adverb word (review 6456463517).
         // This keeps subordinate negation ("ensure … at no point")
@@ -1255,6 +1258,10 @@ function clausesForSegment(segment: string): SegmentClause[] {
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
           if (isNegatorPhrase(clauseWords, wi)) {
+            clauseNegated = true;
+            break;
+          }
+          if (/\b\w+n['\u2019’t]t\b/i.test(w)) {
             clauseNegated = true;
             break;
           }
