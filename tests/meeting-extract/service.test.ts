@@ -2445,6 +2445,98 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("rejects ownership when a frequency adverb (often) shields a negator in a named assignment (review 6585358971 P1)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will often not order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("Marcus Bell will often not order bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects ownership when a frequency adverb (often) shields a negator in a first-person assignment (review 6585358971 P1)", async () => {
+    const text =
+      "Priya Nair: I will often not order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("I will often not order bins")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts ownership when a frequency adverb (often) precedes the main verb without a negator in a named assignment (review 6585358971 P1 control)", async () => {
+    const text =
+      "Priya Nair: Marcus Bell will often order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("Marcus Bell will often order bins")],
+          owner: "Marcus Bell",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
+  it("accepts ownership when a frequency adverb (often) precedes the main verb without a negator in a first-person assignment (review 6585358971 P1 control)", async () => {
+    const text =
+      "Priya Nair: I will often order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("I will often order bins")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("splits a sequencing-adverb-led elided task and blocks borrowed deadlines (SUZI#54 review 6584693767 follow-through F2)", async () => {
     const text =
       "Sofia Reyes: I will order bins by January 20, 2027 and then draft the schedule.";
