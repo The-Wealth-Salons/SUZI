@@ -29,7 +29,7 @@
     "hash-evidence": "tsx scripts/hash-evidence.ts"
   },
   "overrides": {
-    "rolldown": "1.2.1"
+    "rolldown": "1.5.1"
   },
   "dependencies": {
     "@amplitude/analytics-browser": "2.55.3",
