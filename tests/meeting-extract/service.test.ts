@@ -2878,6 +2878,98 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("propagates negation from a contracted-negative first-person anchor (SUZI#54 review 6581948386)", async () => {
+    // "I'll not order bins and send the report." —
+    // the contracted "I'll" must seed negative polarity so the
+    // elided "send the report" is also negated and the speaker
+    // is not committed.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I'll not order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("propagates negation from a going-to negative first-person anchor (SUZI#54 review 6581948386)", async () => {
+    // "I'm going to not order bins and send the report." —
+    // same as I'll not: the going-to form must seed negative
+    // polarity so the elided "send the report" is also negated.
+    const cases: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I'm going to not order bins and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of cases) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("keeps affirmative contracted first-person commitment across elided clauses (SUZI#54 review 6581948386 control)", async () => {
+    // "I'll order bins and send the report." —
+    // an affirmative I'll must still commit the speaker through
+    // to elided clauses.
+    const text = "Priya Nair: I'll order bins and send the report.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Send the report", {
+          evidence: [ref("send the report")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("keeps intermediate-might chain control returning no assignee (SUZI#54 CLASS-2 control)", async () => {
     // A negative anchor followed by a tentative-modal elided clause
     // and then a bare-verb clause: the tentative modal ("might")

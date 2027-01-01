@@ -1200,24 +1200,40 @@ function clausesForSegment(segment: string): SegmentClause[] {
               break;
           }
         }
-      } else if (/^i\b/i.test(text)) {
+      } else {
         // First-person commitment without a leading auxiliary
-        // ("I definitely will not order bins"): scan past the
-        // subject for negation/tentative.
-        const tailWords = anchorWords.slice(1);
-        for (let wi = 0; wi < tailWords.length; wi++) {
-          if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
-            anchorTentative = true;
-            break;
-          }
-          if (/^(?:will|shall|can|must)$/.test(tailWords[wi]!)) break;
-          if (isNegatorPhrase(tailWords, wi)) {
-            anchorNegated = true;
-            break;
-          }
-          if (CONTRACTED_NEGATIVES.has(tailWords[wi]!)) {
-            anchorNegated = true;
-            break;
+        // ("I definitely will not order bins", "I'll not …",
+        // "I'm going to not …").  The commitment may sit behind a
+        // speaker label ("Priya Nair: I'll not …"), so locate it
+        // with FIRST_PERSON_COMMITMENT instead of requiring the
+        // clause to start with "I" (SUZI#54 review 6581948386).
+        const fpMatch = FIRST_PERSON_COMMITMENT.exec(text);
+        if (fpMatch !== null) {
+          const after = text.slice((fpMatch.index ?? 0) + fpMatch[0].length);
+          const tailWords = after
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((w) =>
+              w
+                .toLowerCase()
+                .replace(/[\u2019’]/g, "'")
+                .replace(/[^a-z'-]/g, ""),
+            );
+          for (let wi = 0; wi < tailWords.length; wi++) {
+            if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
+              anchorTentative = true;
+              break;
+            }
+            if (/^(?:will|shall|can|must)$/.test(tailWords[wi]!)) break;
+            if (isNegatorPhrase(tailWords, wi)) {
+              anchorNegated = true;
+              break;
+            }
+            if (CONTRACTED_NEGATIVES.has(tailWords[wi]!)) {
+              anchorNegated = true;
+              break;
+            }
           }
         }
       }
