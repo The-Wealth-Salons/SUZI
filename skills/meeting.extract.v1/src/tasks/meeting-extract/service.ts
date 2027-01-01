@@ -1004,7 +1004,21 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // rejects ownership — without the split the negator stays
       // inside the anchor clause, whose affirmative auxiliary
       // certifies the denied task.
-      const negatorLed = /^(?:not|never)$/.test(firstWord);
+      // The shared negator recogniser also covers multi-word phrases
+      // ("in no way", "at no point", "no longer") so they split here
+      // instead of borrowing the prior affirmative owner
+      // (SUZI#54 review 3db29f77-f57f-495f-a115-9ff0d6ef7c26).
+      const negatorLed =
+        /^(?:not|never)$/.test(firstWord) ||
+        isNegatorPhrase(
+          spanWords.map((w) =>
+            w
+              .toLowerCase()
+              .replace(/[\u2019’]/g, "'")
+              .replace(/[^a-z'-]/g, ""),
+          ),
+          0,
+        );
       if (negatorLed) {
         if (/^[A-Z]/.test(span) || /^i\b/i.test(span)) continue;
         splitStarts.push(verbStart);
@@ -1393,13 +1407,15 @@ function clausesForSegment(segment: string): SegmentClause[] {
           .replace(/[^a-z'-]/g, ""),
       );
       // Contracted negatives (won't/wouldn't/couldn't/…) are
-      // auxiliaries themselves. A bare "not"/"never" opener
-      // ("and not draft the schedule") is a direct denial of
-      // the coordinated task and carries no named assignee
-      // (SUZI#54 review 6583229468).
+      // auxiliaries themselves. A bare negator opener
+      // ("and not draft the schedule", "and in no way draft…",
+      // "and at no point draft…") is a direct denial of the
+      // coordinated task and carries no named assignee
+      // (SUZI#54 reviews 6583229468 and 3db29f77-f57f-495f-a115-9ff0d6ef7c26).
+      const bareNegatorOpener = isNegatorPhrase(clauseWords, 0);
       let clauseNegated =
         /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "") ||
-        /^(?:not|never)$/.test(clauseWords[0] ?? "");
+        bareNegatorOpener;
       // Classify only the governing auxiliary / adverb prefix,
       // stopping at the main verb, so a subordinate "won't"
       // does not negate an otherwise affirmative governing
@@ -1407,7 +1423,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // bare negator openers — the clause starts with the negator
       // itself, so polarity is already decided.
       if (
-        !/^(?:not|never)$/.test(clauseWords[0] ?? "") &&
+        !bareNegatorOpener &&
         (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
           /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? ""))
       ) {
@@ -1475,7 +1491,7 @@ function clausesForSegment(segment: string): SegmentClause[] {
       if (tentativeModalLed) {
         inheritedTentative = true;
         inheritedNegative = false;
-      } else if (clauseNegated && !/^(?:not|never)$/.test(clauseWords[0] ?? "")) {
+      } else if (clauseNegated && !bareNegatorOpener) {
         inheritedNegative = true;
         inheritedTentative = false;
       } else if (/^(?:will|shall|can|must)\b/i.test(clauseWords[0] ?? "")) {
