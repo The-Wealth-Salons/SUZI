@@ -1155,6 +1155,54 @@ describe("meeting.extract.v1 service: model output failures", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("rejects the speaker as owner when the first-person commitment is embedded reported speech (review 6585936496 P1)", async () => {
+    // Priya is reporting Marcus's words — "I" refers to Marcus, not Priya.
+    const text = 'Priya Nair: Marcus Bell said "I will order bins".';
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("I will order bins")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("failed");
+    if (result.status === "failed") {
+      expect(result.error.code).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
+  it("accepts the speaker as owner when the first-person commitment is the speaker's direct words (affirmative control for review 6585936496 P1)", async () => {
+    const text = "Priya Nair: I will order bins.";
+    const input = meetingInput({
+      requested_fields: ["action_items"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = meetingOutput({
+      claims: [
+        claim("c1", "action_items", "Order bins", {
+          evidence: [ref("I will order bins")],
+          owner: "Priya Nair",
+          due_date: null,
+          owner_unknown_reason: null,
+          due_date_unknown_reason: "not_stated",
+        }),
+      ],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("accepts each action item in a multi-speaker block with its own owner and due date (review 6450714498)", async () => {
     const text =
       "Sofia Reyes: I will draft the volunteer schedule by January 20, 2027. Priya Nair: Marcus Bell will order the storage bins. Tom Okafor: I will contact the bakery about donations.";

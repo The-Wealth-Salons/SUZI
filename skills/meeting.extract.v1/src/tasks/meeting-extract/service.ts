@@ -1830,6 +1830,129 @@ function thirdPartyAssigneeInSegment(segment: string): string | null {
 }
 
 /**
+ * True when a first-person commitment in `clauseText` is the speaker's
+ * own words rather than reported/quoted speech attributed to someone
+ * else.  The function detects embedded reported speech of the form
+ * `<Name> said "I will …"` — where "I" refers to the reporting
+ * subject, not to the governing speaker — and fails closed when that
+ * attribution cannot be established.
+ *
+ * Detection strategy:
+ * 1. If the first-person commitment falls inside quotation marks
+ *    (ASCII double or single quotes, or their curly variants), look
+ *    for a preceding reporting clause whose subject is a name.
+ * 2. If the subject of the reporting verb identifies the speaker, the
+ *    commitment is the speaker's paraphrase of their OWN reported
+ *    statement ("Priya Nair: I said I will order bins") — this is
+ *    accepted because the speaker affirms the commitment.
+ * 3. If the subject is a different name, it is another person's
+ *    commitment reported by the speaker — rejected.
+ * 4. Quoted text with NO detectable reporting subject fails closed.
+ *
+ * Clauses without embedded quotation marks pass through (the "I" is
+ * the segment speaker's own subject).
+ */
+function firstPersonCommitmentBelongsToSpeaker(
+  clauseText: string,
+  speaker: string,
+): boolean {
+  // Locate the first-person commitment within the clause.  Because
+  // segmentStatesFirstPersonCommitment already matched, we can find it.
+  const fpMatch = FIRST_PERSON_COMMITMENT.exec(clauseText);
+  if (fpMatch === null) return true; // no FP commitment at all → not our concern
+  const fpStart = fpMatch.index ?? 0;
+
+  // Check whether the commitment falls inside quotation marks.
+  // We walk backwards from the FP start to see if an unclosed quote
+  // precedes it, then forward to see if a closing quote follows.
+  const openQuotes = new Map<string, string>([
+    ['"', '"'], ['"', '"'], ['\u201C', '\u201D'],
+    ["'", "'"], ["'", "'"], ['\u2018', '\u2019'],
+  ]);
+
+  // Find the nearest unclosed opening quote before fpStart.
+  let openingQuote: string | null = null;
+  let openingQuotePos = -1;
+  for (let i = fpStart - 1; i >= 0; i--) {
+    const ch = clauseText[i]!;
+    if (openQuotes.has(ch)) {
+      // Is this quote closed before fpStart?
+      const closer = openQuotes.get(ch)!;
+      const closeIdx = clauseText.indexOf(closer, i + 1);
+      if (closeIdx === -1 || closeIdx >= fpStart) {
+        // Not closed before the FP → this is the opening quote
+        openingQuote = closer;
+        openingQuotePos = i;
+        break;
+      }
+    }
+    // Also handle the case where a closer appears without an opener
+    // before fpStart: check if there's a matching opener further back.
+    for (const [open, close] of openQuotes) {
+      if (ch === close) {
+        const openIdx = clauseText.lastIndexOf(open, i - 1);
+        if (openIdx >= 0) {
+          i = openIdx; // skip past the pair
+          break;
+        }
+      }
+    }
+  }
+
+  if (openingQuote === null) return true; // not inside quotes → speaker's own words
+
+  // Find the closing quote after fpStart.
+  const closePos = clauseText.indexOf(openingQuote, fpStart + fpMatch[0].length);
+  if (closePos === -1) return true; // unclosed quote? → conservative: accept
+
+  // The first-person commitment IS inside quoted text.
+  // Now check if there's a reporting clause before the opening quote
+  // that attributes the quote to someone other than the speaker.
+
+  // Reporting verbs: said, told, mentioned, stated, announced,
+  // declared, remarked, noted, explained, confirmed, promised,
+  // agreed, replied, responded, added, continued, suggested,
+  // proposed, reported, exclaimed, shouted, whispered, etc.
+  const REPORTING_VERBS =
+    /\b(?:said|told|mentioned|stated|announced|declared|remarked|noted|explained|confirmed|promised|agreed|replied|responded|added|continued|suggested|proposed|reported|exclaimed|shouted|whispered|murmured|asked|inquired|wondered|asserted|claimed)\b/i;
+
+  // Look at the text before the opening quote for a reporting clause.
+  const preQuote = clauseText.slice(0, openingQuotePos).trimEnd();
+  // Try to match a reporting verb near the quote (within ~40 chars).
+  const rvMatch = REPORTING_VERBS.exec(preQuote.slice(-40));
+  if (rvMatch === null) {
+    // No reporting verb found before the quote → the quote is
+    // unattributed. Fail closed: "I" could belong to anyone.
+    return false;
+  }
+
+  // Extract the subject of the reporting verb: the capitalized name
+  // immediately preceding the verb (possibly with "also", "then",
+  // "just" intervening).
+  const rvIndex = preQuote.length - 40 + (rvMatch.index ?? 0);
+  const subjectArea = preQuote.slice(0, rvIndex).trimEnd();
+  // Search for a capitalized name pattern preceding the verb.
+  const nameMatch = subjectArea.match(
+    /(?:^|\s)([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s*$/,
+  );
+  if (nameMatch === null) {
+    // Subject is "I" or "we" (speaker's own reporting) or
+    // indeterminate. Check for first-person subject.
+    const fpSubject = /\b(?:I|we)\b\s*$/i.test(subjectArea);
+    if (fpSubject) return true; // "I said..." → speaker affirms
+    // Cannot determine the subject → fail closed.
+    return false;
+  }
+
+  // A name was found. Check if it identifies the speaker.
+  const reportingSubject = nameMatch[1]!;
+  if (speakerIdentifiesOwner(speaker, reportingSubject)) return true;
+  // The reporting subject is someone else → the "I" in the quote
+  // belongs to them, not to the speaker.
+  return false;
+}
+
+/**
  * The normalized segment with a leading speaker label removed. The
  * label ("Priya Nair:") identifies who is speaking; it does not state
  * that the speaker owns the quoted action, so it must not satisfy the
@@ -2068,6 +2191,20 @@ function checkActionItemEvidence(index: BlockIndex, output: MeetingExtractionOut
         // here too.
         const supporting = supportingClausesFor(segment);
         if (!supporting.some((clause) => segmentStatesFirstPersonCommitment(clause.text))) {
+          return false;
+        }
+        // Embedded reported-speech guard (review 6585936496 P1): a
+        // first-person commitment the speaker is quoting from someone
+        // else ("Marcus Bell said 'I will order bins'") does not
+        // state the speaker's OWN commitment.  Fail closed when the
+        // "I" cannot be attributed to the speaker.
+        if (
+          !supporting.every((clause) =>
+            segmentStatesFirstPersonCommitment(clause.text)
+              ? firstPersonCommitmentBelongsToSpeaker(clause.text, segment.speaker!)
+              : true,
+          )
+        ) {
           return false;
         }
         if (
