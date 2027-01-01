@@ -89,7 +89,7 @@ export interface Provenance {
     | "file_upload"
     | "community_form"
     | "manual_entry"
-    | "documented_credit_line";
+    | "documented_contact";
   verification_state:
     | "unreviewed"
     | "partially_verified"
