@@ -1678,6 +1678,7 @@ function evaluateValueSupport(
   if (value.includes("@") || /contact|email/i.test(field)) {
     const needle = value.trim().toLowerCase();
     if (needle.length === 0) return false;
+    const needleTokens = normalizeForValueSupport(needle);
     // Boundary-aware (review 6453770288): a substring of a longer
     // contact ("ann@example.com" inside "joann@example.com") is a
     // DIFFERENT contact — the match must not be flanked by
@@ -1725,18 +1726,47 @@ function evaluateValueSupport(
           for (const seg of abbreviationMergedSegmentsWithLabels(haystack)) {
             if (tokenIndex < segStart + seg.tokens.length) {
               const local = tokenIndex - segStart;
+              // Governing label: nearest party or non-party field
+              // label before the contact occurrence.  Non-party
+              // labels (Notes, Currency, Delivery address, etc.)
+              // are boundaries — a contact harvested from text
+              // after such a label reads from the wrong field
+              // (review PRR_kwDOVcqe488AAAABiGH-yw).
               let governing: string | undefined;
+              let governingIsParty = false;
+              let nearestLabel = -1;
               for (const li of seg.labelIndices) {
-                if (li < local) {
+                if (li < local && li > nearestLabel) {
                   governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                  governingIsParty = true;
+                  nearestLabel = li;
+                }
+              }
+              for (const li of seg.conceptLabelIndices) {
+                if (li < local && li > nearestLabel) {
+                  governing = "__nonparty__";
+                  governingIsParty = false;
+                  nearestLabel = li;
                 }
               }
               const partyOk =
-                contactPartyField === undefined ||
                 governing === undefined ||
-                governing === contactPartyField;
+                (governingIsParty &&
+                  (contactPartyField === undefined ||
+                    governing === contactPartyField));
+              // The contact occurrence must not CROSS a non-party
+              // field label inside the run.
+              const localEnd = local + needleTokens.length;
+              let crossOk = true;
+              if (governingIsParty) {
+                // Already under a party label; still reject if the
+                // run crosses a non-party label inside itself.
+                for (const li of seg.conceptLabelIndices) {
+                  if (li >= local && li < localEnd) { crossOk = false; break; }
+                }
+              }
               const negated = local > 0 && isNegatedAt(seg.tokens, local);
-              ok = partyOk && !negated;
+              ok = partyOk && crossOk && !negated;
               break;
             }
             segStart += seg.tokens.length;
@@ -1781,16 +1811,41 @@ function evaluateValueSupport(
             for (const seg of abbreviationMergedSegmentsWithLabels(ref.quote)) {
               if (tokenIndex < segStart + seg.tokens.length) {
                 const local = tokenIndex - segStart;
+                // Governing label: nearest party or non-party field
+                // label before the contact occurrence (review
+                // PRR_kwDOVcqe488AAAABiGH-yw).
                 let governing: string | undefined;
+                let governingIsParty = false;
+                let nearestLabel = -1;
                 for (const li of seg.labelIndices) {
-                  if (li < local) governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                  if (li < local && li > nearestLabel) {
+                    governing = PARTY_FIELD_FOR_LABEL.get(seg.tokens[li]!);
+                    governingIsParty = true;
+                    nearestLabel = li;
+                  }
+                }
+                for (const li of seg.conceptLabelIndices) {
+                  if (li < local && li > nearestLabel) {
+                    governing = "__nonparty__";
+                    governingIsParty = false;
+                    nearestLabel = li;
+                  }
                 }
                 const partyOk =
-                  contactPartyField === undefined ||
                   governing === undefined ||
-                  governing === contactPartyField;
+                  (governingIsParty &&
+                    (contactPartyField === undefined ||
+                      governing === contactPartyField));
+                // Reject a run crossing a non-party label.
+                const localEnd = local + needleTokens.length;
+                let crossOk = true;
+                if (governingIsParty) {
+                  for (const li of seg.conceptLabelIndices) {
+                    if (li >= local && li < localEnd) { crossOk = false; break; }
+                  }
+                }
                 const negated = local > 0 && isNegatedAt(seg.tokens, local);
-                ok = partyOk && !negated;
+                ok = partyOk && crossOk && !negated;
                 break;
               }
               segStart += seg.tokens.length;

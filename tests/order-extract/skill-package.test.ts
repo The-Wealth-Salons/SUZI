@@ -553,6 +553,59 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result.status).toBe("ok");
   });
 
+  // P2 (review PRR_kwDOVcqe488AAAABiGH-yw): contact validation
+  // respects non-party field boundaries in the packaged copy.
+  it("rejects customer_contact taken from a delivery-address field (packaged copy)", async () => {
+    const text = "Delivery address: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("rejects customer_contact taken from a Notes label after the party (packaged copy)", async () => {
+    const text = "Customer: Alice, Notes: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
+  });
+
+  it("accepts customer_contact under its own Customer email label (packaged copy, positive control)", async () => {
+    const text = "Customer email: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   // P1 (review 6565792970): party labels are field boundaries in
   // the packaged copy too.
   it("rejects a delivery_address value that starts after a Customer label (packaged copy, word-only path)", async () => {

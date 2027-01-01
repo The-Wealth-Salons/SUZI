@@ -2401,6 +2401,52 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(result.status).toBe("ok");
   });
 
+  // P2 (review PRR_kwDOVcqe488AAAABiGH-yw): contact validation must
+  // respect non-party field boundaries, just as party-name matching
+  // does. A contact after a concept label (Delivery address, Notes)
+  // belongs to that field, not to the party contact.
+  it("rejects customer_contact taken from a delivery-address field", async () => {
+    const text = "Delivery address: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("rejects customer_contact taken from a Notes label after the party", async () => {
+    const text = "Customer: Alice, Notes: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+  });
+
+  it("accepts a customer_contact under its own Customer email label (positive control)", async () => {
+    const text = "Customer email: ann@example.com";
+    const input = orderInput({
+      requested_fields: ["customer_contact"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "customer_contact", "ann@example.com", { evidence: [ref("ann@example.com", "ev1", "b1")] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("rejects an affirmative payment status negated as 'not quite paid' (review 6453057363)", async () => {
     const text = "Payment status: not quite paid";
     const input = orderInput({
