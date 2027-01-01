@@ -1220,6 +1220,11 @@ function clausesForSegment(segment: string): SegmentClause[] {
                 .replace(/[\u2019’]/g, "'")
                 .replace(/[^a-z'-]/g, ""),
             );
+          const NON_LY_ADVERBS_FP = new Set([
+            "then", "now", "already", "just", "fully", "still", "yet",
+            "almost", "quite", "rather", "even", "also", "too", "very",
+            "most", "more", "less", "least", "much", "far", "so", "indeed",
+          ]);
           for (let wi = 0; wi < tailWords.length; wi++) {
             if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
               anchorTentative = true;
@@ -1234,6 +1239,19 @@ function clausesForSegment(segment: string): SegmentClause[] {
               anchorNegated = true;
               break;
             }
+            if (tailWords[wi] === "in" && tailWords[wi + 1] === "fact") {
+              wi++;
+              continue;
+            }
+            // Stop at the first non-adverb word — the main verb —
+            // so subordinate negation ("I'll ensure volunteers
+            // do not enter") does not leak into anchor polarity
+            // (SUZI#54 review 6581948386 follow-through).
+            if (
+              !/(?:ly)$/.test(tailWords[wi]!) &&
+              !NON_LY_ADVERBS_FP.has(tailWords[wi]!)
+            )
+              break;
           }
         }
       }
