@@ -3039,6 +3039,78 @@ describe("meeting.extract.v1 service: model output failures", () => {
     }
   });
 
+  it("bounds first-person polarity to the governing commitment auxiliary (SUZI#54 review 6581948386 follow-through)", async () => {
+    // A subordinate auxiliary inside the complement of "ensure" must
+    // not be mistaken for the governing first-person auxiliary. A
+    // negated governing commitment must poison the elided task, and a
+    // subordinate negation under an affirmative governing commitment
+    // must not.
+    const affirm: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I'll ensure volunteers will not enter the venue and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: I will ensure volunteers will not enter the venue and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    const deny: { text: string; quote: string; action: string }[] = [
+      {
+        text: "Priya Nair: I'll not ensure volunteers will enter the venue and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+      {
+        text: "Priya Nair: I will not ensure volunteers will enter the venue and send the report.",
+        quote: "send the report",
+        action: "Send the report",
+      },
+    ];
+    for (const c of affirm) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(result.status).toBe("ok");
+    }
+    for (const c of deny) {
+      const input = meetingInput({
+        requested_fields: ["action_items"],
+        evidence: [source("ev1", [{ block_id: "b1", text: c.text }])],
+      });
+      const output = meetingOutput({
+        claims: [
+          claim("c1", "action_items", c.action, {
+            evidence: [ref(c.quote)],
+            owner: "Priya Nair",
+            due_date: null,
+            owner_unknown_reason: null,
+            due_date_unknown_reason: "not_stated",
+          }),
+        ],
+        unknown_fields: [],
+      });
+      const { result } = await run(input, output);
+      expect(code(result)).toBe("CLAIM_INTEGRITY_INVALID");
+    }
+  });
+
   it("keeps intermediate-might chain control returning no assignee (SUZI#54 CLASS-2 control)", async () => {
     // A negative anchor followed by a tentative-modal elided clause
     // and then a bare-verb clause: the tentative modal ("might")

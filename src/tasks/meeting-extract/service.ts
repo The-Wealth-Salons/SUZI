@@ -1140,45 +1140,182 @@ function clausesForSegment(segment: string): SegmentClause[] {
           .replace(/[\u2019’]/g, "'")
           .replace(/[^a-z'-]/g, ""),
       );
-      // Find the leading auxiliary in the anchor, if any — it may
-      // sit after a named subject ("Marcus Bell will not order").
-      const auxIndex = anchorWords.findIndex((w) =>
-        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(w),
-      );
-      // The explicit subject match inside this clause already carries
-      // the correct negated/tentative classification from
-      // assignmentMatches, including contracted negatives and multi-word
-      // names. Seed anchor state from it so a negated named anchor never
-      // passes itself off as affirmative (SUZI#54 review 6580807498).
-      // Position zero belongs to the first clause only; later
-      // explicit subjects within their own clause must use a
-      // range-local match so a subject switch resets polarity
-      // rather than inheriting the first subject's state
-      // (SUZI#54 review 6580807498 follow-through).
+      // Locate the GOVERNING commitment or assignment first.  A
+      // subordinate auxiliary later in the anchor must not be mistaken
+      // for the anchor's auxiliary (SUZI#54 review 6581948386
+      // follow-through on bound auxiliary selection).
       const governingMatch =
         (start === 0 ? matches.find((match) => match.start === 0) : undefined) ??
         matches.find((match) => match.start >= start && match.start < end);
       let anchorNegated = governingMatch?.negated ?? false;
       let anchorTentative = governingMatch?.tentative ?? false;
-      if (auxIndex >= 0) {
-        if (CONTRACTED_NEGATIVES.has(anchorWords[auxIndex]!)) {
-          anchorNegated = true;
+      const fpMatch = FIRST_PERSON_COMMITMENT.exec(text);
+      if (fpMatch !== null) {
+        // The explicit subject match inside this clause already carries
+        // the correct negated/tentative classification from
+        // assignmentMatches, including contracted negatives and multi-word
+        // names. Seed anchor state from it so a negated named anchor never
+        // passes itself off as affirmative (SUZI#54 review 6580807498).
+        // Position zero belongs to the first clause only; later
+        // explicit subjects within their own clause must use a
+        // range-local match so a subject switch resets polarity
+        // rather than inheriting the first subject's state
+        // (SUZI#54 review 6580807498 follow-through).
+        //
+        // For first-person anchors the polarity scan is restricted to
+        // the text after the commitment auxiliary, stopping at the main
+        // verb, so a subordinate "will"/"not" does not leak into the
+        // anchor state (SUZI#54 review 6581948386 follow-through).
+        const after = text.slice((fpMatch.index ?? 0) + fpMatch[0].length);
+        const tailWords = after
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((w) =>
+            w
+              .toLowerCase()
+              .replace(/[\u2019’]/g, "'")
+              .replace(/[^a-z'-]/g, ""),
+          );
+        const NON_LY_ADVERBS_FP = new Set([
+          "then",
+          "now",
+          "already",
+          "just",
+          "fully",
+          "still",
+          "yet",
+          "almost",
+          "quite",
+          "rather",
+          "even",
+          "also",
+          "too",
+          "very",
+          "most",
+          "more",
+          "less",
+          "least",
+          "much",
+          "far",
+          "so",
+          "indeed",
+        ]);
+        for (let wi = 0; wi < tailWords.length; wi++) {
+          if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
+            anchorTentative = true;
+            break;
+          }
+          if (/^(?:will|shall|can|must)$/.test(tailWords[wi]!)) break;
+          if (isNegatorPhrase(tailWords, wi)) {
+            anchorNegated = true;
+            break;
+          }
+          if (CONTRACTED_NEGATIVES.has(tailWords[wi]!)) {
+            anchorNegated = true;
+            break;
+          }
+          if (tailWords[wi] === "in" && tailWords[wi + 1] === "fact") {
+            wi++;
+            continue;
+          }
+          // Stop at the first non-adverb word — the main verb.
+          if (!/(?:ly)$/.test(tailWords[wi]!) && !NON_LY_ADVERBS_FP.has(tailWords[wi]!)) break;
         }
-        if (/^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)) {
-          anchorTentative = true;
-        }
-        if (!anchorNegated) {
-          // Scan the adverb prefix for negation, stopping at the
-          // main verb — the first non-adverb word (review 6456463517).
-          // This keeps subordinate negation ("ensure volunteers at
-          // no point enter") separate from anchor polarity (SUZI#54
-          // review 6580742203 follow-through).
-          const NON_LY_ADVERBS_ANCHOR = new Set([
-            "then", "now", "already", "just", "fully", "still", "yet",
-            "almost", "quite", "rather", "even", "also", "too", "very",
-            "most", "more", "less", "least", "much", "far", "so", "indeed",
+      } else {
+        // Find the leading auxiliary in the anchor, if any — it may
+        // sit after a named subject ("Marcus Bell will not order").
+        const auxIndex = anchorWords.findIndex((w) =>
+          /^(?:will|shall|would|can|could|may|might|must|should)$/.test(w),
+        );
+        if (auxIndex >= 0) {
+          if (CONTRACTED_NEGATIVES.has(anchorWords[auxIndex]!)) {
+            anchorNegated = true;
+          }
+          if (/^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)) {
+            anchorTentative = true;
+          }
+          if (!anchorNegated) {
+            // Scan the adverb prefix for negation, stopping at the
+            // main verb — the first non-adverb word (review 6456463517).
+            // This keeps subordinate negation ("ensure volunteers at
+            // no point enter") separate from anchor polarity (SUZI#54
+            // review 6580742203 follow-through).
+            const NON_LY_ADVERBS_ANCHOR = new Set([
+              "then",
+              "now",
+              "already",
+              "just",
+              "fully",
+              "still",
+              "yet",
+              "almost",
+              "quite",
+              "rather",
+              "even",
+              "also",
+              "too",
+              "very",
+              "most",
+              "more",
+              "less",
+              "least",
+              "much",
+              "far",
+              "so",
+              "indeed",
+            ]);
+            for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
+              if (isNegatorPhrase(anchorWords, wi)) {
+                anchorNegated = true;
+                break;
+              }
+              if (CONTRACTED_NEGATIVES.has(anchorWords[wi]!)) {
+                anchorNegated = true;
+                break;
+              }
+              if (anchorWords[wi] === "in" && anchorWords[wi + 1] === "fact") {
+                wi++;
+                continue;
+              }
+              // Stop at the first non-adverb word: it is the main verb
+              // or its object — polarity is decided by then.
+              if (!/(?:ly)$/.test(anchorWords[wi]!) && !NON_LY_ADVERBS_ANCHOR.has(anchorWords[wi]!))
+                break;
+            }
+          }
+        } else if (!anchorNegated) {
+          // No leading auxiliary and no first-person commitment
+          // (bare imperative, etc.).  If assignmentMatches did not
+          // classify the anchor, fall back to scanning the prefix for
+          // negation, stopping at the main verb — the first non-adverb
+          // word — so subordinate negation does not leak into the
+          // anchor state (SUZI#54 review 6580742203 follow-through).
+          const NON_LY_ADVERBS_ANCHOR_FB = new Set([
+            "then",
+            "now",
+            "already",
+            "just",
+            "fully",
+            "still",
+            "yet",
+            "almost",
+            "quite",
+            "rather",
+            "even",
+            "also",
+            "too",
+            "very",
+            "most",
+            "more",
+            "less",
+            "least",
+            "much",
+            "far",
+            "so",
+            "indeed",
           ]);
-          for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
+          for (let wi = 0; wi < anchorWords.length; wi++) {
             if (isNegatorPhrase(anchorWords, wi)) {
               anchorNegated = true;
               break;
@@ -1195,96 +1332,10 @@ function clausesForSegment(segment: string): SegmentClause[] {
             // or its object — polarity is decided by then.
             if (
               !/(?:ly)$/.test(anchorWords[wi]!) &&
-              !NON_LY_ADVERBS_ANCHOR.has(anchorWords[wi]!)
+              !NON_LY_ADVERBS_ANCHOR_FB.has(anchorWords[wi]!)
             )
               break;
           }
-        }
-      } else {
-        // First-person commitment without a leading auxiliary
-        // ("I definitely will not order bins", "I'll not …",
-        // "I'm going to not …").  The commitment may sit behind a
-        // speaker label ("Priya Nair: I'll not …"), so locate it
-        // with FIRST_PERSON_COMMITMENT instead of requiring the
-        // clause to start with "I" (SUZI#54 review 6581948386).
-        const fpMatch = FIRST_PERSON_COMMITMENT.exec(text);
-        if (fpMatch !== null) {
-          const after = text.slice((fpMatch.index ?? 0) + fpMatch[0].length);
-          const tailWords = after
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean)
-            .map((w) =>
-              w
-                .toLowerCase()
-                .replace(/[\u2019’]/g, "'")
-                .replace(/[^a-z'-]/g, ""),
-            );
-          const NON_LY_ADVERBS_FP = new Set([
-            "then", "now", "already", "just", "fully", "still", "yet",
-            "almost", "quite", "rather", "even", "also", "too", "very",
-            "most", "more", "less", "least", "much", "far", "so", "indeed",
-          ]);
-          for (let wi = 0; wi < tailWords.length; wi++) {
-            if (/^(?:might|may|could|would|should)$/.test(tailWords[wi]!)) {
-              anchorTentative = true;
-              break;
-            }
-            if (/^(?:will|shall|can|must)$/.test(tailWords[wi]!)) break;
-            if (isNegatorPhrase(tailWords, wi)) {
-              anchorNegated = true;
-              break;
-            }
-            if (CONTRACTED_NEGATIVES.has(tailWords[wi]!)) {
-              anchorNegated = true;
-              break;
-            }
-            if (tailWords[wi] === "in" && tailWords[wi + 1] === "fact") {
-              wi++;
-              continue;
-            }
-            // Stop at the first non-adverb word — the main verb —
-            // so subordinate negation ("I'll ensure volunteers
-            // do not enter") does not leak into anchor polarity
-            // (SUZI#54 review 6581948386 follow-through).
-            if (
-              !/(?:ly)$/.test(tailWords[wi]!) &&
-              !NON_LY_ADVERBS_FP.has(tailWords[wi]!)
-            )
-              break;
-          }
-        }
-      }
-      if (!anchorNegated && auxIndex < 0) {
-        // Scan the anchor prefix for a negator or contracted
-        // negative; stop at the main verb — the first non-adverb
-        // word — so subordinate negation does not leak into the
-        // anchor state (SUZI#54 review 6580742203 follow-through).
-        const NON_LY_ADVERBS_ANCHOR_FB = new Set([
-          "then", "now", "already", "just", "fully", "still", "yet",
-          "almost", "quite", "rather", "even", "also", "too", "very",
-          "most", "more", "less", "least", "much", "far", "so", "indeed",
-        ]);
-        for (let wi = 0; wi < anchorWords.length; wi++) {
-          if (isNegatorPhrase(anchorWords, wi)) {
-            anchorNegated = true;
-            break;
-          }
-          if (CONTRACTED_NEGATIVES.has(anchorWords[wi]!)) {
-            anchorNegated = true;
-            break;
-          }
-          if (anchorWords[wi] === "in" && anchorWords[wi + 1] === "fact") {
-            wi++;
-            continue;
-          }
-          // Stop at the first non-adverb word: it is the main verb
-          // or its object — polarity is decided by then.
-          if (
-            !/(?:ly)$/.test(anchorWords[wi]!) &&
-            !NON_LY_ADVERBS_ANCHOR_FB.has(anchorWords[wi]!)
-          )
-            break;
         }
       }
       inheritedTentative = anchorTentative;
