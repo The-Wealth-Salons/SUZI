@@ -1148,15 +1148,26 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // Seed negative inheritance from the actual subject match,
       // not just the first three words, so multi-word names are not
       // cut off before the contraction (review 6577231518 finding 2).
-      let anchorNegated = /\b\w+n['\u2019’t]t\b/i.test(text);
+      // Contracted negatives are auxiliaries — restrict detection to
+      // the governing prefix (stop at the main verb) so a subordinate
+      // "won't" does not poison ownership inherited from an explicitly
+      // affirmative anchor (review 6580742203).
+      let anchorNegated = false;
       let anchorTentative = false;
       if (auxIndex >= 0) {
+        if (CONTRACTED_NEGATIVES.has(anchorWords[auxIndex]!)) {
+          anchorNegated = true;
+        }
         if (/^(?:might|may|could|would|should)$/.test(anchorWords[auxIndex]!)) {
           anchorTentative = true;
         }
         if (!anchorNegated) {
           for (let wi = auxIndex + 1; wi < anchorWords.length; wi++) {
             if (isNegatorPhrase(anchorWords, wi)) {
+              anchorNegated = true;
+              break;
+            }
+            if (CONTRACTED_NEGATIVES.has(anchorWords[wi]!)) {
               anchorNegated = true;
               break;
             }
@@ -1180,14 +1191,23 @@ function clausesForSegment(segment: string): SegmentClause[] {
             anchorNegated = true;
             break;
           }
+          if (CONTRACTED_NEGATIVES.has(tailWords[wi]!)) {
+            anchorNegated = true;
+            break;
+          }
         }
       }
       if (!anchorNegated && auxIndex < 0) {
-        // Scan the whole anchor for a negator after any auxiliary
-        // that may not have been found by the name-index scan
-        // (e.g. adverb-shielded). Use the full clauseWords scan.
+        // Scan the anchor prefix for a negator or contracted
+        // negative; stop at the main verb so subordinate
+        // negation does not leak into the anchor state (review
+        // 6580742203).
         for (let wi = 0; wi < anchorWords.length; wi++) {
           if (isNegatorPhrase(anchorWords, wi)) {
+            anchorNegated = true;
+            break;
+          }
+          if (CONTRACTED_NEGATIVES.has(anchorWords[wi]!)) {
             anchorNegated = true;
             break;
           }
@@ -1243,17 +1263,38 @@ function clausesForSegment(segment: string): SegmentClause[] {
       // so a subordinate "won't" does not negate an otherwise
       // affirmative governing clause (SUZI#54 review 6580169829).
       let clauseNegated = /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "");
-      if (/^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
-          /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "")) {
+      if (
+        /^(?:will|shall|would|can|could|may|might|must|should)$/.test(clauseWords[0] ?? "") ||
+        /\b\w+n['\u2019’t]t\b/i.test(clauseWords[0] ?? "")
+      ) {
         // Scan the adverb prefix for negation, stopping at the
         // main verb — the first non-adverb word (review 6456463517).
         // This keeps subordinate negation ("ensure … at no point")
         // separate from the commitment polarity of the elided
         // clause itself (SUZI#54 review 6579308288 follow-through).
         const NON_LY_ADVERBS_EC = new Set([
-          "then", "now", "already", "just", "fully", "still", "yet",
-          "almost", "quite", "rather", "even", "also", "too", "very",
-          "most", "more", "less", "least", "much", "far", "so", "indeed",
+          "then",
+          "now",
+          "already",
+          "just",
+          "fully",
+          "still",
+          "yet",
+          "almost",
+          "quite",
+          "rather",
+          "even",
+          "also",
+          "too",
+          "very",
+          "most",
+          "more",
+          "less",
+          "least",
+          "much",
+          "far",
+          "so",
+          "indeed",
         ]);
         for (let wi = 1; wi < clauseWords.length; wi++) {
           const w = clauseWords[wi]!;
