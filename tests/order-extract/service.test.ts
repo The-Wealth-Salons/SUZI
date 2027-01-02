@@ -1844,6 +1844,24 @@ describe("order.extract.v1 service: claim values must be grounded in their suppo
     expect(ok.result.status).toBe("ok");
   });
 
+  // P2 (review PRRT_kwDOVcqe487LNIwq): when the source contains
+  // a duplicate value under both seller and delivery address labels,
+  // the delivery-address occurrence must be accepted even though the
+  // first (seller) occurrence is validly rejected.
+  it("certifies a multiline delivery address whose value repeats as a seller address earlier in the quote", async () => {
+    const text = "Seller address: 12 Main Street\nSpringfield, Delivery address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street\nSpringfield", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const { result } = await run(input, output);
+    expect(result.status).toBe("ok");
+  });
+
   it("reads accounting parentheses as a negative sign (review 6456936419)", async () => {
     const text = "Total: ($60.00)";
     const input = orderInput({

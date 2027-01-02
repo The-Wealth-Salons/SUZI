@@ -957,6 +957,27 @@ describe("downloadable skill package (skills/order.extract.v1)", () => {
     expect(result).toEqual({ status: "failed", error: { code: "CLAIM_INTEGRITY_INVALID" } });
   });
 
+  // P2 (review PRRT_kwDOVcqe487LNIwq): when the source contains
+  // a duplicate value under both seller and delivery address labels,
+  // the delivery-address occurrence must be accepted even though the
+  // first (seller) occurrence is validly rejected.
+  it("certifies a multiline delivery address whose value repeats as a seller address earlier in the quote (packaged copy)", async () => {
+    const text = "Seller address: 12 Main Street\nSpringfield, Delivery address: 12 Main Street\nSpringfield";
+    const input = orderInput({
+      requested_fields: ["delivery_address"],
+      evidence: [source("ev1", [{ block_id: "b1", text }])],
+    });
+    const output = orderOutput({
+      claims: [claim("c1", "delivery_address", "12 Main Street\nSpringfield", { evidence: [ref(text)] })],
+      unknown_fields: [],
+    });
+    const service = createSkillService({
+      adapter: createSkillMockAdapter({ cannedOutputText: JSON.stringify(output) }),
+    });
+    const result = await service.execute(input);
+    expect(result.status).toBe("ok");
+  });
+
   // Address-continuation offset double-count (review
   // PRR_kwDOVcqe487LKNxV): effectiveSegment already includes merged
   // continuation tokens, so the skip loop must not add them to the

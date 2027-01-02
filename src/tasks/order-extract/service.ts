@@ -2377,45 +2377,30 @@ function evaluateValueSupport(
               effConceptLabels = joinedConceptLabels;
             }
           }
-          const verbatimAt = findContiguousSubsequence(effSeg, valueTokens);
-          if (
-            verbatimAt >= 0 &&
-            !(verbatimAt > 0 && isNegatedAt(effSeg, verbatimAt)) &&
-            partyOccurrenceOk(field, effSeg, effLabels, effConceptLabels, verbatimAt, valueTokens.length) &&
-            conceptOk(field, effSeg, verbatimAt, valueTokens.length, effConceptLabels, effLabels) &&
-            monetaryRunOk(effSeg, verbatimAt)
-          ) {
-            // Quote-span validation (review
-            // PRR_kwDOVcqe488AAAABh2YvgA): verify the match
-            // falls inside the original selected quote's token
-            // range in the expanded statement.
-            if (ref._quoteTokenSpan) {
-              if (!tokenRangeInsideSpan(segOffsetNumeric + verbatimAt, valueTokens.length, ref._quoteTokenSpan)) {
-                // Continue scanning this segment for another
-                // occurrence that does land inside the span.
-                for (let retryAt = verbatimAt + 1; retryAt + valueTokens.length <= effSeg.length; retryAt++) {
-                  if (effSeg[retryAt] !== valueTokens[0]) continue;
-                  let run = true;
-                  for (let k = 1; k < valueTokens.length; k++) {
-                    if (effSeg[retryAt + k] !== valueTokens[k]) { run = false; break; }
-                  }
-                  if (!run) continue;
-                  if (retryAt > 0 && isNegatedAt(effSeg, retryAt)) continue;
-                  if (!tokenRangeInsideSpan(segOffsetNumeric + retryAt, valueTokens.length, ref._quoteTokenSpan)) continue;
-                  if (!partyOccurrenceOk(field, effSeg, effLabels, effConceptLabels, retryAt, valueTokens.length)) continue;
-                  if (!conceptOk(field, effSeg, retryAt, valueTokens.length, effConceptLabels, effLabels)) continue;
-                  if (!monetaryRunOk(effSeg, retryAt)) continue;
-                  jointOk = true;
-                  break;
-                }
-              } else {
-                jointOk = true;
-              }
-            } else {
-              jointOk = true;
+          // Enumerate every complete run (review
+          // PRRT_kwDOVcqe487LNIwq P2): the first occurrence may
+          // belong to a seller-address label and be validly
+          // rejected; a later delivery-address occurrence with the
+          // same tokens must still be examined.
+          for (let runAt = 0; runAt + valueTokens.length <= effSeg.length; runAt++) {
+            if (effSeg[runAt] !== valueTokens[0]) continue;
+            let runMatch = true;
+            for (let k = 1; k < valueTokens.length; k++) {
+              if (effSeg[runAt + k] !== valueTokens[k]) { runMatch = false; break; }
             }
-            if (jointOk) break;
+            if (!runMatch) continue;
+            if (runAt > 0 && isNegatedAt(effSeg, runAt)) continue;
+            if (ref._quoteTokenSpan &&
+                !tokenRangeInsideSpan(segOffsetNumeric + runAt, valueTokens.length, ref._quoteTokenSpan)) {
+              continue;
+            }
+            if (!partyOccurrenceOk(field, effSeg, effLabels, effConceptLabels, runAt, valueTokens.length)) continue;
+            if (!conceptOk(field, effSeg, runAt, valueTokens.length, effConceptLabels, effLabels)) continue;
+            if (!monetaryRunOk(effSeg, runAt)) continue;
+            jointOk = true;
+            break;
           }
+          if (jointOk) break;
           // Advance segment offset.
           segOffsetNumeric += effSeg.length;
           // Skip merged address-continuation segments past the outer
