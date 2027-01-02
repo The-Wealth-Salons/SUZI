@@ -1,6 +1,9 @@
 // @vitest-environment-options { "url": "https://123e4567-e89b-12d3-a456-426614174000.lovable.app/" }
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { brokeredPreviewStorage } from "@/integrations/supabase/previewAuthStorage";
+import {
+  brokeredPreviewStorage,
+  PREVIEW_SIGN_OUT_ERROR_EVENT,
+} from "@/integrations/supabase/previewAuthStorage";
 import type { PreviewAuthStorage } from "@/integrations/supabase/previewAuthStorage";
 
 // Regression coverage for the preview auth storage adapter's principal-revert
@@ -536,6 +539,89 @@ describe("brokeredPreviewStorage", () => {
     expect(result).toBeNull();
     expect(storage.getItem(KEY)).toBeNull();
   });
+
+  it("overwrites a different local session when adopting the editor session", async () => {
+    storage.setItem(KEY, SESSION_A);
+    editor.store.set(KEY, SESSION_B);
+    const adapter = makeAdapter();
+    await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B);
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+    // A reloaded page must also see the adopted session.
+    editor.silent = true;
+    vi.useFakeTimers();
+    const reloaded = makeAdapter().getItem(KEY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(reloaded).resolves.toBe(SESSION_B);
+  });
+
+  it.each([false, true])(
+    "never falls back to a session superseded by the editor, removal blocked=%s",
+    async (blocked) => {
+      vi.useFakeTimers();
+      storage.setItem(KEY, SESSION_A);
+      editor.store.set(KEY, SESSION_B);
+      storage.failSet = true;
+      storage.failRemove = blocked;
+      const adapter = makeAdapter();
+      await expect(adapter.getItem(KEY)).resolves.toBe(SESSION_B);
+      expect(storage.getItem(KEY)).toBe(blocked ? SESSION_A : null);
+      editor.silent = true;
+      editor.received.length = 0;
+      const pending = adapter.getItem(KEY);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(pending).resolves.toBe(SESSION_B);
+      expect(editor.received[0]?.value).toBe(SESSION_B);
+    },
+  );
+
+  it.each([
+    { localFails: true, editor: "reject", notify: true },
+    { localFails: true, editor: "silent", notify: true },
+    { localFails: true, editor: "ok", notify: false },
+    { localFails: false, editor: "reject", notify: false },
+    { localFails: false, editor: "ok", notify: false },
+  ])(
+    "reports sign out failure only when both removals fail: %o",
+    async ({ localFails, editor: mode, notify }) => {
+      vi.useFakeTimers();
+      storage.setItem(KEY, SESSION_A);
+      editor.store.set(KEY, SESSION_A);
+      storage.failRemove = localFails;
+      editor.holdReplies = true;
+      const listener = vi.fn();
+      window.addEventListener(PREVIEW_SIGN_OUT_ERROR_EVENT, listener);
+      try {
+        const adapter = makeAdapter();
+        const pending = adapter.removeItem(KEY);
+        const msg = editor.held[0]!;
+        if (mode !== "silent") {
+          const ev = new Event("message");
+          Object.defineProperties(ev, {
+            data: {
+              value: {
+                type: "lovable-preview-auth:result",
+                requestId: msg.requestId,
+                ok: mode === "ok",
+                value: null,
+              },
+            },
+            origin: { value: EDITOR_ORIGIN },
+            source: { value: editor.parent },
+          });
+          window.dispatchEvent(ev);
+        }
+        await vi.advanceTimersByTimeAsync(3000);
+        await expect(pending).resolves.toBeUndefined();
+        expect(listener).toHaveBeenCalledTimes(notify ? 1 : 0);
+        editor.silent = true;
+        const read = adapter.getItem(KEY);
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(read).resolves.toBeNull();
+      } finally {
+        window.removeEventListener(PREVIEW_SIGN_OUT_ERROR_EVENT, listener);
+      }
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

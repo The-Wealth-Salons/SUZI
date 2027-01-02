@@ -24,6 +24,7 @@ interface BrokerReply {
 }
 
 const RESULT = "lovable-preview-auth:result";
+export const PREVIEW_SIGN_OUT_ERROR_EVENT = "suzi:preview-sign-out-error";
 
 function readBrokerReply(data: unknown, requestId: string): BrokerReply | null {
   if (typeof data !== "object" || data === null) return null;
@@ -309,7 +310,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         const value = res.value === '' ? null : res.value;
         try {
           if (value === null && current !== undefined) localStorage.removeItem(key);
-          else if (value !== null && current === null) localStorage.setItem(key, value);
+          else if (value !== null && current !== undefined && current !== value) {
+            try {
+              localStorage.setItem(key, value);
+            } catch (error) {
+              // If the new session cannot be saved, discard the superseded copy
+              // so a reload cannot restore the previous principal.
+              try { localStorage.removeItem(key); } catch { throw error; }
+            }
+          }
         } catch { /* blocked or full storage: retain the broker's answer in memory */ }
         // If local reads throw (e.g. blocked storage), readLocal(key) returns
         // undefined.  Overwriting a previously known writtenLocal baseline with
@@ -386,13 +395,20 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       // Retain the removal too: if the local delete fails, a later silent-editor
       // read must not resurrect the removed session from local storage.
       let writtenLocal = local;
+      let localRemovalFailed = false;
       try {
         localStorage.removeItem(key);
         writtenLocal = null;
-      } catch { /* blocked storage: the editor still revokes the session */ }
+      } catch {
+        localRemovalFailed = true; /* blocked storage: the editor still revokes the session */
+      }
       const order = sequence + 1;
       retain(key, { value: null, supersededLocal: local, writtenLocal, order }, order);
-      return request("lovable-preview-auth:remove", key, effective ?? undefined).then(() => {});
+      return request("lovable-preview-auth:remove", key, effective ?? undefined).then((res) => {
+        if (localRemovalFailed && !res?.ok) {
+          window.dispatchEvent(new Event(PREVIEW_SIGN_OUT_ERROR_EVENT));
+        }
+      });
     },
   };
 }

@@ -26,7 +26,8 @@ const completion = (content: string) => ({
 function extractSubmittedSchema(calls: FetchArgs[]) {
   const init = calls[0]?.[1] as RequestInit | undefined;
   const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-  const jsonSchema = body["response_format"]["json_schema"] as Record<string, unknown>;
+  const responseFormat = body["response_format"] as Record<string, unknown>;
+  const jsonSchema = responseFormat["json_schema"] as Record<string, unknown>;
   if (jsonSchema["strict"] !== true) throw new Error("expected strict schema");
   return jsonSchema["schema"] as Record<string, unknown>;
 }
@@ -88,7 +89,7 @@ describe("provider schema regression (no network)", () => {
     // strict endpoints do not support `if`/`then`. The canonical contract
     // validator still catches this case; assert that the service (not the
     // adapter) remains the gatekeeper.
-    // @ts-expect-error testing an invalid provider payload
+    // The invalid provider payload must still be rejected by the canonical contract.
     invalidExtracted.abstention_reason = "not_a_checkin_sheet";
     expect(validateProvider(invalidExtracted)).toBe(true);
     expect(validateCanonical(invalidExtracted)).toBe(false);
