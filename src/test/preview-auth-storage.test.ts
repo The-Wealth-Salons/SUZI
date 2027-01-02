@@ -488,6 +488,29 @@ describe("brokeredPreviewStorage", () => {
     expect(storage.getItem(KEY)).toBe(SESSION_B);
   });
 
+  it("accepts a broker tombstone when storage becomes readable and unchanged", async () => {
+    // Regression: a GET whose starting read is blocked must use the retained
+    // known baseline once reads recover, so a logout tombstone is not discarded
+    // by mistaking the unchanged persisted session for an independent write.
+    const adapter = makeAdapter();
+
+    await adapter.setItem(KEY, SESSION_B); // establish retained B + writtenLocal baseline
+    expect(storage.getItem(KEY)).toBe(SESSION_B);
+
+    editor.holdReplies = true;
+    storage.failGet = true; // reads blocked when GET starts
+    const pending = adapter.getItem(KEY);
+    storage.failGet = false; // reads recover before the reply; storage still holds B
+
+    const held = editor.held.find((m) => m.type === "lovable-preview-auth:get");
+    if (!held) throw new Error("expected the get request to be held");
+    editor.store.set(KEY, ""); // editor replies with a logout tombstone
+    editor.answer(held);
+
+    await expect(pending).resolves.toBeNull();
+    expect(storage.getItem(KEY)).toBeNull(); // persisted token removed
+  });
+
   it.each([false, true])("retains a blocked write when access returns before ack=%s", async (early) => {
     vi.useFakeTimers();
     storage.failGet = storage.failSet = true;

@@ -302,7 +302,15 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
       }
       // An earlier read may itself have seeded or cleared local storage.
       // Regaining access to empty storage is not an independent write.
-      const baseline = retained !== startLatest ? retained?.writtenLocal : local;
+      // If the starting read was blocked, fall back to the retained known
+      // baseline so a recovered unchanged store is not mistaken for an
+      // independent write.
+      const baseline =
+        retained !== startLatest
+          ? retained?.writtenLocal
+          : local === undefined
+            ? retained?.writtenLocal
+            : local;
       if (current !== undefined && current !== (baseline ?? null)) return fallback(key);
 
       // The empty string is a logout tombstone. Null means never synced.
