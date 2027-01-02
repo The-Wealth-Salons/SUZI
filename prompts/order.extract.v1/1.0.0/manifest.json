@@ -2,7 +2,7 @@
   "task": "order.extract.v1",
   "version": "1.0.0",
   "system_prompt_file": "system.md",
-  "prompt_sha256": "0633a6f197b649c9c88f0ebf7721b29f94d1c6a66388b30cf0c79dc1148f74ff",
+  "prompt_sha256": "260ad0c066d6f791102df60665de78992dde922aac75f6fd8598458d1a02e602",
   "output_schema": "contracts/tasks/order.extract.v1/output.schema.json",
   "renderer": "order.extract.v1/render@1",
   "generation": {

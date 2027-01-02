@@ -204,6 +204,29 @@ export function createOpenAICompatibleAdapter(
   // snapshotting: direct callers must not be able to send evidence and
   // the optional bearer token over cleartext http to a remote host.
   assertSafeModelBaseUrl(config.baseUrl, "baseUrl");
+  // Validate numeric options with the same rules as the env path
+  // (review 645...): timeoutMs and maxResponseBytes must be positive
+  // safe integers so a direct caller cannot inject NaN, 0, or a
+  // negative value that silently disables the limit or aborts every
+  // request.
+  if (config.timeoutMs !== undefined) {
+    if (
+      !Number.isSafeInteger(config.timeoutMs) ||
+      config.timeoutMs <= 0 ||
+      config.timeoutMs > 2_147_483_647
+    ) {
+      throw new ModelConfigurationError(
+        `timeoutMs must be a positive timer-compatible millisecond integer, got ${config.timeoutMs}`,
+      );
+    }
+  }
+  if (config.maxResponseBytes !== undefined) {
+    if (!Number.isSafeInteger(config.maxResponseBytes) || config.maxResponseBytes <= 0) {
+      throw new ModelConfigurationError(
+        `maxResponseBytes must be a positive integer, got ${config.maxResponseBytes}`,
+      );
+    }
+  }
   // Snapshot the configuration at construction. The caller keeps ownership
   // of the object it passed in; if it mutates or reuses that object later,
   // the request must still go to the model the descriptor (and therefore

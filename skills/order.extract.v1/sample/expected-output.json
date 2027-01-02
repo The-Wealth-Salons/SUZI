@@ -299,7 +299,7 @@
     ],
     "receipt": {
       "prompt_package": "order.extract.v1@1.0.0",
-      "prompt_digest": "0633a6f197b649c9c88f0ebf7721b29f94d1c6a66388b30cf0c79dc1148f74ff",
+      "prompt_digest": "260ad0c066d6f791102df60665de78992dde922aac75f6fd8598458d1a02e602",
       "input_schema_digest": "43fd914456697e72e61841f70b4372f9df619a4473c76f7e410cb4c529e07cdd",
       "output_schema_digest": "bf078052f5bb8d810f0b7db6dffb226a1990296f4b4958b3253bf44a0cda5bad",
       "input_digest": "f81281ff8e7dd2c81c907601f5135ba92834322671ce5dbb44d888d71cadf129",

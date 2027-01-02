@@ -321,6 +321,53 @@ describe("adapter factory transport policy (direct callers get the env path's ru
     );
   });
 
+  it("rejects invalid timeoutMs at construction", () => {
+    const { impl } = fakeFetch(completion("{}"));
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", timeoutMs: 0, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", timeoutMs: -1, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", timeoutMs: NaN, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({
+        baseUrl: "https://x/v1",
+        model: "m",
+        timeoutMs: 2_147_483_648,
+        fetchImpl: impl,
+      }),
+    ).toThrow(ModelConfigurationError);
+  });
+
+  it("rejects invalid maxResponseBytes at construction", () => {
+    const { impl } = fakeFetch(completion("{}"));
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", maxResponseBytes: 0, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", maxResponseBytes: -1, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", maxResponseBytes: NaN, fetchImpl: impl }),
+    ).toThrow(ModelConfigurationError);
+  });
+
+  it("accepts valid timeoutMs and maxResponseBytes at construction", () => {
+    const { impl } = fakeFetch(completion("{}"));
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", timeoutMs: 60_000, fetchImpl: impl }),
+    ).not.toThrow();
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", maxResponseBytes: 1_048_576, fetchImpl: impl }),
+    ).not.toThrow();
+    expect(() =>
+      createOpenAICompatibleAdapter({ baseUrl: "https://x/v1", model: "m", fetchImpl: impl }),
+    ).not.toThrow();
+  });
+
   it("allows loopback http at construction", () => {
     const { impl } = fakeFetch(completion("{}"));
     for (const baseUrl of ["http://127.0.0.1:8080/v1", "http://localhost:8080/v1", "http://[::1]:8080/v1"]) {
