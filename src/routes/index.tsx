@@ -150,8 +150,8 @@ function Home() {
       </section>
 
       <section className={`${wrap} py-20`}>
-        <div className="grid items-center gap-8 rounded-lg border p-8 sm:p-12 md:grid-cols-2">
-          <div className="flex items-center gap-6">
+        <div className="grid items-center gap-8 rounded-lg border p-6 sm:p-12 md:grid-cols-2">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
             <PinqLogo className="w-40 shrink-0 sm:w-48" />
             <p className="text-sm text-muted-foreground">pinq is SUZI's early human-intelligence research.</p>
           </div>

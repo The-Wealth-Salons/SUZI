@@ -14,6 +14,7 @@ import { ConsentControls, SiteFooter, SiteHeader } from "@/components/SiteChrome
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { PREVIEW_SIGN_OUT_ERROR_EVENT } from "../integrations/supabase/previewAuthStorage";
 
 function NotFoundComponent() {
   return (
@@ -90,7 +91,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&family=Inter:wght@400;500&display=swap" },
@@ -120,11 +124,29 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
+  useEffect(() => {
+    const showError = () => setSignOutFailed(true);
+    window.addEventListener(PREVIEW_SIGN_OUT_ERROR_EVENT, showError);
+    return () => window.removeEventListener(PREVIEW_SIGN_OUT_ERROR_EVENT, showError);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <SiteHeader />
+      {signOutFailed && (
+        <div
+          role="alert"
+          className="border-b bg-background px-4 py-3 text-center text-sm text-foreground"
+        >
+          We couldn't fully sign you out. Please try again.
+          <button type="button" className="ml-3 underline" onClick={() => setSignOutFailed(false)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <main>
         <Outlet />
       </main>
